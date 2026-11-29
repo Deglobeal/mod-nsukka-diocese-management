@@ -20,13 +20,17 @@ EMAIL_USE_TLS=True
 EMAIL_USE_SSL=False
 DEFAULT_FROM_EMAIL=M.O.D. Nsukka Diocese <your-sender@example.com>
 CHAIRMAN_ACTIVATION_EMAIL_ENABLED=True
-PUBLIC_BASE_URL=https://your-public-domain.example
 ```
 
 Use the mail provider's required TLS/SSL settings and a sender address it
 authorizes. Keep credentials in a secret manager or environment variables, not
 in source control. Add the values to the deployment environment as well as to
 local `.env`; changing local settings does not change Vercel's environment.
+Production defaults `PUBLIC_BASE_URL` to
+`https://modnsukkadiocese.vercel.app`; set `PUBLIC_BASE_URL` only when using a
+different public HTTPS domain. Chairman activation email uses Django's SMTP
+backend and `CHAIRMAN_ACTIVATION_EMAIL_ENABLED`, separately from the Gmail API
+used by the membership email outbox.
 
 With email delivery enabled, issuing or reissuing an activation calls the
 configured SMTP backend automatically. If delivery is disabled or fails, the
