@@ -218,9 +218,11 @@ def appoint_established_parish_chairman(*, actor, establishment_id, confirmed):
     parish = Parish.objects.select_for_update().select_related(
         "deanery__diocese"
     ).get(pk=parish_id)
-    establishment = ParishLeadershipEstablishment.objects.select_for_update().select_related(
-        "application__member"
-    ).get(pk=establishment_id)
+    establishment = (
+        ParishLeadershipEstablishment.objects.select_for_update(of=("self",))
+        .select_related("application__member")
+        .get(pk=establishment_id)
+    )
     _lock_current_diocesan_chairman(
         actor=actor,
         diocese_id=parish.deanery.diocese_id,

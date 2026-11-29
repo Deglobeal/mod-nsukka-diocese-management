@@ -236,9 +236,11 @@ def appoint_parish_chairman(
             )
 
     try:
-        member = Member.objects.select_for_update().select_related(
-            "membership_identity"
-        ).get(pk=member_id, parish=parish, status=Member.Status.ACTIVE)
+        member = (
+            Member.objects.select_for_update(of=("self",))
+            .select_related("membership_identity")
+            .get(pk=member_id, parish=parish, status=Member.Status.ACTIVE)
+        )
     except Member.DoesNotExist as error:
         raise ValidationError(
             "Choose an active member belonging to this exact Parish."

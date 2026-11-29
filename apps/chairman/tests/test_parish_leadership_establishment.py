@@ -72,7 +72,7 @@ class ParishLeadershipEstablishmentTests(TestCase):
         MembershipIdentity.objects.create(
             member=cls.chairman_member,
             official_membership_id="MOD036/FLD01/FLP01/000001",
-            uniform_id="FLP000001",
+            uniform_id="FLP23456",
         )
         cls.chairman = User.objects.create_user(
             username="first-parish-chairman",
@@ -247,8 +247,8 @@ class ParishLeadershipEstablishmentTests(TestCase):
             password="test-only-password",
         )
         self.client.force_login(unauthorized)
-        with self.assertRaises(PermissionDenied):
-            self.client.get(reverse("chairman:parish-leadership"))
+        response = self.client.get(reverse("chairman:parish-leadership"))
+        self.assertEqual(response.status_code, 403)
 
     def test_diocese_final_approval_is_required_before_appointment(self):
         application = self.create_application()
@@ -404,6 +404,10 @@ class ParishLeadershipEstablishmentTests(TestCase):
             first_name="Other",
             parish=other_parish,
         )
+        self.assertEqual(
+            own_application.stage,
+            MembershipApplication.Stage.PARISH_REVIEW,
+        )
         visible_ids = set(
             get_membership_review_queue(user=parish_chairman).values_list(
                 "pk", flat=True
@@ -411,13 +415,66 @@ class ParishLeadershipEstablishmentTests(TestCase):
         )
         self.assertIn(own_application.pk, visible_ids)
         self.assertNotIn(other_application.pk, visible_ids)
+
+        record_membership_review(
+            application_id=own_application.pk,
+            reviewer=parish_chairman,
+            review_level=MembershipReview.ReviewLevel.PARISH,
+            decision=MembershipReview.Decision.APPROVED,
+            comments="Approved by the Parish Chairman.",
+        )
+        own_application.refresh_from_db()
+        self.assertEqual(
+            own_application.stage,
+            MembershipApplication.Stage.DEANERY_REVIEW,
+        )
+        with self.assertRaises(PermissionDenied):
+            record_membership_review(
+                application_id=own_application.pk,
+                reviewer=parish_chairman,
+                review_level=MembershipReview.ReviewLevel.DEANERY,
+                decision=MembershipReview.Decision.APPROVED,
+                comments="Parish Chairman cannot perform Deanery review.",
+            )
+
+        with self.assertRaises(PermissionDenied):
+            record_membership_review(
+                application_id=other_application.pk,
+                reviewer=parish_chairman,
+                review_level=MembershipReview.ReviewLevel.PARISH,
+                decision=MembershipReview.Decision.APPROVED,
+                comments="Parish Chairman cannot review another Parish.",
+            )
+
+        deanery_reviewer = User.objects.create_user(
+            username="leadership-deanery-reviewer",
+            password="test-only-password",
+        )
+        OfficeAssignment.objects.create(
+            user=deanery_reviewer,
+            role=OfficeAssignment.Role.DEANERY_ADMIN,
+            diocese=self.diocese,
+            deanery=self.deanery,
+        )
+        record_membership_review(
+            application_id=own_application.pk,
+            reviewer=deanery_reviewer,
+            review_level=MembershipReview.ReviewLevel.DEANERY,
+            decision=MembershipReview.Decision.APPROVED,
+            comments="Approved by the Deanery reviewer.",
+        )
+        own_application.refresh_from_db()
+        self.assertEqual(
+            own_application.stage,
+            MembershipApplication.Stage.DIOCESE_REVIEW,
+        )
         with self.assertRaises(PermissionDenied):
             record_membership_review(
                 application_id=own_application.pk,
                 reviewer=parish_chairman,
                 review_level=MembershipReview.ReviewLevel.DIOCESE,
                 decision=MembershipReview.Decision.APPROVED,
-                comments="Not authorized.",
+                comments="Parish Chairman cannot perform Diocese review.",
             )
 
     @override_settings(
