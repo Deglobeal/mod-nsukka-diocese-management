@@ -12,8 +12,8 @@ DEBUG = False
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
-# Email is configured through environment variables and remains opt-in for
-# appointment activation so deployments do not start sending automatically.
+# Django's email backend remains available to workflows outside the Gmail
+# notification outbox, including parish account setup.
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend"
 ).strip()
@@ -29,10 +29,6 @@ EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").strip().lower() in {
 }
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "").strip()
-CHAIRMAN_ACTIVATION_EMAIL_ENABLED = os.getenv(
-    "CHAIRMAN_ACTIVATION_EMAIL_ENABLED", "False"
-).strip().lower() in {"1", "true", "yes", "on"}
-
 # Gmail API is separate from Django's configured email backend. The worker
 # requires both this explicit switch and an explicit --send option.
 GMAIL_API_ENABLED = os.getenv("GMAIL_API_ENABLED", "False").strip().lower() in {

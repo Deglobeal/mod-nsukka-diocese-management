@@ -24,15 +24,18 @@ logger = logging.getLogger(__name__)
 STALE_LEASE_MINUTES = 15
 
 
+@transaction.atomic
 def _recover_stale_claims(now, lease_minutes):
     """Quarantine an expired send lease because API acceptance may be unknown."""
     cutoff = now - timedelta(minutes=lease_minutes)
-    return EmailNotification.objects.filter(
+    stale = EmailNotification.objects.filter(
         status=EmailNotification.Status.PROCESSING,
     ).filter(
         Q(processing_started_at__isnull=True)
         | Q(processing_started_at__lt=cutoff)
-    ).update(
+    )
+    ids = list(stale.values_list("pk", flat=True))
+    recovered = stale.update(
         status=EmailNotification.Status.NEEDS_REVIEW,
         processing_started_at=None,
         last_error=(
@@ -41,6 +44,14 @@ def _recover_stale_claims(now, lease_minutes):
         ),
         updated_at=now,
     )
+    if recovered:
+        from apps.identity_cards.services.chairman_activation import (
+            sync_chairman_email_delivery,
+        )
+
+        for notification in EmailNotification.objects.filter(pk__in=ids):
+            sync_chairman_email_delivery(notification)
+    return recovered
 
 
 def _claim_next(now, *, application_id=None, kinds=None, notification_ids=None):
@@ -72,6 +83,11 @@ def _claim_next(now, *, application_id=None, kinds=None, notification_ids=None):
             "status", "attempt_count", "processing_started_at",
             "last_error", "updated_at",
         ))
+        from apps.identity_cards.services.chairman_activation import (
+            sync_chairman_email_delivery,
+        )
+
+        sync_chairman_email_delivery(notification)
         return notification.pk
 
 
@@ -99,6 +115,49 @@ def _complete(notification_id, *, status, now, message_id="", error=""):
             "status", "gmail_message_id", "accepted_at", "processing_started_at",
             "last_error", "template_context", "updated_at",
         ))
+        if (
+            status == EmailNotification.Status.ACCEPTED
+            and notification.chairman_activation_id
+        ):
+            from apps.identity_cards.models import (
+                ChairmanActivation,
+                ChairmanActivationAuditEvent,
+            )
+
+            activation = ChairmanActivation.objects.select_for_update().get(
+                pk=notification.chairman_activation_id
+            )
+            appointment = activation.appointment
+            if (
+                activation.is_pending
+                and not activation.user.is_active
+                and appointment.ended_at is None
+                and appointment.member.status == "active"
+                and appointment.reserved_office.is_active
+            ):
+                activation.notification_sent_at = now
+                activation.expires_at = now + timedelta(hours=48)
+                activation.save(update_fields=("notification_sent_at", "expires_at"))
+                ChairmanActivationAuditEvent.objects.create(
+                    appointment=appointment,
+                    activation=activation,
+                    actor=activation.created_by,
+                    action=ChairmanActivationAuditEvent.Action.LINK_ISSUED,
+                    metadata={"expires_in_hours": 48},
+                )
+                ChairmanActivationAuditEvent.objects.create(
+                    appointment=appointment,
+                    activation=activation,
+                    actor=activation.created_by,
+                    action=ChairmanActivationAuditEvent.Action.NOTIFICATION_SENT,
+                    metadata={"channel": "email"},
+                )
+        if notification.chairman_activation_id:
+            from apps.identity_cards.services.chairman_activation import (
+                sync_chairman_email_delivery,
+            )
+
+            sync_chairman_email_delivery(notification)
 
 
 def _record_failure(notification_id, *, now, message, retryable,
@@ -119,6 +178,12 @@ def _record_failure(notification_id, *, now, message, retryable,
             "processing_started_at", "last_error", "status", "next_attempt_at",
             "updated_at",
         ))
+        if notification.chairman_activation_id:
+            from apps.identity_cards.services.chairman_activation import (
+                sync_chairman_email_delivery,
+            )
+
+            sync_chairman_email_delivery(notification)
 
 
 def process_email_outbox(*, batch_size=25, simulate=True, now=None,
@@ -160,6 +225,9 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
         notification = EmailNotification.objects.select_related(
             "application", "application__parish", "application__deanery",
             "sponsor_verification__sponsor",
+            "chairman_activation__appointment__member__membership_identity",
+            "chairman_activation__appointment__reserved_office",
+            "chairman_activation__user",
         ).get(pk=notification_id)
         if simulate:
             _complete(
@@ -171,6 +239,16 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             continue
 
         secure_link_expired = False
+        if notification.chairman_activation_id:
+            activation = notification.chairman_activation
+            secure_link_expired = (
+                not activation.is_pending
+                or activation.is_expired
+                or activation.user.is_active
+                or activation.appointment.ended_at is not None
+                or activation.appointment.member.status != "active"
+                or not activation.appointment.reserved_office.is_active
+            )
         if notification.sponsor_verification_id:
             verification = notification.sponsor_verification
             secure_link_expired = (

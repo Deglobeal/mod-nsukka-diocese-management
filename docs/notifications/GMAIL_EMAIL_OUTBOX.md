@@ -95,4 +95,8 @@ At send time, the worker calls the existing membership registration PDF builder 
 - Diocese approval/rejection uses the persisted final decision. A Membership ID is included only if the existing identity record exists at enqueue time.
 - Additional-information messages use the existing one-time correction URL and expiry when `PUBLIC_BASE_URL` is configured. Otherwise the notification is marked failed for administrator attention.
 
-Chairman activation email settings and flows are independent; `CHAIRMAN_ACTIVATION_EMAIL_ENABLED` remains unchanged.
+Chairman account activation uses this same outbox and Gmail API transport. It
+requires the canonical Production `PUBLIC_BASE_URL` and dynamically renders a
+retry-stable, single-use link at send time; the token is not stored in the
+outbox context. See [Chairman activation email](CHAIRMAN_ACTIVATION_EMAIL.md)
+for the environment and administrative retry behavior.

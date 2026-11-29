@@ -8,6 +8,8 @@ DEBUG = False
 # credentials instead of silently leaving notifications queued.
 GMAIL_API_ENABLED = True
 
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+
 # Vercel's deployed filesystem is read-only; sensitive uploads use a private,
 # project-connected Blob store with access limited to authenticated app views.
 PRIVATE_MEDIA_BACKEND = os.getenv("PRIVATE_MEDIA_BACKEND", "vercel_blob").strip()

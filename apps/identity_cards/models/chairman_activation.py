@@ -76,9 +76,11 @@ class ChairmanActivationDelivery(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         QUEUED = "queued", "Queued"
+        ACCEPTED = "accepted", "Accepted by Gmail"
         SENT = "sent", "Sent"
         DELIVERED = "delivered", "Delivered"
         SIMULATED = "simulated", "Simulated (Not Sent)"
+        NEEDS_REVIEW = "needs_review", "Needs review"
         FAILED = "failed", "Failed"
         UNAVAILABLE = "unavailable", "Unavailable"
 
@@ -113,6 +115,8 @@ class ChairmanActivationAuditEvent(models.Model):
         ACCOUNT_REUSED = "account_reused", "Account reused"
         LINK_ISSUED = "link_issued", "Activation link issued"
         NOTIFICATION_SENT = "notification_sent", "Notification sent"
+        NOTIFICATION_QUEUED = "notification_queued", "Notification queued"
+        NOTIFICATION_RETRIED = "notification_retried", "Notification retried"
         NOTIFICATION_FAILED = "notification_failed", "Notification failed"
         ACCEPTED = "accepted", "Appointment accepted"
         EXPIRED = "expired", "Activation expired"

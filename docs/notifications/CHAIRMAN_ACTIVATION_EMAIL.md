@@ -1,40 +1,56 @@
-# Chairman activation email
+# Chairman account activation email
 
-Chairman account activation is sent immediately when a superuser issues or
-reissues an activation link. The message includes the official M.O.D. email
-header, appointment details, a secure activation button, the link expiry, and a
-plain-text alternative. The link is single-use and expires 48 hours after a
-delivery channel accepts it.
+Chairman activation uses the existing Gmail API email outbox. Issuing the
+activation from Django Admin creates the inactive linked account, hashed
+single-use activation, and idempotent email notification in one transaction.
+After commit, the application immediately attempts Gmail delivery; queued,
+failed, and uncertain outcomes remain visible for follow-up. Gmail acceptance
+is not proof of inbox delivery.
 
-## SMTP configuration
+## Production configuration
 
-Set these variables in the environment used by the Django web process:
+Set these Vercel Production environment variables:
 
-```dotenv
-EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
-EMAIL_HOST=smtp.example.com
-EMAIL_PORT=587
-EMAIL_HOST_USER=your-sender@example.com
-EMAIL_HOST_PASSWORD=your-smtp-password
-EMAIL_USE_TLS=True
-EMAIL_USE_SSL=False
-DEFAULT_FROM_EMAIL=M.O.D. Nsukka Diocese <your-sender@example.com>
-CHAIRMAN_ACTIVATION_EMAIL_ENABLED=True
-PUBLIC_BASE_URL=https://your-public-domain.example
+```text
+PUBLIC_BASE_URL=https://modnsukkadiocese.vercel.app
+GMAIL_OAUTH_CREDENTIALS_JSON=<existing production secret>
+GMAIL_OAUTH_TOKEN_JSON=<existing production secret>
 ```
 
-Use the mail provider's required TLS/SSL settings and a sender address it
-authorizes. Keep credentials in a secret manager or environment variables, not
-in source control. Add the values to the deployment environment as well as to
-local `.env`; changing local settings does not change Vercel's environment.
+The two Gmail values must remain Vercel secrets and must never be copied into
+source, logs, database records, or support output. Production forces the
+existing Gmail API transport on. `PUBLIC_BASE_URL` is read from the
+environment, normalized for trailing slashes, and must be the canonical HTTPS
+origin above. Localhost, request Host headers, and Vercel preview domains are
+not used to build Chairman activation URLs.
 
-With email delivery enabled, issuing or reissuing an activation calls the
-configured SMTP backend automatically. If delivery is disabled or fails, the
-activation page records the channel state and the link remains unusable until a
-channel accepts it. A successful reissue invalidates earlier unused links, so
-only reissue when the new link should be sent.
+Local development may use `PUBLIC_BASE_URL=http://localhost:8000` (or
+`http://127.0.0.1:8000`) while Django `DEBUG` is enabled. Configure the local
+Gmail OAuth environment or keep the outbox in its queued state; do not use
+real recipients for test sends.
 
-`PUBLIC_BASE_URL` must be the site's origin only. A localhost URL is suitable
-only when the recipient opens the message on the same computer running the
-local server; use the deployed HTTPS site for Chairman access from another
-device.
+## Token and delivery behavior
+
+The raw activation token is derived in memory from the persisted activation
+record and the application secret key. Only its SHA-256 digest is stored.
+Neither the Gmail outbox context nor SMS/WhatsApp notification bodies contain
+the raw token. The Gmail message is rendered at send time so a manual retry
+can recreate the same token without creating another account, appointment,
+activation, or outbox notification.
+
+The activation becomes usable and its 48-hour expiry begins only after Gmail
+accepts the message. Transient errors use the outbox retry policy. Permanent
+failures can be retried by a superuser from the First Chairman Account
+Activation page after fixing the configuration. An uncertain send outcome is
+put in administrator review and is not automatically resent because Gmail may
+already have accepted it.
+
+The admin page distinguishes account creation, queued email, Gmail acceptance,
+failure, uncertain outcome, expiration, and successful account activation.
+Activation links and passwords are never displayed in admin listings. To
+activate, the appointed member must open the single-use link, accept the
+appointment, choose a unique username, and set a valid password.
+
+No deployment environment is changed by updating this documentation or the
+application source. Configure the Vercel Production variables separately and
+deploy the code before issuing the Chairman activation.

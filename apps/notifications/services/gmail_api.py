@@ -5,12 +5,14 @@ import json
 import mimetypes
 import os
 import stat
+from datetime import timedelta
 from email.message import EmailMessage
 from pathlib import Path
 
 from httplib2 import HttpLib2Error
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 
 from apps.core.services.institutional_branding import (
@@ -179,11 +181,41 @@ def _branding_image(asset_key):
 def build_mime_message(*, notification, attachments=()):
     """Render plain/HTML alternatives, add the CID crest and PDF attachments."""
     context = {**institutional_branding_context(), **notification.template_context}
+    if notification.kind == "chairman_activation":
+        if not notification.chairman_activation_id:
+            raise GmailConfigurationError(
+                "Chairman activation email is missing its activation record."
+            )
+        from apps.identity_cards.services.chairman_activation import (
+            chairman_activation_email_context,
+        )
+
+        started_at = notification.processing_started_at
+        expires_at = (
+            started_at + timedelta(hours=48)
+            if started_at
+            else None
+        )
+        try:
+            context.update(chairman_activation_email_context(
+                notification.chairman_activation,
+                expires_at=expires_at,
+            ))
+        except ValidationError as exc:
+            raise GmailConfigurationError("; ".join(exc.messages)) from exc
     context["logo_cid"] = LOGO_CID
     context["coat_cid"] = COAT_CID
     name = notification.kind
-    plain_body = render_to_string(f"notifications/email/{name}.txt", context)
-    html_body = render_to_string(f"notifications/email/{name}.html", context)
+    if name == "chairman_activation":
+        plain_body = render_to_string(
+            "identity_cards/email/chairman_activation.txt", context
+        )
+        html_body = render_to_string(
+            "identity_cards/email/chairman_activation.html", context
+        )
+    else:
+        plain_body = render_to_string(f"notifications/email/{name}.txt", context)
+        html_body = render_to_string(f"notifications/email/{name}.html", context)
 
     message = EmailMessage()
     message["To"] = notification.recipient_email

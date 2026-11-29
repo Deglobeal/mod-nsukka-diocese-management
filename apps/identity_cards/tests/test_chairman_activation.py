@@ -1,9 +1,7 @@
 from datetime import timedelta
 from unittest.mock import patch
-from urllib.parse import urlparse
 
 from django.contrib.auth import get_user_model
-from django.core import mail
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -19,11 +17,26 @@ from apps.identity_cards.models import (
 )
 from apps.identity_cards.services.chairman_activation import (
     accept_chairman_activation,
+    activation_token_for,
     activation_state,
+    chairman_activation_email_context,
     issue_chairman_activation,
+    retry_chairman_activation_email,
+    token_digest,
+    _activation_base_url,
 )
 from apps.members.models import Member, MemberAccount, MemberProfile
-from apps.notifications.models import SMSNotification, WhatsAppNotification
+from apps.notifications.models import (
+    EmailNotification,
+    SMSNotification,
+    WhatsAppNotification,
+)
+from apps.notifications.services.gmail_api import (
+    GmailConfigurationError,
+    GmailQuotaError,
+    GmailRecipientError,
+    build_mime_message,
+)
 from apps.notifications.services.whatsapp_consent import WHATSAPP_CONSENT_VERSION
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
@@ -33,9 +46,8 @@ User = get_user_model()
 
 
 @override_settings(
-    PUBLIC_BASE_URL="https://membership.example.test",
-    CHAIRMAN_ACTIVATION_EMAIL_ENABLED=True,
-    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    PUBLIC_BASE_URL="https://modnsukkadiocese.vercel.app/",
+    GMAIL_API_ENABLED=True,
 )
 class ChairmanActivationTests(TestCase):
     @classmethod
@@ -74,6 +86,12 @@ class ChairmanActivationTests(TestCase):
         self.admin = User.objects.create_superuser(
             username="activation-admin", email="admin@example.test", password="Admin-password-901!"
         )
+        self.gmail_send = patch(
+            "apps.notifications.services.email_outbox.send_gmail_message",
+            return_value="gmail-accepted-message-id",
+        )
+        self.gmail_mock = self.gmail_send.start()
+        self.addCleanup(self.gmail_send.stop)
         self.appointment = OfficeAppointment.objects.create(
             reserved_office=self.office,
             member=self.member,
@@ -81,18 +99,16 @@ class ChairmanActivationTests(TestCase):
         )
 
     def issue(self):
-        return issue_chairman_activation(
-            appointment_id=self.appointment.pk,
-            actor=self.admin,
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            result = issue_chairman_activation(
+                appointment_id=self.appointment.pk,
+                actor=self.admin,
+            )
+        result[0].refresh_from_db()
+        return result
 
-    def token_from_email(self):
-        link = next(
-            line for line in mail.outbox[-1].body.splitlines()
-            if line.startswith("https://")
-        )
-        path = urlparse(link).path
-        return path.rstrip("/").split("/")[-1]
+    def token_for(self, activation):
+        return activation_token_for(activation)
 
     def test_issue_creates_inactive_linked_account_and_single_use_token(self):
         activation, user = self.issue()
@@ -101,10 +117,67 @@ class ChairmanActivationTests(TestCase):
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
         self.assertEqual(MemberAccount.objects.get(member=self.member).user, user)
+        activation.refresh_from_db()
         self.assertEqual(activation.expires_at - activation.notification_sent_at, timedelta(hours=48))
-        self.assertNotIn(self.token_from_email(), activation.token_hash)
+        token = self.token_for(activation)
+        self.assertNotEqual(token, activation.token_hash)
+        self.assertEqual(EmailNotification.objects.get().status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(activation.deliveries.get(channel="email").status, "accepted")
         self.assertEqual(self.member.membership_identity.official_membership_id, "MOD036/001/001/000001")
-        self.assertEqual(activation_state(self.token_from_email()), activation)
+        self.assertEqual(activation_state(token), activation)
+
+    @override_settings(PUBLIC_BASE_URL="", DEBUG=False)
+    def test_missing_public_base_url_prevents_account_creation(self):
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Set PUBLIC_BASE_URL to the site's absolute HTTPS origin",
+        ):
+            self.issue()
+
+        self.assertFalse(MemberAccount.objects.filter(member=self.member).exists())
+        self.assertFalse(ChairmanActivation.objects.filter(appointment=self.appointment).exists())
+
+    @override_settings(PUBLIC_BASE_URL="http://localhost:8001/", DEBUG=True)
+    def test_local_development_base_url_is_allowed(self):
+        self.assertEqual(_activation_base_url(), "http://localhost:8001")
+
+    @override_settings(PUBLIC_BASE_URL="http://modnsukkadiocese.vercel.app", DEBUG=False)
+    def test_production_http_public_base_url_is_rejected(self):
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Production PUBLIC_BASE_URL must use HTTPS",
+        ):
+            self.issue()
+
+    @override_settings(PUBLIC_BASE_URL="https://modnsukkadiocese.vercel.app/preview", DEBUG=False)
+    def test_public_base_url_with_path_is_rejected(self):
+        with self.assertRaisesMessage(
+            ValidationError,
+            "PUBLIC_BASE_URL must contain only the site's origin",
+        ):
+            self.issue()
+
+    def test_production_public_base_url_and_rendered_activation_link_are_canonical(self):
+        activation, _user = self.issue()
+        token = self.token_for(activation)
+        context = chairman_activation_email_context(activation)
+        notification = EmailNotification.objects.get(chairman_activation=activation)
+
+        self.assertEqual(_activation_base_url(), "https://modnsukkadiocese.vercel.app")
+        self.assertTrue(context["activation_url"].startswith(
+            "https://modnsukkadiocese.vercel.app/"
+        ))
+        self.assertTrue(context["activation_url"].endswith(token + "/"))
+        self.assertNotIn(token, str(notification.template_context))
+
+        with patch(
+            "apps.notifications.services.gmail_api._branding_image",
+            return_value=(b"image", "image/png", "logo.png"),
+        ):
+            rendered_message = build_mime_message(notification=notification)
+        plain_body = rendered_message.get_body(preferencelist=("plain",)).get_content()
+        self.assertIn(context["activation_url"], plain_body)
+        self.assertIn("official Diocesan Chairman account", plain_body)
 
     def test_existing_linked_user_is_reused_without_duplicate_account(self):
         user = User.objects.create_user(username="gerard-existing", password="Existing-password-901!")
@@ -118,7 +191,7 @@ class ChairmanActivationTests(TestCase):
 
     def test_activation_sets_credentials_and_consumes_token(self):
         activation, user = self.issue()
-        raw_token = self.token_from_email()
+        raw_token = self.token_for(activation)
 
         accepted = accept_chairman_activation(
             raw_token=raw_token,
@@ -152,7 +225,7 @@ class ChairmanActivationTests(TestCase):
     def test_transition_starts_on_first_dashboard_login_and_does_not_restart(self):
         activation, user = self.issue()
         accept_chairman_activation(
-            raw_token=self.token_from_email(),
+            raw_token=self.token_for(activation),
             username="gerard-chairman",
             password="A-strong-chairman-password-901!",
         )
@@ -180,8 +253,8 @@ class ChairmanActivationTests(TestCase):
             1,
         )
 
-    @override_settings(SENDAR_ENABLED=True, CHAIRMAN_ACTIVATION_EMAIL_ENABLED=False)
-    def test_sms_queue_starts_expiry_when_email_is_disabled(self):
+    @override_settings(SENDAR_ENABLED=True)
+    def test_sms_queue_does_not_store_activation_token(self):
         self.application.phone_number = "08012345678"
         self.application.save(update_fields=("phone_number",))
 
@@ -190,12 +263,12 @@ class ChairmanActivationTests(TestCase):
         sms = SMSNotification.objects.get()
         self.assertEqual(sms.status, SMSNotification.Status.QUEUED)
         self.assertEqual(activation.expires_at - activation.notification_sent_at, timedelta(hours=48))
-        token = sms.message.split("/activate/", 1)[1].split("/", 1)[0]
-        self.assertIsNotNone(activation_state(token))
-        self.assertEqual(activation.deliveries.get(channel="email").status, "pending")
+        self.assertNotIn("/activate/", sms.message)
+        self.assertIsNotNone(activation_state(self.token_for(activation)))
+        self.assertEqual(activation.deliveries.get(channel="email").status, "accepted")
         self.assertEqual(activation.deliveries.get(channel="whatsapp").status, "unavailable")
 
-    @override_settings(SENDAR_ENABLED=True, CHAIRMAN_ACTIVATION_EMAIL_ENABLED=False)
+    @override_settings(SENDAR_ENABLED=True)
     def test_whatsapp_queue_requires_matching_current_consent(self):
         phone = "08012345678"
         self.application.phone_number = phone
@@ -216,20 +289,81 @@ class ChairmanActivationTests(TestCase):
         self.assertEqual(activation.deliveries.get(channel="whatsapp").status, "queued")
         self.assertEqual(activation.expires_at - activation.notification_sent_at, timedelta(hours=48))
 
-    @override_settings(SENDAR_ENABLED=True, CHAIRMAN_ACTIVATION_EMAIL_ENABLED=True)
+    @override_settings(SENDAR_ENABLED=True)
     def test_email_failure_does_not_prevent_sms_queue(self):
         self.application.phone_number = "08012345678"
         self.application.save(update_fields=("phone_number",))
         with patch(
-            "apps.identity_cards.services.chairman_activation.send_mail",
-            side_effect=RuntimeError("mail transport unavailable"),
+            "apps.notifications.services.email_outbox.send_gmail_message",
+            side_effect=GmailConfigurationError("Gmail OAuth environment is invalid."),
         ):
             activation, _user = self.issue()
 
         self.assertEqual(SMSNotification.objects.count(), 1)
         self.assertEqual(activation.deliveries.get(channel="email").status, "failed")
         self.assertEqual(activation.deliveries.get(channel="sms").status, "queued")
+        self.assertIsNone(activation.notification_sent_at)
+
+    def test_oauth_failure_is_recorded_without_logging_the_activation_token(self):
+        self.gmail_mock.side_effect = GmailConfigurationError(
+            "Gmail OAuth environment is invalid."
+        )
+        with self.assertLogs("apps.notifications.services.email_outbox", level="WARNING") as logs:
+            activation, _user = self.issue()
+
+        notification = EmailNotification.objects.get(chairman_activation=activation)
+        self.assertEqual(notification.status, EmailNotification.Status.FAILED)
+        self.assertEqual(notification.last_error, "Gmail OAuth environment is invalid.")
+        self.assertEqual(activation.deliveries.get(channel="email").status, "failed")
+        self.assertIsNone(activation.notification_sent_at)
+        self.assertNotIn(self.token_for(activation), "\n".join(logs.output))
+
+    def test_temporary_gmail_failure_is_retryable(self):
+        self.gmail_mock.side_effect = GmailQuotaError(
+            "Gmail quota was reached.", retryable=True
+        )
+
+        activation, _user = self.issue()
+
+        notification = EmailNotification.objects.get(chairman_activation=activation)
+        self.assertEqual(notification.status, EmailNotification.Status.QUEUED)
+        self.assertGreater(notification.next_attempt_at, timezone.now())
+        self.assertEqual(notification.attempt_count, 1)
+        self.assertEqual(activation.deliveries.get(channel="email").status, "queued")
+        self.assertIsNone(activation.notification_sent_at)
+
+    def test_permanent_failure_retry_reuses_activation_and_token(self):
+        self.gmail_mock.side_effect = GmailRecipientError("Gmail rejected the recipient.")
+        activation, _user = self.issue()
+        token = self.token_for(activation)
+        self.assertEqual(
+            EmailNotification.objects.get(chairman_activation=activation).status,
+            EmailNotification.Status.FAILED,
+        )
+
+        self.gmail_mock.side_effect = None
+        self.gmail_mock.return_value = "gmail-accepted-on-retry"
+        with self.captureOnCommitCallbacks(execute=True):
+            retry_chairman_activation_email(
+                appointment_id=self.appointment.pk,
+                activation_id=activation.pk,
+                actor=self.admin,
+            )
+        activation.refresh_from_db()
+        notification = EmailNotification.objects.get(chairman_activation=activation)
+
+        self.assertEqual(ChairmanActivation.objects.filter(appointment=self.appointment).count(), 1)
+        self.assertEqual(MemberAccount.objects.filter(member=self.member).count(), 1)
+        self.assertEqual(activation.token_hash, token_digest(token))
+        self.assertEqual(notification.status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(notification.attempt_count, 2)
         self.assertIsNotNone(activation.notification_sent_at)
+        self.assertEqual(
+            activation.audit_events.filter(
+                action=ChairmanActivationAuditEvent.Action.NOTIFICATION_RETRIED
+            ).count(),
+            1,
+        )
 
     def test_invalid_token_is_rejected(self):
         with self.assertRaises(ValidationError):
@@ -241,7 +375,7 @@ class ChairmanActivationTests(TestCase):
 
     def test_expired_token_is_rejected(self):
         activation, _user = self.issue()
-        raw_token = self.token_from_email()
+        raw_token = self.token_for(activation)
         activation.expires_at = activation.notification_sent_at - timedelta(seconds=1)
         activation.save(update_fields=("expires_at",))
 
@@ -255,7 +389,7 @@ class ChairmanActivationTests(TestCase):
 
     def test_ended_appointment_cannot_be_activated(self):
         _activation, _user = self.issue()
-        raw_token = self.token_from_email()
+        raw_token = self.token_for(_activation)
         self.appointment.ended_at = timezone.now()
         self.appointment.save(update_fields=("ended_at",))
 
@@ -267,7 +401,7 @@ class ChairmanActivationTests(TestCase):
                 password="A-strong-chairman-password-901!",
             )
 
-    @override_settings(SENDAR_ENABLED=False, CHAIRMAN_ACTIVATION_EMAIL_ENABLED=False)
+    @override_settings(SENDAR_ENABLED=False, GMAIL_API_ENABLED=False)
     def test_disabled_channels_report_pending_and_do_not_make_link_redeemable(self):
         activation, user = self.issue()
 
@@ -275,9 +409,13 @@ class ChairmanActivationTests(TestCase):
         self.assertIsNone(activation.notification_sent_at)
         self.assertIsNone(activation.expires_at)
         self.assertIsNone(activation_state("unknown-token"))
+        self.assertIsNone(activation_state(self.token_for(activation)))
+        self.assertEqual(activation.deliveries.get(channel="email").status, "queued")
+        notification = EmailNotification.objects.get(chairman_activation=activation)
+        self.assertNotIn(self.token_for(activation), str(notification.template_context))
         self.assertEqual(
-            set(activation.deliveries.values_list("status", flat=True)),
-            {"pending", "unavailable"},
+            set(activation.deliveries.exclude(channel="email").values_list("status", flat=True)),
+            {"unavailable"},
         )
 
     def test_activation_admin_reissue_does_not_create_another_appointment(self):
@@ -290,19 +428,19 @@ class ChairmanActivationTests(TestCase):
         self.assertEqual(OfficeAppointment.objects.count(), 1)
         self.assertEqual(ChairmanActivation.objects.filter(appointment=self.appointment).count(), 1)
 
-    def test_reissuing_link_invalidates_the_previous_token_without_new_appointment(self):
+    def test_reissuing_existing_link_does_not_duplicate_activation_or_appointment(self):
         first_activation, _user = self.issue()
-        first_token = self.token_from_email()
 
         second_activation, _user = self.issue()
 
-        self.assertNotEqual(first_activation.pk, second_activation.pk)
-        self.assertIsNone(activation_state(first_token))
+        self.assertEqual(first_activation.pk, second_activation.pk)
+        self.assertIsNotNone(activation_state(self.token_for(first_activation)))
         self.assertEqual(OfficeAppointment.objects.count(), 1)
 
     def test_activation_page_requires_explicit_appointment_acceptance(self):
         self.issue()
-        token = self.token_from_email()
+        activation = ChairmanActivation.objects.get(appointment=self.appointment)
+        token = self.token_for(activation)
         response = self.client.post(
             reverse("chairman_activation:activate", kwargs={"token": token}),
             {
