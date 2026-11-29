@@ -354,27 +354,6 @@ def membership_registration(request):
                 form.add_error("sponsor_membership_id", error)
 
         if (
-            confirmation
-            and confirmation.get("kind") == "ordinary_sponsor"
-            and form.cleaned_data.get("category")
-            in {
-                MembershipApplication.Category.REGULAR_MEMBER,
-                MembershipApplication.Category.PATRON,
-                MembershipApplication.Category.SISTER_ADVISORS_ANIMATORS,
-                MembershipApplication.Category.RELIGIOUS,
-            }
-        ):
-            parish = form.cleaned_data.get("parish")
-            from apps.identity_cards.services.parish_chaplain import get_verified_parish_chaplain
-            if parish and not get_verified_parish_chaplain(parish):
-                form.add_error(
-                    "parish",
-                    "This Parish does not yet have a verified, appointed Parish Chaplain. "
-                    "Please contact your Diocese before submitting this application.",
-                )
-                form_is_valid = False
-
-        if (
             form_is_valid and photo_data and not photo_error and confirmation
             and (sponsor_contact or confirmation.get("kind") == "first_member_bootstrap")
         ):

@@ -33,6 +33,7 @@ from apps.verification.models import (
     MembershipApplicationCorrectionRequest,
     MembershipApplicationAdminDecision,
     MembershipReview,
+    ParishLeadershipEstablishment,
 )
 
 
@@ -298,6 +299,15 @@ def record_membership_review(
                 "updated_at",
             ]
         )
+        if review_level == MembershipReview.ReviewLevel.DIOCESE:
+            from apps.chairman.services.parish_leadership_establishment import (
+                record_parish_leadership_final_decision,
+            )
+
+            record_parish_leadership_final_decision(
+                application=application,
+                approved=False,
+            )
         _record_review_audit_event(
             application=application,
             reviewer=reviewer,
@@ -456,6 +466,14 @@ def record_membership_review(
             application=application,
             kind=EmailNotification.Kind.DIOCESE_APPROVED,
             review=review,
+        )
+        from apps.chairman.services.parish_leadership_establishment import (
+            record_parish_leadership_final_decision,
+        )
+
+        record_parish_leadership_final_decision(
+            application=application,
+            approved=True,
         )
         return review
 
@@ -805,6 +823,19 @@ def record_superuser_application_decision(
         .get(pk=application_id)
     )
     original_stage = application.stage
+    has_parish_leadership_establishment = (
+        ParishLeadershipEstablishment.objects.filter(
+            application=application
+        ).exists()
+    )
+    if (
+        has_parish_leadership_establishment
+        and decision == MembershipApplicationAdminDecision.Decision.APPROVED
+    ):
+        raise ValidationError(
+            "A first Parish Chairman applicant must receive the normal Diocese "
+            "final review; a superuser decision cannot replace it."
+        )
     is_bootstrap = (
         application.stage == MembershipApplication.Stage.FIRST_MEMBER_BOOTSTRAP_REVIEW
         or hasattr(application, "first_member_registration_token")
@@ -960,6 +991,19 @@ def record_superuser_application_decision(
             submitted_at__isnull=True,
             revoked_at__isnull=True,
         ).update(revoked_at=timezone.now())
+
+    if (
+        has_parish_leadership_establishment
+        and decision == MembershipApplicationAdminDecision.Decision.REJECTED
+    ):
+        from apps.chairman.services.parish_leadership_establishment import (
+            record_parish_leadership_final_decision,
+        )
+
+        record_parish_leadership_final_decision(
+            application=application,
+            approved=False,
+        )
 
     admin_decision = MembershipApplicationAdminDecision.objects.create(
         application=application,

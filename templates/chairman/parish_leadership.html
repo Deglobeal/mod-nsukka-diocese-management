@@ -1,6 +1,89 @@
 {% extends "chairman/layout.html" %}
 
 {% block dashboard_content %}
+<section class="review-panel" id="establish-parish-leadership" aria-labelledby="establish-parish-leadership-title">
+    <header class="review-panel__heading">
+        <h2 id="establish-parish-leadership-title">Establish Parish Leadership</h2>
+        <p>This exceptional first-Chairman pathway is available only when the Parish has no active Parish Chairman. It can advance one eligible application past Parish and Deanery review, but it never skips the Diocese's final membership decision and does not appoint a Parish Chaplain.</p>
+    </header>
+
+    {% if selected_parish %}
+        <p>
+            <strong>Parish:</strong> {{ selected_parish.name }} — {{ selected_parish.deanery.name }}.
+            {% if active_parish_chairman %}
+                <strong>Active Parish Chairman:</strong> {{ active_parish_chairman.user.get_full_name|default:active_parish_chairman.user.get_username }}.
+            {% elif pending_establishment %}
+                <strong>Leadership status:</strong> a first-Chairman establishment is {{ pending_establishment.get_status_display|lower }}.
+            {% else %}
+                <strong>Leadership status:</strong> no active Parish Chairman.
+            {% endif %}
+        </p>
+
+        {% if eligible_pending_applications %}
+            <h3>Eligible pending applicants</h3>
+            {% for application in eligible_pending_applications %}
+                <article class="review-card">
+                    <h4>{{ application.applicant_name }}</h4>
+                    <p>
+                        Application {{ application.public_reference }} ·
+                        {{ application.get_stage_display }} ·
+                        {{ application.get_category_display|default:application.category }}
+                    </p>
+                    <form method="post" class="review-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="establish_first_parish_chairman">
+                        <input type="hidden" name="parish" value="{{ selected_parish.pk }}">
+                        <input type="hidden" name="application_id" value="{{ application.pk }}">
+                        <div class="review-form__field">
+                            <label for="leadership-reason-{{ application.pk }}">Reason for this exceptional first-Chairman consideration</label>
+                            <textarea id="leadership-reason-{{ application.pk }}" name="reason" maxlength="2000" required></textarea>
+                        </div>
+                        <label>
+                            <input type="checkbox" name="confirmed" value="yes" required>
+                            I confirm this Parish has no active Parish Chairman and that Diocese final approval remains mandatory.
+                        </label>
+                        <button type="submit">Establish Parish Leadership and send to Diocese review</button>
+                    </form>
+                </article>
+            {% endfor %}
+        {% elif not active_parish_chairman and not pending_establishment %}
+            <p>No eligible applications are currently pending Parish or Deanery review for this Parish.</p>
+        {% endif %}
+
+        {% for establishment in parish_leadership_establishments %}
+            <article class="review-card">
+                <h3>{{ establishment.application.applicant_name }}</h3>
+                <p>
+                    Application {{ establishment.application.public_reference }} ·
+                    {{ establishment.application.get_stage_display }} ·
+                    {{ establishment.get_status_display }}
+                </p>
+                <p><strong>Reason:</strong> {{ establishment.reason }}</p>
+                <p><strong>Bypassed stages:</strong> {{ establishment.bypassed_stages|join:", "|default:"None" }}</p>
+                {% if establishment.status == "ready_for_appointment" %}
+                    {% if active_parish_chairman %}
+                        <p role="status">An active Parish Chairman now exists. Review the appointment before proceeding.</p>
+                    {% else %}
+                        <form method="post" class="review-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="appoint_established_parish_chairman">
+                            <input type="hidden" name="parish" value="{{ selected_parish.pk }}">
+                            <input type="hidden" name="establishment_id" value="{{ establishment.pk }}">
+                            <label>
+                                <input type="checkbox" name="confirmed" value="yes" required>
+                                I confirm the Diocese has approved this applicant's membership and appoint them as Parish Chairman.
+                            </label>
+                            <button type="submit">Appoint approved applicant as Parish Chairman</button>
+                        </form>
+                    {% endif %}
+                {% endif %}
+            </article>
+        {% endfor %}
+    {% else %}
+        <p>Select a Parish below to see whether it has an active Parish Chairman and which applications are eligible.</p>
+    {% endif %}
+</section>
+
 <section class="review-panel" aria-labelledby="parish-chairman-appointment-title">
     <header class="review-panel__heading">
         <h2 id="parish-chairman-appointment-title">Appoint a Parish Chairman</h2>

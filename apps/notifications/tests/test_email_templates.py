@@ -11,6 +11,7 @@ TEMPLATE_NAMES = (
     "diocese_approved",
     "diocese_rejected",
     "additional_information_required",
+    "parish_chairman_appointment",
 )
 
 CONTEXT = {
@@ -31,6 +32,9 @@ CONTEXT = {
     "submission_url": "https://example.test/corrections/secure/",
     "verification_url": "https://example.test/sponsor/secure/",
     "expires_at": "20 December 2026 at 12:00 UTC",
+    "username": "parish-chairman",
+    "account_setup_required": True,
+    "setup_url": "https://example.test/account-setup/secure/",
 }
 
 
@@ -71,8 +75,9 @@ class EmailTemplateTests(SimpleTestCase):
                 self.assertIn("#173D32", html)
                 self.assertIn("#A47B35", html)
                 self.assertIn("#F4F1E9", html)
-                self.assertIn("MOD-2026-001", html)
-                self.assertIn("MOD-2026-001", text)
+                if name != "parish_chairman_appointment":
+                    self.assertIn("MOD-2026-001", html)
+                    self.assertIn("MOD-2026-001", text)
 
     def test_templates_escape_dynamic_values_and_hide_missing_optional_data(self):
         context = {**CONTEXT, "applicant_name": "<script>alert(1)</script>",
@@ -103,6 +108,15 @@ class EmailTemplateTests(SimpleTestCase):
         self.assertIn("APPROVED", approved)
         self.assertIn("NOT APPROVED", rejected)
         self.assertNotIn("NOT APPROVED", approved)
+
+    def test_parish_chairman_email_identifies_appointment_and_secure_setup(self):
+        html = self.render("parish_chairman_appointment", "html")
+        text = self.render("parish_chairman_appointment", "txt")
+        for content in (html, text):
+            self.assertIn("Parish Chairman", content)
+            self.assertIn("St. Sample Parish", content)
+            self.assertIn("parish-chairman", content)
+            self.assertIn("https://example.test/account-setup/secure/", content)
 
     def test_html_and_plain_text_include_the_same_key_personalized_details(self):
         for name in TEMPLATE_NAMES:

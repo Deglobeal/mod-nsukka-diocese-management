@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import secrets
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -6,8 +7,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.mail import send_mail
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
@@ -17,7 +17,10 @@ from apps.accounts.models import OfficeAssignment, ParishChairmanAccountSetup
 from apps.identity_cards.models import OfficeAppointment, ReservedOffice
 from apps.members.models import Member, MemberAccount, MemberProfile
 from apps.organizations.models import Parish
-from apps.verification.models import MembershipApplication
+from apps.verification.models import (
+    MembershipApplication,
+    ParishLeadershipEstablishment,
+)
 
 
 ACCOUNT_SETUP_WINDOW = timedelta(hours=48)
@@ -90,47 +93,87 @@ def _setup_url(*, raw_token):
 
 
 def _issue_setup(*, user, assignment):
-    raw_token = secrets.token_urlsafe(32)
-    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    placeholder_token = secrets.token_urlsafe(32)
     expires_at = timezone.now() + ACCOUNT_SETUP_WINDOW
     setup, _created = ParishChairmanAccountSetup.objects.update_or_create(
         user=user,
         defaults={
             "assignment": assignment,
-            "token_hash": token_hash,
+            "token_hash": hashlib.sha256(
+                placeholder_token.encode("utf-8")
+            ).hexdigest(),
             "expires_at": expires_at,
             "accepted_at": None,
         },
     )
-    url = _setup_url(raw_token=raw_token)
-    member_name = assignment.user.member_account.member.full_name
-    body = (
-        f"Hello {member_name},\n\n"
-        f"You have been appointed Parish Chairman for {assignment.parish.name}.\n"
-        f"Username: {user.get_username()}\n\n"
-        "Use this one-time link within 48 hours to accept the appointment and set your password:\n"
-        f"{url}\n\n"
-        "If you were not expecting this appointment, contact the Diocese."
-    )
-    try:
-        sent = send_mail(
-            subject="M.O.D. Nsukka Diocese Parish Chairman account setup",
-            message=body,
-            from_email=settings.DEFAULT_FROM_EMAIL or None,
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
-    except Exception as error:
-        raise ValidationError(
-            "The account setup email could not be sent; no appointment was made."
-        ) from error
-    if sent != 1:
-        raise ValidationError("The account setup email could not be sent; no appointment was made.")
+    setup.token_hash = hashlib.sha256(
+        parish_chairman_setup_token(setup).encode("utf-8")
+    ).hexdigest()
+    setup.save(update_fields=("token_hash",))
     return setup
 
 
+def parish_chairman_setup_token(setup):
+    message = (
+        f"parish-chairman-account-setup:{setup.pk}:"
+        f"{setup.assignment_id}:{setup.created_at.isoformat()}"
+    ).encode("utf-8")
+    return hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        message,
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def parish_chairman_appointment_email_context(*, assignment, expires_at):
+    account = assignment.user.member_account
+    context = {
+        "applicant_name": account.member.full_name,
+        "parish_name": assignment.parish.name,
+        "username": assignment.user.get_username(),
+        "account_setup_required": not (
+            assignment.user.is_active and account.is_active
+        ),
+        "expires_at": timezone.localtime(expires_at).strftime(
+            "%d %B %Y at %H:%M %Z"
+        ) if expires_at else "",
+    }
+    if not context["account_setup_required"]:
+        return context
+
+    try:
+        setup = assignment.user.parish_chairman_account_setup
+    except ObjectDoesNotExist:
+        raise ValidationError(
+            "The Parish Chairman account setup record is unavailable."
+        )
+
+    if not setup.is_pending:
+        raise ValidationError(
+            "The Parish Chairman account setup link is no longer valid."
+        )
+    raw_token = parish_chairman_setup_token(setup)
+    if not hmac.compare_digest(
+        setup.token_hash,
+        hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+    ):
+        raise ValidationError(
+            "The Parish Chairman account setup link is unavailable."
+        )
+    context.update({
+        "account_setup_required": True,
+        "setup_url": _setup_url(raw_token=raw_token),
+        "expires_at": timezone.localtime(
+            expires_at or setup.expires_at
+        ).strftime("%d %B %Y at %H:%M %Z"),
+    })
+    return context
+
+
 @transaction.atomic
-def appoint_parish_chairman(*, actor, parish_id, member_id):
+def appoint_parish_chairman(
+    *, actor, parish_id, member_id, establishment_id=None
+):
     """Appoint an active parish member and provision a secure login if needed."""
     if not (
         actor
@@ -154,11 +197,43 @@ def appoint_parish_chairman(*, actor, parish_id, member_id):
         member__status=Member.Status.ACTIVE,
         member__account_link__user=actor,
         member__account_link__is_active=True,
+    ).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
     ).first()
     if chairman is None:
         raise PermissionDenied(
             "Only the currently appointed Diocesan Chairman can appoint Parish Chairmen."
         )
+
+    pending_establishment = ParishLeadershipEstablishment.objects.select_for_update().filter(
+        parish=parish,
+        status__in=(
+            ParishLeadershipEstablishment.Status.AWAITING_DIOCESE,
+            ParishLeadershipEstablishment.Status.READY_FOR_APPOINTMENT,
+        ),
+    ).first()
+    if establishment_id is None and pending_establishment is not None:
+        raise ValidationError(
+            "A first Parish Chairman establishment is awaiting Diocese review."
+        )
+    if establishment_id is not None:
+        establishment = ParishLeadershipEstablishment.objects.select_for_update().filter(
+            pk=establishment_id,
+            parish=parish,
+        ).select_related("application").first()
+        if (
+            establishment is None
+            or pending_establishment is None
+            or pending_establishment.pk != establishment.pk
+            or establishment.status
+            != ParishLeadershipEstablishment.Status.READY_FOR_APPOINTMENT
+            or establishment.application.stage
+            != MembershipApplication.Stage.APPROVED
+            or establishment.application.member_id != member_id
+        ):
+            raise ValidationError(
+                "Only the approved applicant in the current establishment may be appointed."
+            )
 
     try:
         member = Member.objects.select_for_update().select_related(
@@ -222,6 +297,11 @@ def appoint_parish_chairman(*, actor, parish_id, member_id):
     if current_for_member and account.is_active and user.is_active:
         raise ValidationError("This member is already the current Parish Chairman.")
 
+    if establishment_id is not None and assignments:
+        raise ValidationError(
+            "The Parish or applicant already has an active Parish Chairman appointment."
+        )
+
     for assignment in assignments:
         assignment.is_active = False
         assignment.save(update_fields=("is_active", "updated_at"))
@@ -237,6 +317,11 @@ def appoint_parish_chairman(*, actor, parish_id, member_id):
 
     if not account.is_active:
         _issue_setup(user=user, assignment=assignment)
+    from apps.notifications.services.email_notifications import (
+        queue_parish_chairman_appointment_email,
+    )
+
+    queue_parish_chairman_appointment_email(assignment=assignment)
     return assignment, created_account
 
 

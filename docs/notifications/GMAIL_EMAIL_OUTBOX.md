@@ -94,6 +94,7 @@ At send time, the worker calls the existing membership registration PDF builder 
 - Parish/Deanery completion messages are created only after the corresponding approved transition.
 - Diocese approval/rejection uses the persisted final decision. A Membership ID is included only if the existing identity record exists at enqueue time.
 - Additional-information messages use the existing one-time correction URL and expiry when `PUBLIC_BASE_URL` is configured. Otherwise the notification is marked failed for administrator attention.
+- Parish Chairman appointment notices reference the existing Parish `OfficeAssignment`. Account setup links are generated at send time from the setup record, while only a token hash is stored; the one-time setup window begins when Gmail accepts the message. A configuration or delivery failure remains visible on the outbox row and does not undo the appointment.
 
 Chairman account activation uses this same outbox and Gmail API transport. It
 requires the canonical Production `PUBLIC_BASE_URL` and dynamically renders a

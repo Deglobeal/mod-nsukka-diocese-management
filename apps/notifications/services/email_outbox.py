@@ -98,6 +98,34 @@ def _attachments_for(notification):
     return ((filename, pdf_bytes, "application/pdf"),)
 
 
+def _prepare_parish_chairman_setup(notification, now):
+    assignment = notification.parish_chairman_assignment
+    if assignment is None:
+        return False
+    user = assignment.user
+    from apps.members.models import MemberAccount
+
+    account = MemberAccount.objects.filter(user_id=user.pk).first()
+    if account is None:
+        return False
+    if user.is_active and account.is_active:
+        return True
+
+    from apps.accounts.models import ParishChairmanAccountSetup
+
+    with transaction.atomic():
+        setup = ParishChairmanAccountSetup.objects.select_for_update().filter(
+            user_id=user.pk,
+            assignment=assignment,
+            accepted_at__isnull=True,
+        ).first()
+        if setup is None:
+            return False
+        setup.expires_at = now + timedelta(hours=48)
+        setup.save(update_fields=("expires_at",))
+        return setup.is_pending
+
+
 def _complete(notification_id, *, status, now, message_id="", error=""):
     with transaction.atomic():
         notification = EmailNotification.objects.select_for_update().get(pk=notification_id)
@@ -152,6 +180,19 @@ def _complete(notification_id, *, status, now, message_id="", error=""):
                     action=ChairmanActivationAuditEvent.Action.NOTIFICATION_SENT,
                     metadata={"channel": "email"},
                 )
+        if (
+            status == EmailNotification.Status.ACCEPTED
+            and notification.parish_chairman_assignment_id
+        ):
+            from apps.accounts.models import ParishChairmanAccountSetup
+
+            setup = ParishChairmanAccountSetup.objects.select_for_update().filter(
+                assignment_id=notification.parish_chairman_assignment_id,
+                accepted_at__isnull=True,
+            ).first()
+            if setup and setup.is_pending:
+                setup.expires_at = now + timedelta(hours=48)
+                setup.save(update_fields=("expires_at",))
         if notification.chairman_activation_id:
             from apps.identity_cards.services.chairman_activation import (
                 sync_chairman_email_delivery,
@@ -228,6 +269,9 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             "chairman_activation__appointment__member__membership_identity",
             "chairman_activation__appointment__reserved_office",
             "chairman_activation__user",
+            "parish_chairman_assignment__parish",
+            "parish_chairman_assignment__user__member_account__member",
+            "parish_chairman_assignment__user__parish_chairman_account_setup",
         ).get(pk=notification_id)
         if simulate:
             _complete(
@@ -239,6 +283,16 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             continue
 
         secure_link_expired = False
+        secure_link_error = "Secure action link expired before the email could be sent."
+        if (
+            notification.kind
+            == EmailNotification.Kind.PARISH_CHAIRMAN_APPOINTMENT
+            and not _prepare_parish_chairman_setup(notification, now)
+        ):
+            secure_link_expired = True
+            secure_link_error = (
+                "The Parish Chairman account setup is unavailable or expired."
+            )
         if notification.chairman_activation_id:
             activation = notification.chairman_activation
             secure_link_expired = (
@@ -267,7 +321,7 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             _record_failure(
                 notification_id,
                 now=now,
-                message="Secure action link expired before the email could be sent.",
+                message=secure_link_error,
                 retryable=False,
             )
             failed += 1

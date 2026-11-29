@@ -1,10 +1,13 @@
 """Idempotent email notification enqueueing for applicant workflows."""
 
 import logging
+from functools import partial
 from urllib.parse import urljoin
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -16,6 +19,31 @@ from apps.verification.models import MembershipApplication
 
 
 logger = logging.getLogger(__name__)
+
+
+def _dispatch_parish_chairman_email(notification_id):
+    if not getattr(settings, "GMAIL_API_ENABLED", False):
+        logger.warning(
+            "Parish Chairman appointment email remains queued because Gmail delivery is disabled "
+            "notification_id=%s",
+            notification_id,
+        )
+        return
+    try:
+        from apps.notifications.services.email_outbox import process_email_outbox
+
+        process_email_outbox(
+            batch_size=1,
+            simulate=False,
+            notification_ids=(notification_id,),
+        )
+    except RuntimeError as error:
+        logger.warning(
+            "Automatic Parish Chairman email dispatch failed notification_id=%s error=%s",
+            notification_id,
+            error.__class__.__name__,
+        )
+
 
 SUBJECTS = {
     EmailNotification.Kind.REGISTRATION_RECEIVED:
@@ -32,6 +60,8 @@ SUBJECTS = {
         "M.O.D. Nsukka Diocese – Membership Application Decision",
     EmailNotification.Kind.ADDITIONAL_INFORMATION:
         "M.O.D. Nsukka Diocese – Additional Information Required",
+    EmailNotification.Kind.PARISH_CHAIRMAN_APPOINTMENT:
+        "M.O.D. Nsukka Diocese – Parish Chairman Appointment",
 }
 
 
@@ -59,7 +89,7 @@ def _enqueue(*, application, kind, recipient, context, idempotency_key,
     else:
         try:
             validate_email(recipient)
-        except Exception:
+        except ValidationError:
             status = EmailNotification.Status.FAILED
             failure = "Recipient email address in the verified record is invalid."
 
@@ -176,3 +206,62 @@ def queue_verification_email(*, application, kind, review=None):
         ),
         failure_reason=configuration_failure,
     )
+
+
+def queue_parish_chairman_appointment_email(*, assignment):
+    member = assignment.user.member_account.member
+    recipient = (assignment.user.email or "").strip()
+    context = {
+        **institutional_branding_context(),
+        "applicant_name": member.full_name,
+        "parish_name": assignment.parish.name,
+        "username": assignment.user.get_username(),
+        "account_setup_required": not (
+            assignment.user.is_active
+            and assignment.user.member_account.is_active
+        ),
+    }
+    identity = getattr(member, "membership_identity", None)
+    if identity:
+        context["membership_id"] = identity.official_membership_id
+
+    status = EmailNotification.Status.QUEUED
+    failure = ""
+    if not recipient:
+        status = EmailNotification.Status.FAILED
+        failure = "Recipient email address is missing from the member account."
+    else:
+        try:
+            validate_email(recipient)
+        except Exception:
+            status = EmailNotification.Status.FAILED
+            failure = "Recipient email address in the member account is invalid."
+
+    notification, created = EmailNotification.objects.get_or_create(
+        idempotency_key=f"parish-chairman-assignment:{assignment.pk}:appointment",
+        defaults={
+            "application": None,
+            "parish_chairman_assignment": assignment,
+            "kind": EmailNotification.Kind.PARISH_CHAIRMAN_APPOINTMENT,
+            "recipient_email": recipient,
+            "subject": SUBJECTS[
+                EmailNotification.Kind.PARISH_CHAIRMAN_APPOINTMENT
+            ],
+            "template_context": context,
+            "status": status,
+            "last_error": failure,
+        },
+    )
+    if created and failure:
+        logger.warning(
+            "Email notification cannot be queued kind=%s assignment_id=%s reason=%s",
+            EmailNotification.Kind.PARISH_CHAIRMAN_APPOINTMENT,
+            assignment.pk,
+            failure,
+        )
+    elif created:
+        transaction.on_commit(
+            partial(_dispatch_parish_chairman_email, notification.pk),
+            robust=True,
+        )
+    return notification
