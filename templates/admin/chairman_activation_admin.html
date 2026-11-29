@@ -13,33 +13,64 @@
       <p><strong>Appointment date:</strong> {{ appointment.appointed_at }}</p>
       {% if latest_activation %}
         <p><strong>Login username:</strong> {{ latest_activation.user.get_username }}</p>
-        <p><strong>Account:</strong> {% if latest_activation.user.is_active %}Active{% else %}Inactive until acceptance{% endif %}</p>
-        <p><strong>Activation link issued:</strong> {{ latest_activation.created_at }}</p>
-        <p><strong>Link expiry:</strong> {{ latest_activation.expires_at|default:"Pending a confirmed notification delivery" }}</p>
+        <p><strong>Account:</strong>
+          {% if latest_activation.accepted_at and latest_activation.user.is_active %}Successfully activated
+          {% elif latest_activation.user.is_active %}Active; activation acceptance is not recorded
+          {% else %}Account exists but is inactive{% endif %}
+        </p>
+        <p><strong>Activation:</strong>
+          {% if latest_activation.accepted_at %}Chairman account successfully activated
+          {% elif latest_activation.revoked_at %}Activation link revoked or superseded
+          {% elif latest_activation.is_expired %}Activation link expired
+          {% elif latest_activation.notification_sent_at %}Activation link issued; expires {{ latest_activation.expires_at }}
+          {% elif latest_email_outbox.status == "queued" %}Activation email queued; link has not yet been issued
+          {% elif latest_email_outbox.status == "processing" %}Activation email is being sent; link is not yet confirmed
+          {% elif latest_email_outbox.status == "failed" %}Activation email failed; link has not been issued
+          {% elif latest_email_outbox.status == "needs_review" %}Gmail outcome is uncertain; review before retrying to avoid duplicate email
+          {% elif latest_email_outbox.status == "simulated" %}Email was simulated and not sent; activation link has not been issued
+          {% else %}Activation link has not been issued{% endif %}
+        </p>
+        <p><strong>Activation email:</strong>
+          {% if latest_email_outbox.status == "accepted" %}Accepted by Gmail (inbox delivery is not confirmed)
+          {% elif latest_email_outbox %}{{ latest_email_outbox.get_status_display }}
+          {% elif latest_activation.notification_sent_at %}Previously issued; no Gmail outbox record is available
+          {% else %}Not queued{% endif %}
+        </p>
+        <p><strong>Link expiry:</strong> {{ latest_activation.expires_at|default:"Starts after Gmail accepts the email" }}</p>
         <p><strong>Appointment accepted:</strong> {{ latest_activation.accepted_at|default:"Not yet accepted" }}</p>
         <p><strong>First Chairman Dashboard login:</strong> {{ latest_activation.first_dashboard_login_at|default:"Not yet recorded" }}</p>
         <p><strong>72-hour transition:</strong>
           {% if latest_activation.transition_ends_at %}Started {{ latest_activation.first_dashboard_login_at }}; ends {{ latest_activation.transition_ends_at }}{% else %}Begins after the first successful Chairman Dashboard login{% endif %}
         </p>
       {% else %}
-        <p>No activation account or link has been issued yet.</p>
+        <p>No activation account exists and no activation link has been issued.</p>
       {% endif %}
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="issue_or_resend">
-        <div class="submit-row"><input class="default" type="submit" value="{% if latest_activation %}Regenerate and resend activation link{% else %}Create login and issue activation link{% endif %}"></div>
-      </form>
+      {% if not latest_activation or latest_activation.is_expired or not latest_activation.notification_sent_at and not latest_email_outbox or latest_email_outbox.status == "simulated" %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="issue_or_resend">
+          <div class="submit-row"><input class="default" type="submit" value="{% if latest_email_outbox.status == 'simulated' %}Send the existing activation email{% elif latest_activation %}Issue a new activation link{% else %}Create inactive account and queue activation email{% endif %}"></div>
+        </form>
+      {% endif %}
+      {% if latest_email_outbox.status == "failed" %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="retry_email">
+          <input type="hidden" name="activation_id" value="{{ latest_activation.pk }}">
+          <div class="submit-row"><input class="default" type="submit" value="Retry failed activation email"></div>
+        </form>
+      {% endif %}
       {% if error_message %}<ul class="errorlist"><li>{{ error_message }}</li></ul>{% endif %}
-      <p>Resending invalidates earlier unused links. Raw activation links and passwords are never shown on this page.</p>
+      <p>Failed emails can be retried without creating another account or activation token. Raw activation links and passwords are never shown on this page.</p>
     {% else %}
-      <p>No current ACTIVE first Diocesan Chairman appointment was found for {{ "MODCHAIRMAN/036/00002" }}.</p>
+      <p>No current ACTIVE first Diocesan Chairman appointment was found for MODCHAIRMAN/036/00002.</p>
     {% endif %}
   </div>
 
   {% for activation in activations %}
     <div class="module">
       <h2>Activation issued {{ activation.created_at }}</h2>
-      <p>State: {% if activation.accepted_at %}Accepted{% elif activation.revoked_at %}Revoked or superseded{% elif activation.is_expired %}Expired{% elif activation.notification_sent_at %}Sent; awaiting acceptance{% else %}Pending notification delivery{% endif %}</p>
+      <p>State: {% if activation.accepted_at %}Account activated{% elif activation.revoked_at %}Revoked or superseded{% elif activation.is_expired %}Link expired{% elif activation.notification_sent_at %}Link issued; awaiting acceptance{% else %}No activation link issued yet{% endif %}</p>
       <table>
         <thead><tr><th>Channel</th><th>Recipient</th><th>Status</th><th>Attempts</th><th>Latest error</th></tr></thead>
         <tbody>{% for delivery in activation.deliveries.all %}<tr>

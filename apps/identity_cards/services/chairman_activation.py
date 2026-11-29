@@ -2,21 +2,21 @@
 
 import hashlib
 import hmac
+import logging
 import secrets
 from datetime import timedelta
+from functools import partial
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.mail import send_mail
+from django.core.validators import validate_email
 from django.db import transaction
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
-from apps.core.services.institutional_branding import institutional_branding_context
 from apps.identity_cards.models import (
     ChairmanActivation,
     ChairmanActivationAttempt,
@@ -28,7 +28,11 @@ from apps.identity_cards.models import (
 )
 from apps.identity_cards.models import MembershipIdentity
 from apps.members.models import Member, MemberAccount, MemberProfile
-from apps.notifications.models import SMSNotification, WhatsAppNotification
+from apps.notifications.models import (
+    EmailNotification,
+    SMSNotification,
+    WhatsAppNotification,
+)
 from apps.notifications.services.phone_numbers import normalize_nigerian_phone
 from apps.notifications.services.whatsapp_consent import has_current_whatsapp_consent
 from apps.verification.models import MembershipApplication
@@ -41,10 +45,26 @@ ATTEMPT_WINDOW = timedelta(minutes=15)
 MAX_SOURCE_ATTEMPTS = 20
 MAX_TOKEN_ATTEMPTS = 10
 MAX_ISSUES_PER_HOUR = 5
+logger = logging.getLogger(__name__)
 
 
 def token_digest(raw_token):
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def activation_token_for(activation):
+    """Derive a retry-stable token without persisting its raw value."""
+    if not activation.pk or not activation.created_at:
+        raise ValueError("A persisted Chairman activation is required.")
+    material = (
+        f"chairman-activation-v1:{activation.pk}:"
+        f"{activation.created_at.isoformat()}"
+    ).encode("utf-8")
+    return hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        material,
+        hashlib.sha256,
+    ).hexdigest()
 
 
 def _audit(*, appointment, activation, actor, action, metadata=None):
@@ -71,9 +91,21 @@ def _activation_base_url():
     value = getattr(settings, "PUBLIC_BASE_URL", "").strip().rstrip("/")
     parsed = urlsplit(value)
 
-    if not parsed.netloc or parsed.username or parsed.password:
+    try:
+        port = parsed.port
+    except ValueError as error:
         raise ValidationError(
-            "Set a valid PUBLIC_BASE_URL before issuing an activation link."
+            "PUBLIC_BASE_URL must be an absolute site origin with a valid port."
+        ) from error
+
+    if (
+        not parsed.netloc
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
+        raise ValidationError(
+            "Set PUBLIC_BASE_URL to the site's absolute HTTPS origin before issuing an activation link."
         )
 
     if parsed.path or parsed.query or parsed.fragment:
@@ -82,11 +114,7 @@ def _activation_base_url():
         )
 
     if settings.DEBUG:
-        try:
-            valid_local_port = parsed.port in {None, 8000}
-        except ValueError:
-            valid_local_port = False
-
+        valid_local_port = port is None or port > 0
         valid_local_host = parsed.hostname in {"localhost", "127.0.0.1"}
         valid_local_scheme = parsed.scheme in {"http", "https"}
 
@@ -96,12 +124,18 @@ def _activation_base_url():
             and valid_local_port
         ):
             raise ValidationError(
-                "Local activation requires localhost or 127.0.0.1 on port 8000."
+                "Local activation requires localhost or 127.0.0.1 with a valid port."
             )
-    elif parsed.scheme != "https":
-        raise ValidationError(
-            "Set PUBLIC_BASE_URL to the site's HTTPS origin before issuing an activation link."
-        )
+    else:
+        if parsed.scheme != "https":
+            raise ValidationError(
+                "Production PUBLIC_BASE_URL must use HTTPS."
+            )
+        if parsed.hostname != "modnsukkadiocese.vercel.app" or port not in {None, 443}:
+            raise ValidationError(
+                "Set Production PUBLIC_BASE_URL to "
+                "https://modnsukkadiocese.vercel.app; Vercel preview domains are not allowed."
+            )
 
     return value
 
@@ -157,8 +191,35 @@ def _ensure_linked_user(*, member, application, actor):
     return user, account, True
 
 
-def _activation_message(*, member, identity, office, url, expires_at):
-    expiry = timezone.localtime(expires_at).strftime("%d %B %Y at %I:%M %p %Z")
+def chairman_activation_email_context(activation, *, expires_at=None):
+    """Build the sensitive URL only in memory while rendering the Gmail message."""
+    appointment = activation.appointment
+    if (
+        not activation.is_pending
+        or activation.user.is_active
+        or appointment.ended_at is not None
+        or appointment.member.status != Member.Status.ACTIVE
+        or not appointment.reserved_office.is_active
+    ):
+        raise ValidationError("This Chairman activation is no longer eligible for delivery.")
+    base_url = _activation_base_url()
+    expires_at = expires_at or activation.expires_at or (
+        timezone.now() + ACTIVATION_WINDOW
+    )
+    token = activation_token_for(activation)
+    url = f"{base_url}{reverse('chairman_activation:activate', kwargs={'token': token})}"
+    return {
+        "applicant_name": appointment.member.full_name,
+        "membership_id": appointment.member.membership_identity.official_membership_id,
+        "reserved_office": appointment.reserved_office.official_identifier,
+        "activation_url": url,
+        "expires_at": timezone.localtime(expires_at).strftime(
+            "%d %B %Y at %I:%M %p %Z"
+        ),
+    }
+
+
+def _activation_message(*, member, identity, office):
     return (
         "M.O.D. NSUKKA DIOCESE\n\n"
         f"Dear {member.full_name},\n\n"
@@ -166,10 +227,9 @@ def _activation_message(*, member, identity, office, url, expires_at):
         "Discipline Movement of Nigeria.\n\n"
         f"Personal Membership ID: {identity.official_membership_id}\n"
         f"Reserved office: {office.official_identifier}\n\n"
-        "Accept the appointment and create your login credentials using this secure link:\n"
-        f"{url}\n\n"
-        f"This link expires on {expiry}. Do not share it with anyone.\n\n"
-        "After activation, sign in using the username shown on the activation page."
+        "A secure account activation link will be sent to your verified email address. "
+        "Use that link to accept the appointment and create your login credentials. "
+        "Do not share the link with anyone."
     )
 
 
@@ -184,95 +244,93 @@ def _record_delivery(*, activation, channel, status, recipient="", error=""):
     )
 
 
-def _mark_notification_queued(activation):
-    """Start the 48-hour window when a notification enters a real outbox."""
-    if activation.notification_sent_at:
+def sync_chairman_email_delivery(notification):
+    """Mirror durable Gmail outbox state on the activation's delivery row."""
+    if not notification.chairman_activation_id:
         return
-    # The message is composed against the issuance time, so every queued
-    # channel carries the same exact expiry timestamp.
-    notified_at = activation.created_at
-    activation.notification_sent_at = notified_at
-    activation.expires_at = notified_at + ACTIVATION_WINDOW
-    activation.save(update_fields=("notification_sent_at", "expires_at"))
-
-
-def _send_email(
-    *, activation, member, identity, office, url, expires_at, message, recipient,
-):
-    delivery = _record_delivery(
-        activation=activation,
+    status_map = {
+        EmailNotification.Status.QUEUED: ChairmanActivationDelivery.Status.QUEUED,
+        EmailNotification.Status.PROCESSING: ChairmanActivationDelivery.Status.PENDING,
+        EmailNotification.Status.SIMULATED: ChairmanActivationDelivery.Status.SIMULATED,
+        EmailNotification.Status.ACCEPTED: ChairmanActivationDelivery.Status.ACCEPTED,
+        EmailNotification.Status.FAILED: ChairmanActivationDelivery.Status.FAILED,
+        EmailNotification.Status.NEEDS_REVIEW: ChairmanActivationDelivery.Status.NEEDS_REVIEW,
+    }
+    delivery = ChairmanActivationDelivery.objects.select_for_update().filter(
+        activation_id=notification.chairman_activation_id,
         channel=ChairmanActivationDelivery.Channel.EMAIL,
-        status=ChairmanActivationDelivery.Status.PENDING,
-        recipient=recipient,
-    )
-    if not getattr(settings, "CHAIRMAN_ACTIVATION_EMAIL_ENABLED", False):
-        delivery.last_error = "Email delivery is disabled by configuration; activation is pending."
-        delivery.save(update_fields=("last_error", "updated_at"))
-        return False
+    ).first()
+    if not delivery:
+        return
+    delivery.status = status_map[notification.status]
+    delivery.attempt_count = notification.attempt_count
+    delivery.provider_message_id = notification.gmail_message_id[:150]
+    delivery.last_error = notification.last_error[:500]
+    delivery.save(update_fields=(
+        "status", "attempt_count", "provider_message_id", "last_error", "updated_at",
+    ))
+
+
+def _dispatch_activation_email(notification_id):
+    from apps.notifications.services.email_outbox import process_email_outbox
+
     try:
-        email_context = {
-            **institutional_branding_context(),
-            "applicant_name": member.full_name,
-            "membership_id": identity.official_membership_id,
-            "reserved_office": office.official_identifier,
-            "activation_url": url,
-            "expires_at": timezone.localtime(expires_at).strftime(
-                "%d %B %Y at %I:%M %p %Z"
-            ),
-        }
-        html_message = render_to_string(
-            "identity_cards/email/chairman_activation.html",
-            email_context,
-        )
-        sent = send_mail(
-            subject="Diocesan Chairman Appointment and Account Activation",
-            message=message,
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", ""),
-            recipient_list=[recipient],
-            fail_silently=False,
-            html_message=html_message,
+        process_email_outbox(
+            batch_size=1,
+            simulate=False,
+            notification_ids=(notification_id,),
         )
     except Exception as error:
-        delivery.status = ChairmanActivationDelivery.Status.FAILED
-        delivery.attempt_count = 1
-        delivery.last_error = f"Email delivery failed ({type(error).__name__})."
-        delivery.save(update_fields=("status", "attempt_count", "last_error", "updated_at"))
-        _audit(
-            appointment=activation.appointment,
-            activation=activation,
-            actor=activation.created_by,
-            action=ChairmanActivationAuditEvent.Action.NOTIFICATION_FAILED,
-            metadata={"channel": "email", "error_type": type(error).__name__},
+        logger.error(
+            "Chairman activation outbox dispatch failed notification_id=%s error=%s",
+            notification_id,
+            type(error).__name__,
         )
-        return False
-    if sent != 1:
-        delivery.status = ChairmanActivationDelivery.Status.FAILED
-        delivery.attempt_count = 1
-        delivery.last_error = "The configured email backend did not accept the message."
-        delivery.save(update_fields=("status", "attempt_count", "last_error", "updated_at"))
-        _audit(
-            appointment=activation.appointment,
-            activation=activation,
-            actor=activation.created_by,
-            action=ChairmanActivationAuditEvent.Action.NOTIFICATION_FAILED,
-            metadata={"channel": "email", "error_type": "BackendRejected"},
-        )
-        return False
-    sent_at = activation.created_at
-    delivery.status = ChairmanActivationDelivery.Status.SENT
-    delivery.attempt_count = 1
-    delivery.save(update_fields=("status", "attempt_count", "updated_at"))
-    activation.notification_sent_at = sent_at
-    activation.expires_at = sent_at + ACTIVATION_WINDOW
-    activation.save(update_fields=("notification_sent_at", "expires_at"))
-    _audit(
-        appointment=activation.appointment,
-        activation=activation,
-        actor=activation.created_by,
-        action=ChairmanActivationAuditEvent.Action.NOTIFICATION_SENT,
-        metadata={"channel": "email"},
+
+
+def _queue_email(*, activation, application, member, identity, office, recipient):
+    validate_email(recipient)
+    notification, created = EmailNotification.objects.get_or_create(
+        idempotency_key=f"chairman-activation:{activation.pk}:email",
+        defaults={
+            "application": application,
+            "chairman_activation": activation,
+            "kind": EmailNotification.Kind.CHAIRMAN_ACTIVATION,
+            "recipient_email": recipient,
+            "subject": "Activate your official Diocesan Chairman account",
+            "template_context": {
+                "applicant_name": member.full_name,
+                "membership_id": identity.official_membership_id,
+                "reserved_office": office.official_identifier,
+            },
+        },
     )
-    return True
+    if notification.chairman_activation_id != activation.pk:
+        raise ValidationError("An email record already exists for this activation.")
+    delivery, _created = ChairmanActivationDelivery.objects.get_or_create(
+        activation=activation,
+        channel=ChairmanActivationDelivery.Channel.EMAIL,
+        defaults={
+            "status": ChairmanActivationDelivery.Status.QUEUED,
+            "recipient": recipient,
+            "idempotency_key": f"chairman-activation:{activation.pk}:email",
+        },
+    )
+    sync_chairman_email_delivery(notification)
+    if created:
+        _audit(
+            appointment=activation.appointment,
+            activation=activation,
+            actor=activation.created_by,
+            action=ChairmanActivationAuditEvent.Action.NOTIFICATION_QUEUED,
+            metadata={"channel": "email"},
+        )
+        if notification.status == EmailNotification.Status.QUEUED:
+            transaction.on_commit(
+                partial(_dispatch_activation_email, notification.pk),
+                robust=True,
+            )
+    return notification, delivery
 
 
 def _queue_sms(*, activation, message, phone):
@@ -314,8 +372,6 @@ def _queue_sms(*, activation, message, phone):
     )
     delivery.attempt_count = notification.attempt_count
     delivery.save(update_fields=("attempt_count", "updated_at"))
-    if notification.status not in (SMSNotification.Status.FAILED, SMSNotification.Status.SIMULATED):
-        _mark_notification_queued(activation)
     return delivery
 
 
@@ -372,17 +428,12 @@ def _queue_whatsapp(*, activation, message, phone, member):
     )
     delivery.attempt_count = notification.attempt_count
     delivery.save(update_fields=("attempt_count", "updated_at"))
-    if notification.status not in (
-        WhatsAppNotification.Status.FAILED,
-        WhatsAppNotification.Status.SIMULATED,
-    ):
-        _mark_notification_queued(activation)
     return delivery
 
 
 @transaction.atomic
 def issue_chairman_activation(*, appointment_id, actor):
-    """Issue/replace the initial Chairman link and queue independent channels."""
+    """Idempotently issue an activation and queue it through the Gmail outbox."""
     _require_superuser(actor)
     try:
         appointment = (
@@ -403,12 +454,47 @@ def issue_chairman_activation(*, appointment_id, actor):
         raise ValidationError("This is not a current, eligible first Chairman appointment.")
     if ChairmanActivation.objects.filter(appointment=appointment, accepted_at__isnull=False).exists():
         raise ValidationError("The Chairman appointment has already been activated.")
-    if ChairmanActivation.objects.filter(
+    existing = ChairmanActivation.objects.select_for_update().filter(
         appointment=appointment,
-        created_at__gte=timezone.now() - timedelta(hours=1),
-    ).count() >= MAX_ISSUES_PER_HOUR:
-        raise ValidationError("Too many activation links were issued recently. Try again later.")
-    base_url = _activation_base_url()
+        accepted_at__isnull=True,
+        revoked_at__isnull=True,
+        superseded_by__isnull=True,
+    ).order_by("-created_at", "-pk").first()
+    if existing and not existing.is_expired and not existing.user.is_active:
+        existing_email = EmailNotification.objects.filter(
+            chairman_activation=existing,
+        ).first()
+        if existing.notification_sent_at or existing_email:
+            if (
+                not existing.notification_sent_at
+                and existing_email.status == EmailNotification.Status.SIMULATED
+            ):
+                existing_email.status = EmailNotification.Status.QUEUED
+                existing_email.next_attempt_at = timezone.now()
+                existing_email.max_attempts = max(
+                    existing_email.max_attempts,
+                    existing_email.attempt_count + 5,
+                )
+                existing_email.last_error = ""
+                existing_email.save(update_fields=(
+                    "status", "next_attempt_at", "max_attempts",
+                    "last_error", "updated_at",
+                ))
+                sync_chairman_email_delivery(existing_email)
+                _audit(
+                    appointment=appointment,
+                    activation=existing,
+                    actor=actor,
+                    action=ChairmanActivationAuditEvent.Action.NOTIFICATION_RETRIED,
+                    metadata={"channel": "email", "previous_status": "simulated"},
+                )
+                transaction.on_commit(
+                    partial(_dispatch_activation_email, existing_email.pk),
+                    robust=True,
+                )
+            return existing, existing.user
+
+    _activation_base_url()
     member = Member.objects.select_for_update().get(pk=appointment.member_id)
     try:
         identity = MembershipIdentity.objects.select_related("member").get(member=member)
@@ -418,23 +504,32 @@ def issue_chairman_activation(*, appointment_id, actor):
     profile = MemberProfile.objects.filter(member=member).first()
     recipient_email = (application.email or (profile.email if profile else "") or "").strip()
     recipient_phone = (application.phone_number or (profile.phone_number if profile else "") or "").strip()
-    user, account, created = _ensure_linked_user(
+    if not recipient_email:
+        raise ValidationError(
+            "A verified email address is required to send the Chairman activation link."
+        )
+    validate_email(recipient_email)
+    if ChairmanActivation.objects.filter(
+        appointment=appointment,
+        created_at__gte=timezone.now() - timedelta(hours=1),
+    ).count() >= MAX_ISSUES_PER_HOUR:
+        raise ValidationError("Too many activation links were issued recently. Try again later.")
+    user, _account, created = _ensure_linked_user(
         member=member,
         application=application,
         actor=actor,
     )
-    if not recipient_email and not recipient_phone:
-        raise ValidationError("No verified email address or phone number is available for activation.")
 
-    raw_token = secrets.token_urlsafe(32)
     now = timezone.now()
     activation = ChairmanActivation.objects.create(
         appointment=appointment,
         user=user,
-        token_hash=token_digest(raw_token),
+        token_hash=token_digest(secrets.token_urlsafe(32)),
         created_by=actor,
         created_at=now,
     )
+    activation.token_hash = token_digest(activation_token_for(activation))
+    activation.save(update_fields=("token_hash",))
     previous = ChairmanActivation.objects.select_for_update().filter(
         appointment=appointment,
         accepted_at__isnull=True,
@@ -452,15 +547,10 @@ def issue_chairman_activation(*, appointment_id, actor):
             action=ChairmanActivationAuditEvent.Action.REVOKED,
             metadata={"reason": "superseded_by_reissued_link"},
         )
-    url = f"{base_url}{reverse('chairman_activation:activate', kwargs={'token': raw_token})}"
-    # Expiry is started only after a channel confirms it accepted the message.
-    provisional_expiry = now + ACTIVATION_WINDOW
     message = _activation_message(
         member=member,
         identity=identity,
         office=office,
-        url=url,
-        expires_at=provisional_expiry,
     )
     _audit(
         appointment=appointment,
@@ -472,33 +562,14 @@ def issue_chairman_activation(*, appointment_id, actor):
         ),
         metadata={"username": user.get_username(), "member_id": member.pk},
     )
-    _audit(
-        appointment=appointment,
+    _queue_email(
         activation=activation,
-        actor=actor,
-        action=ChairmanActivationAuditEvent.Action.LINK_ISSUED,
-        metadata={"expires_in_hours": 48},
+        application=application,
+        member=member,
+        identity=identity,
+        office=office,
+        recipient=recipient_email,
     )
-
-    email = (recipient_email or user.email or "").strip()
-    if email:
-        _send_email(
-            activation=activation,
-            member=member,
-            identity=identity,
-            office=office,
-            url=url,
-            expires_at=provisional_expiry,
-            message=message,
-            recipient=email,
-        )
-    else:
-        _record_delivery(
-            activation=activation,
-            channel=ChairmanActivationDelivery.Channel.EMAIL,
-            status=ChairmanActivationDelivery.Status.UNAVAILABLE,
-            error="No email address is available.",
-        )
 
     try:
         phone = normalize_nigerian_phone(recipient_phone)
@@ -528,6 +599,69 @@ def issue_chairman_activation(*, appointment_id, actor):
     return activation, user
 
 
+@transaction.atomic
+def retry_chairman_activation_email(*, appointment_id, activation_id, actor):
+    """Retry a terminally failed Gmail delivery without replacing its token."""
+    _require_superuser(actor)
+    _activation_base_url()
+    try:
+        activation = (
+            ChairmanActivation.objects.select_for_update()
+            .select_related("appointment__member", "appointment__reserved_office", "user")
+            .get(pk=activation_id, appointment_id=appointment_id)
+        )
+    except (ChairmanActivation.DoesNotExist, TypeError, ValueError) as error:
+        raise ValidationError("The Chairman activation could not be found.") from error
+    if (
+        not activation.is_pending
+        or activation.is_expired
+        or activation.notification_sent_at is not None
+        or activation.user.is_active
+        or activation.appointment.ended_at is not None
+        or activation.appointment.member.status != Member.Status.ACTIVE
+        or not activation.appointment.reserved_office.is_active
+        or activation.appointment.reserved_office.official_identifier != OFFICE_IDENTIFIER
+        or activation.appointment.reserved_office.office_type
+        != ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN
+    ):
+        raise ValidationError("This Chairman activation is no longer eligible for retry.")
+    try:
+        notification = EmailNotification.objects.select_for_update().get(
+            chairman_activation=activation,
+            kind=EmailNotification.Kind.CHAIRMAN_ACTIVATION,
+        )
+    except EmailNotification.DoesNotExist as error:
+        raise ValidationError("No Gmail outbox record exists for this activation.") from error
+    if notification.status != EmailNotification.Status.FAILED:
+        raise ValidationError("Only a failed activation email can be retried.")
+
+    notification.status = EmailNotification.Status.QUEUED
+    notification.next_attempt_at = timezone.now()
+    notification.max_attempts = max(
+        notification.max_attempts,
+        notification.attempt_count + 5,
+    )
+    notification.processing_started_at = None
+    notification.last_error = ""
+    notification.save(update_fields=(
+        "status", "next_attempt_at", "max_attempts",
+        "processing_started_at", "last_error", "updated_at",
+    ))
+    sync_chairman_email_delivery(notification)
+    _audit(
+        appointment=activation.appointment,
+        activation=activation,
+        actor=actor,
+        action=ChairmanActivationAuditEvent.Action.NOTIFICATION_RETRIED,
+        metadata={"channel": "email", "attempt_count": notification.attempt_count},
+    )
+    transaction.on_commit(
+        partial(_dispatch_activation_email, notification.pk),
+        robust=True,
+    )
+    return notification
+
+
 def activation_state(raw_token):
     """Return a pending activation only when the secure link is deliverable."""
     if not raw_token or len(raw_token) > 256:
@@ -545,7 +679,8 @@ def activation_state(raw_token):
     if not activation or not activation.is_pending:
         return None
     if (
-        activation.appointment.ended_at is not None
+        activation.user.is_active
+        or activation.appointment.ended_at is not None
         or activation.appointment.member.status != Member.Status.ACTIVE
         or not activation.appointment.reserved_office.is_active
     ):

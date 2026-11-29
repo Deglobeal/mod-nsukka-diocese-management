@@ -13,6 +13,7 @@ class EmailNotification(models.Model):
         DIOCESE_APPROVED = "diocese_approved", "Diocese approved"
         DIOCESE_REJECTED = "diocese_rejected", "Diocese rejected"
         ADDITIONAL_INFORMATION = "additional_information_required", "Additional information required"
+        CHAIRMAN_ACTIVATION = "chairman_activation", "Chairman account activation"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
@@ -29,6 +30,13 @@ class EmailNotification(models.Model):
     )
     sponsor_verification = models.ForeignKey(
         "notifications.SponsorVerification",
+        on_delete=models.PROTECT,
+        related_name="email_notifications",
+        null=True,
+        blank=True,
+    )
+    chairman_activation = models.ForeignKey(
+        "identity_cards.ChairmanActivation",
         on_delete=models.PROTECT,
         related_name="email_notifications",
         null=True,
@@ -57,6 +65,13 @@ class EmailNotification(models.Model):
         verbose_name = "Email Notification"
         verbose_name_plural = "Email Notifications"
         indexes = [models.Index(fields=["status", "next_attempt_at"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("chairman_activation",),
+                condition=models.Q(chairman_activation__isnull=False),
+                name="uniq_chairman_activation_email",
+            ),
+        ]
 
     def __str__(self):
         recipient = self.recipient_email or "missing recipient"
