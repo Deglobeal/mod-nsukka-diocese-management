@@ -1,4 +1,5 @@
 import hashlib
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -524,6 +525,128 @@ class ParishLeadershipEstablishmentTests(TestCase):
         self.assertEqual(list(captured_messages[0].iter_attachments()), [])
         self.assertNotIn("medical", str(notification.template_context).lower())
         self.assertGreater(setup.expires_at, timezone.now())
+
+    @override_settings(
+        GMAIL_API_ENABLED=True,
+        PUBLIC_BASE_URL="https://modnsukkadiocese.vercel.app",
+        DEBUG=False,
+    )
+    def test_inactive_parish_chairman_appointment_email_is_not_sent(self):
+        _application, assignment, notification = self.create_appointed_applicant()
+        user = assignment.user
+        user.is_active = True
+        user.save(update_fields=("is_active",))
+        account = user.member_account
+        account.is_active = True
+        account.save(update_fields=("is_active",))
+        assignment.is_active = False
+        assignment.save(update_fields=("is_active", "updated_at"))
+        notification.processing_started_at = timezone.now()
+        notification.save(update_fields=("processing_started_at",))
+
+        with self.assertRaises(GmailConfigurationError):
+            build_mime_message(notification=notification)
+
+        with patch(
+            "apps.notifications.services.email_outbox.send_gmail_message"
+        ) as send:
+            result = process_email_outbox(
+                simulate=False,
+                notification_ids=[notification.pk],
+            )
+
+        send.assert_not_called()
+        notification.refresh_from_db()
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(notification.status, EmailNotification.Status.FAILED)
+
+    @override_settings(
+        GMAIL_API_ENABLED=True,
+        PUBLIC_BASE_URL="https://modnsukkadiocese.vercel.app",
+        DEBUG=False,
+    )
+    def test_current_active_appointment_email_is_sent_for_active_account(self):
+        _application, assignment, notification = self.create_appointed_applicant()
+        user = assignment.user
+        user.is_active = True
+        user.save(update_fields=("is_active",))
+        account = user.member_account
+        account.is_active = True
+        account.save(update_fields=("is_active",))
+        captured_messages = []
+
+        def send(*, notification, attachments):
+            captured_messages.append(
+                build_mime_message(
+                    notification=notification,
+                    attachments=attachments,
+                )
+            )
+            return "active-parish-chairman-message-id"
+
+        with patch(
+            "apps.notifications.services.email_outbox.send_gmail_message",
+            side_effect=send,
+        ):
+            result = process_email_outbox(
+                simulate=False,
+                notification_ids=[notification.pk],
+            )
+
+        notification.refresh_from_db()
+        self.assertEqual(result["accepted_by_gmail"], 1)
+        self.assertEqual(notification.status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(len(captured_messages), 1)
+
+    @override_settings(
+        GMAIL_API_ENABLED=True,
+        PUBLIC_BASE_URL="https://modnsukkadiocese.vercel.app",
+        DEBUG=False,
+    )
+    def test_expired_setup_is_renewed_before_appointment_email_rendering(self):
+        _application, assignment, notification = self.create_appointed_applicant()
+        from apps.chairman.services.parish_chairman_appointment import (
+            parish_chairman_setup_token,
+        )
+
+        setup = assignment.user.parish_chairman_account_setup
+        original_expiry = timezone.now() - timedelta(minutes=1)
+        setup.expires_at = original_expiry
+        setup.save(update_fields=("expires_at",))
+        raw_token = parish_chairman_setup_token(setup)
+        captured_messages = []
+
+        def send(*, notification, attachments):
+            captured_messages.append(
+                build_mime_message(
+                    notification=notification,
+                    attachments=attachments,
+                )
+            )
+            return "renewed-parish-chairman-message-id"
+
+        with patch(
+            "apps.notifications.services.email_outbox.send_gmail_message",
+            side_effect=send,
+        ):
+            result = process_email_outbox(
+                simulate=False,
+                notification_ids=[notification.pk],
+            )
+
+        setup.refresh_from_db()
+        self.assertEqual(result["accepted_by_gmail"], 1)
+        self.assertGreater(setup.expires_at, original_expiry)
+        body = captured_messages[0].get_body(
+            preferencelist=("plain",)
+        ).get_content()
+        self.assertIn(raw_token, body)
+        self.assertIn(
+            timezone.localtime(setup.expires_at).strftime(
+                "%d %B %Y at %H:%M %Z"
+            ),
+            body,
+        )
 
     @override_settings(GMAIL_API_ENABLED=True, DEBUG=False)
     def test_gmail_configuration_failure_is_safe_and_temporary_failure_retries(self):

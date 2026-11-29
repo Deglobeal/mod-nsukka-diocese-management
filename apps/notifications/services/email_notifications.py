@@ -233,7 +233,7 @@ def queue_parish_chairman_appointment_email(*, assignment):
     else:
         try:
             validate_email(recipient)
-        except Exception:
+        except ValidationError:
             status = EmailNotification.Status.FAILED
             failure = "Recipient email address in the member account is invalid."
 

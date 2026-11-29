@@ -1,9 +1,11 @@
 from datetime import timedelta
+import re
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -43,6 +45,12 @@ from apps.verification.models import MembershipApplication
 
 
 User = get_user_model()
+CSRF_TEST_MIDDLEWARE = tuple(
+    "apps.core.middleware.SafeCsrfViewMiddleware"
+    if middleware == "django.middleware.csrf.CsrfViewMiddleware"
+    else middleware
+    for middleware in settings.MIDDLEWARE
+)
 
 
 @override_settings(
@@ -452,3 +460,147 @@ class ChairmanActivationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.get(member_account__member=self.member).is_active)
+
+    def _production_csrf_client(self):
+        return Client(enforce_csrf_checks=True)
+
+    def _production_activation_request(self, client, method, url, data=None):
+        request = getattr(client, method)
+        return request(
+            url,
+            data or {},
+            HTTP_HOST="modnsukkadiocese.vercel.app",
+            HTTP_ORIGIN="https://modnsukkadiocese.vercel.app",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+
+    @override_settings(
+        MIDDLEWARE=CSRF_TEST_MIDDLEWARE,
+        SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+        CSRF_COOKIE_SECURE=True,
+        SESSION_COOKIE_SECURE=True,
+        ALLOWED_HOSTS=["modnsukkadiocese.vercel.app", "testserver"],
+        CSRF_TRUSTED_ORIGINS=[],
+    )
+    def test_activation_get_renders_same_origin_form_with_csrf_token(self):
+        activation, _user = self.issue()
+        token = self.token_for(activation)
+        client = self._production_csrf_client()
+
+        response = self._production_activation_request(
+            client,
+            "get",
+            reverse("chairman_activation:activate", kwargs={"token": token}),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'method="post"')
+        self.assertRegex(
+            response.content.decode(),
+            r'name="csrfmiddlewaretoken" value="[^"]+"',
+        )
+        self.assertIn("csrftoken", client.cookies)
+        self.assertTrue(client.cookies["csrftoken"]["secure"])
+
+    @override_settings(
+        MIDDLEWARE=CSRF_TEST_MIDDLEWARE,
+        SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+        CSRF_COOKIE_SECURE=True,
+        SESSION_COOKIE_SECURE=True,
+        ALLOWED_HOSTS=["modnsukkadiocese.vercel.app", "testserver"],
+        CSRF_TRUSTED_ORIGINS=[],
+    )
+    def test_csrf_rejected_posts_do_not_consume_activation_token(self):
+        activation, user = self.issue()
+        token = self.token_for(activation)
+        url = reverse("chairman_activation:activate", kwargs={"token": token})
+        client = self._production_csrf_client()
+        get_response = self._production_activation_request(client, "get", url)
+        valid_csrf_token = re.search(
+            r'name="csrfmiddlewaretoken" value="([^"]+)"',
+            get_response.content.decode(),
+        ).group(1)
+
+        payload = {
+            "username": "gerard-chairman",
+            "password1": "A-strong-chairman-password-901!",
+            "password2": "A-strong-chairman-password-901!",
+            "accept_appointment": "on",
+            "csrfmiddlewaretoken": valid_csrf_token,
+        }
+        with override_settings(SECURE_PROXY_SSL_HEADER=None):
+            with self.assertLogs("django.security.csrf", level="WARNING") as logs:
+                forwarded_https_post = self._production_activation_request(
+                    client, "post", url, payload
+                )
+        self.assertEqual(forwarded_https_post.status_code, 403)
+        self.assertIn("category=origin_mismatch", "\n".join(logs.output))
+        self.assertNotIn(token, "\n".join(logs.output))
+        self.assertIsNotNone(activation_state(token))
+
+        payload.pop("csrfmiddlewaretoken")
+        with self.assertLogs("django.security.csrf", level="WARNING") as logs:
+            missing_token = self._production_activation_request(
+                client, "post", url, payload
+            )
+        self.assertEqual(missing_token.status_code, 403)
+        self.assertNotIn(token, "\n".join(logs.output))
+        self.assertIn("category=token_missing", "\n".join(logs.output))
+        self.assertIsNotNone(activation_state(token))
+
+        invalid_payload = {**payload, "csrfmiddlewaretoken": "invalid-token"}
+        invalid_token = self._production_activation_request(
+            client, "post", url, invalid_payload
+        )
+        self.assertEqual(invalid_token.status_code, 403)
+        self.assertIsNotNone(activation_state(token))
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+
+    @override_settings(
+        MIDDLEWARE=CSRF_TEST_MIDDLEWARE,
+        SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+        CSRF_COOKIE_SECURE=True,
+        SESSION_COOKIE_SECURE=True,
+        ALLOWED_HOSTS=["modnsukkadiocese.vercel.app", "testserver"],
+        CSRF_TRUSTED_ORIGINS=[],
+    )
+    def test_https_proxy_post_activates_once_without_duplicate_account_or_appointment(self):
+        activation, user = self.issue()
+        token = self.token_for(activation)
+        url = reverse("chairman_activation:activate", kwargs={"token": token})
+        client = self._production_csrf_client()
+        get_response = self._production_activation_request(client, "get", url)
+        csrf_token = re.search(
+            r'name="csrfmiddlewaretoken" value="([^"]+)"',
+            get_response.content.decode(),
+        ).group(1)
+        payload = {
+            "username": "gerard-chairman",
+            "password1": "A-strong-chairman-password-901!",
+            "password2": "A-strong-chairman-password-901!",
+            "accept_appointment": "on",
+            "csrfmiddlewaretoken": csrf_token,
+        }
+
+        response = self._production_activation_request(
+            client, "post", url, payload
+        )
+
+        self.assertRedirects(response, reverse("accounts:login"), fetch_redirect_response=False)
+        activation.refresh_from_db()
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertIsNotNone(activation.accepted_at)
+        self.assertIsNone(activation_state(token))
+        self.assertEqual(MemberAccount.objects.filter(member=self.member).count(), 1)
+        self.assertEqual(OfficeAppointment.objects.filter(member=self.member).count(), 1)
+
+        accepted_at = activation.accepted_at
+        replay = self._production_activation_request(client, "post", url, payload)
+        activation.refresh_from_db()
+        self.assertEqual(replay.status_code, 200)
+        self.assertIsNone(activation_state(token))
+        self.assertEqual(activation.accepted_at, accepted_at)
+        self.assertEqual(MemberAccount.objects.filter(member=self.member).count(), 1)
+        self.assertEqual(OfficeAppointment.objects.filter(member=self.member).count(), 1)
