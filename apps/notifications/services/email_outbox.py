@@ -100,7 +100,7 @@ def _attachments_for(notification):
 
 def _prepare_parish_chairman_setup(notification, now):
     assignment = notification.parish_chairman_assignment
-    if assignment is None:
+    if assignment is None or not assignment.is_active:
         return False
     user = assignment.user
     from apps.members.models import MemberAccount
@@ -271,7 +271,6 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             "chairman_activation__user",
             "parish_chairman_assignment__parish",
             "parish_chairman_assignment__user__member_account__member",
-            "parish_chairman_assignment__user__parish_chairman_account_setup",
         ).get(pk=notification_id)
         if simulate:
             _complete(
@@ -291,7 +290,7 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
         ):
             secure_link_expired = True
             secure_link_error = (
-                "The Parish Chairman account setup is unavailable or expired."
+                "The Parish Chairman appointment is inactive or its account setup is unavailable or expired."
             )
         if notification.chairman_activation_id:
             activation = notification.chairman_activation

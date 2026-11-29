@@ -25,10 +25,14 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
-# Enable these only after HTTPS is configured at the production host.
-SECURE_SSL_REDIRECT = os.getenv("DJANGO_SECURE_SSL_REDIRECT", "False").lower() == "true"
-SESSION_COOKIE_SECURE = os.getenv("DJANGO_SECURE_COOKIES", "False").lower() == "true"
-CSRF_COOKIE_SECURE = os.getenv("DJANGO_SECURE_COOKIES", "False").lower() == "true"
+# Vercel terminates TLS and forwards the original protocol in this header.
+# Trust only this platform-provided header; do not infer HTTPS from host headers.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = True
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SAMESITE = "Lax"
 
 
 # Allow the permanent Vercel domain and deployment-specific hostname.
@@ -41,6 +45,16 @@ ALLOWED_HOSTS = list(dict.fromkeys([
     *PRODUCTION_HOSTS,
     *([VERCEL_URL] if VERCEL_URL else []),
 ]))
+
+# CSRF checking remains enabled. This middleware logs a redacted diagnostic
+# instead of Django's default request-path log, which would include the
+# single-use activation token embedded in the URL.
+MIDDLEWARE = [
+    "apps.core.middleware.SafeCsrfViewMiddleware"
+    if middleware == "django.middleware.csrf.CsrfViewMiddleware"
+    else middleware
+    for middleware in MIDDLEWARE
+]
 # Serverless deployment environments should use short-lived connections.
 DATABASES["default"]["CONN_MAX_AGE"] = int(
     os.getenv("DB_CONN_MAX_AGE", "0")

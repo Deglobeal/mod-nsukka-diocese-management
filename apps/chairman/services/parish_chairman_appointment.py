@@ -126,6 +126,9 @@ def parish_chairman_setup_token(setup):
 
 
 def parish_chairman_appointment_email_context(*, assignment, expires_at):
+    if not assignment.is_active:
+        raise ValidationError("The Parish Chairman appointment is no longer active.")
+
     account = assignment.user.member_account
     context = {
         "applicant_name": account.member.full_name,

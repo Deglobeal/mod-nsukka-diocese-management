@@ -218,23 +218,30 @@ def appoint_established_parish_chairman(*, actor, establishment_id, confirmed):
     parish = Parish.objects.select_for_update().select_related(
         "deanery__diocese"
     ).get(pk=parish_id)
-    establishment = (
-        ParishLeadershipEstablishment.objects.select_for_update(of=("self",))
-        .select_related("application__member")
-        .get(pk=establishment_id)
+    establishment = ParishLeadershipEstablishment.objects.select_for_update(
+        of=("self",)
+    ).get(pk=establishment_id)
+    application = MembershipApplication.objects.select_for_update(
+        of=("self",)
+    ).get(pk=establishment.application_id)
+    member = (
+        Member.objects.select_for_update(of=("self",))
+        .filter(pk=application.member_id)
+        .first()
+        if application.member_id
+        else None
     )
     _lock_current_diocesan_chairman(
         actor=actor,
         diocese_id=parish.deanery.diocese_id,
     )
-    application = establishment.application
     if (
         establishment.status
         != ParishLeadershipEstablishment.Status.READY_FOR_APPOINTMENT
         or application.stage != MembershipApplication.Stage.APPROVED
-        or application.member_id is None
-        or application.member.status != Member.Status.ACTIVE
-        or application.member.parish_id != parish.pk
+        or member is None
+        or member.status != Member.Status.ACTIVE
+        or member.parish_id != parish.pk
     ):
         raise ValidationError(
             "The applicant must receive Diocese final approval before appointment."
