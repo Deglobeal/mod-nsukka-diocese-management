@@ -13,14 +13,19 @@ from apps.notifications.services.email_outbox import process_email_outbox
 @admin.register(EmailNotification)
 class EmailNotificationAdmin(admin.ModelAdmin):
     list_display = (
-        "created_at", "kind", "recipient_email", "status", "attempt_count",
-        "next_attempt_at", "accepted_at",
+        "created_at", "kind", "recipient_email", "parish_chairman_assignment",
+        "status", "attempt_count", "next_attempt_at", "accepted_at",
     )
     list_filter = ("kind", "status", "created_at")
-    search_fields = ("recipient_email", "application__public_reference")
+    search_fields = (
+        "recipient_email",
+        "application__public_reference",
+        "parish_chairman_assignment__user__username",
+        "parish_chairman_assignment__parish__name",
+    )
     readonly_fields = (
         "application", "sponsor_verification", "kind", "recipient_email",
-        "subject", "idempotency_key", "status", "attempt_count",
+        "parish_chairman_assignment", "subject", "idempotency_key", "status", "attempt_count",
         "max_attempts", "next_attempt_at", "processing_started_at",
         "last_error", "gmail_message_id", "accepted_at", "created_at",
         "updated_at",
@@ -43,8 +48,16 @@ class EmailNotificationAdmin(admin.ModelAdmin):
                     "profile", None,
                 )
                 recipient = (getattr(profile, "email", "") or "").strip()
+            elif notification.parish_chairman_assignment_id:
+                recipient = (
+                    notification.parish_chairman_assignment.user.email or ""
+                ).strip()
             else:
-                recipient = (notification.application.email or "").strip()
+                recipient = (
+                    (notification.application.email or "").strip()
+                    if notification.application_id
+                    else ""
+                )
             try:
                 validate_email(recipient)
             except ValidationError:

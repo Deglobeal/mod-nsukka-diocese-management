@@ -14,6 +14,10 @@ class EmailNotification(models.Model):
         DIOCESE_REJECTED = "diocese_rejected", "Diocese rejected"
         ADDITIONAL_INFORMATION = "additional_information_required", "Additional information required"
         CHAIRMAN_ACTIVATION = "chairman_activation", "Chairman account activation"
+        PARISH_CHAIRMAN_APPOINTMENT = (
+            "parish_chairman_appointment",
+            "Parish Chairman appointment",
+        )
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
@@ -27,6 +31,8 @@ class EmailNotification(models.Model):
         "verification.MembershipApplication",
         on_delete=models.PROTECT,
         related_name="email_notifications",
+        null=True,
+        blank=True,
     )
     sponsor_verification = models.ForeignKey(
         "notifications.SponsorVerification",
@@ -37,6 +43,13 @@ class EmailNotification(models.Model):
     )
     chairman_activation = models.ForeignKey(
         "identity_cards.ChairmanActivation",
+        on_delete=models.PROTECT,
+        related_name="email_notifications",
+        null=True,
+        blank=True,
+    )
+    parish_chairman_assignment = models.ForeignKey(
+        "accounts.OfficeAssignment",
         on_delete=models.PROTECT,
         related_name="email_notifications",
         null=True,
@@ -70,6 +83,11 @@ class EmailNotification(models.Model):
                 fields=("chairman_activation",),
                 condition=models.Q(chairman_activation__isnull=False),
                 name="uniq_chairman_activation_email",
+            ),
+            models.UniqueConstraint(
+                fields=("parish_chairman_assignment",),
+                condition=models.Q(parish_chairman_assignment__isnull=False),
+                name="uniq_parish_chairman_assignment_email",
             ),
         ]
 

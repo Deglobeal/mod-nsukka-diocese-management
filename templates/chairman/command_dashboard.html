@@ -136,6 +136,19 @@
 
     {% include "chairman/components/membership_application_queue.html" %}
 
+    <section class="chairman-panel" aria-labelledby="parish-leadership-establishment-heading">
+        <header class="chairman-panel__heading">
+            <div>
+                <p class="chairman-panel__eyebrow">LEADERSHIP</p>
+                <h2 id="parish-leadership-establishment-heading">Establish Parish Leadership</h2>
+                <p>Review eligible pending applicants when a Parish has no active Parish Chairman. The Diocese's final membership decision remains required.</p>
+            </div>
+            <a class="chairman-primary-button" href="{% url 'chairman:parish-leadership' %}#establish-parish-leadership">
+                Establish Parish Leadership
+            </a>
+        </header>
+    </section>
+
     <section class="chairman-panel" aria-labelledby="membership-status-heading">
         <header class="chairman-panel__heading">
             <div>

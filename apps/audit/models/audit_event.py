@@ -39,6 +39,14 @@ class AuditEvent(models.Model):
             "office.deanery_chairman_replaced",
             "Deanery Chairman appointment replaced",
         )
+        PARISH_LEADERSHIP_ESTABLISHMENT_STARTED = (
+            "office.parish_leadership_establishment_started",
+            "First Parish leadership establishment started",
+        )
+        PARISH_CHAIRMAN_APPOINTED = (
+            "office.parish_chairman_appointed",
+            "Parish Chairman appointed",
+        )
         OFFICIAL_IDENTITY_ACTIVATED = (
             "identity.office_activated",
             "Office identity activated",

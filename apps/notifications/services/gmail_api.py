@@ -203,6 +203,24 @@ def build_mime_message(*, notification, attachments=()):
             ))
         except ValidationError as exc:
             raise GmailConfigurationError("; ".join(exc.messages)) from exc
+    elif notification.kind == "parish_chairman_appointment":
+        if not notification.parish_chairman_assignment_id:
+            raise GmailConfigurationError(
+                "Parish Chairman appointment email is missing its appointment record."
+            )
+        from apps.chairman.services.parish_chairman_appointment import (
+            parish_chairman_appointment_email_context,
+        )
+
+        started_at = notification.processing_started_at
+        expires_at = started_at + timedelta(hours=48) if started_at else None
+        try:
+            context.update(parish_chairman_appointment_email_context(
+                assignment=notification.parish_chairman_assignment,
+                expires_at=expires_at,
+            ))
+        except ValidationError as exc:
+            raise GmailConfigurationError("; ".join(exc.messages)) from exc
     context["logo_cid"] = LOGO_CID
     context["coat_cid"] = COAT_CID
     name = notification.kind
@@ -212,6 +230,13 @@ def build_mime_message(*, notification, attachments=()):
         )
         html_body = render_to_string(
             "identity_cards/email/chairman_activation.html", context
+        )
+    elif name == "parish_chairman_appointment":
+        plain_body = render_to_string(
+            "notifications/email/parish_chairman_appointment.txt", context
+        )
+        html_body = render_to_string(
+            "notifications/email/parish_chairman_appointment.html", context
         )
     else:
         plain_body = render_to_string(f"notifications/email/{name}.txt", context)

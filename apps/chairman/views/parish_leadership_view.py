@@ -1,18 +1,30 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.models import OfficeAssignment
 from apps.chairman.services.parish_chairman_appointment import (
     appoint_parish_chairman,
 )
+from apps.chairman.services.parish_leadership_establishment import (
+    appoint_established_parish_chairman,
+    establish_first_parish_chairman,
+)
 from apps.chairman.selectors.command_dashboard import get_chairman_shell_data
 from apps.identity_cards.models import OfficeAppointment, ReservedOffice
 from apps.members.models import Member
+from apps.notifications.models import EmailNotification, SponsorVerification
 from apps.organizations.models import Parish
+from apps.verification.models import (
+    MembershipApplication,
+    MembershipApplicationCorrectionRequest,
+    ParishLeadershipEstablishment,
+)
 
 
 @login_required
@@ -25,6 +37,8 @@ def manage_parish_chairmen(request):
         member__status=Member.Status.ACTIVE,
         member__account_link__user=request.user,
         member__account_link__is_active=True,
+    ).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
     ).select_related("reserved_office")
     if not current_chairman.exists():
         raise PermissionDenied(
@@ -55,33 +69,126 @@ def manage_parish_chairmen(request):
         try:
             if selected_parish is None:
                 raise ValidationError("Select a Parish in your authorized Diocese.")
-            member_id = int(request.POST.get("member", ""))
-            assignment, account_created = appoint_parish_chairman(
-                actor=request.user,
-                parish_id=selected_parish.pk,
-                member_id=member_id,
-            )
+            action = request.POST.get("action", "appoint_parish_chairman")
+            if action == "establish_first_parish_chairman":
+                establish_first_parish_chairman(
+                    actor=request.user,
+                    application_id=int(request.POST.get("application_id", "")),
+                    reason=request.POST.get("reason", ""),
+                    confirmed=request.POST.get("confirmed") == "yes",
+                )
+                messages.success(
+                    request,
+                    "The application was advanced to Diocese final review. "
+                    "Parish and Deanery review were bypassed only for this "
+                    "first-Chairman consideration.",
+                )
+                return redirect(
+                    f"{reverse('chairman:parish-leadership')}?parish={selected_parish.pk}"
+                )
+            if action == "appoint_established_parish_chairman":
+                assignment, account_created = appoint_established_parish_chairman(
+                    actor=request.user,
+                    establishment_id=int(request.POST.get("establishment_id", "")),
+                    confirmed=request.POST.get("confirmed") == "yes",
+                )
+            else:
+                member_id = int(request.POST.get("member", ""))
+                assignment, account_created = appoint_parish_chairman(
+                    actor=request.user,
+                    parish_id=selected_parish.pk,
+                    member_id=member_id,
+                )
         except (TypeError, ValueError):
-            error_message = "Choose a valid active member."
+            error_message = "Choose a valid application or active member."
         except ValidationError as error:
             error_message = "; ".join(error.messages)
         else:
-            if not assignment.user.is_active:
-                message = (
-                    f"{assignment.user.member_account.member.full_name} was appointed Parish Chairman for "
-                    f"{selected_parish.name}. A secure account setup link was emailed."
+            notification = EmailNotification.objects.filter(
+                parish_chairman_assignment=assignment
+            ).first()
+            appointee = assignment.user.member_account.member.full_name
+            if notification and notification.status == EmailNotification.Status.FAILED:
+                messages.warning(
+                    request,
+                    f"{appointee} was appointed Parish Chairman for "
+                    f"{selected_parish.name}, but the appointment email failed: "
+                    f"{notification.last_error}",
+                )
+            elif notification:
+                messages.success(
+                    request,
+                    f"{appointee} was appointed Parish Chairman for "
+                    f"{selected_parish.name}. The appointment email is "
+                    f"{notification.get_status_display().lower()}.",
                 )
             elif account_created:
-                message = f"The Parish Chairman account for {selected_parish.name} is ready."
-            else:
-                message = (
-                    f"{assignment.user.member_account.member.full_name} was appointed Parish Chairman for "
-                    f"{selected_parish.name}."
+                messages.success(
+                    request,
+                    f"The Parish Chairman account for {selected_parish.name} is ready.",
                 )
-            messages.success(request, message)
+            else:
+                messages.success(
+                    request,
+                    f"{appointee} was appointed Parish Chairman for "
+                    f"{selected_parish.name}.",
+                )
             return redirect(
                 f"{reverse('chairman:parish-leadership')}?parish={selected_parish.pk}"
             )
+
+    active_parish_chairman = (
+        OfficeAssignment.objects.filter(
+            role=OfficeAssignment.Role.PARISH_ADMIN,
+            is_active=True,
+            parish=selected_parish,
+        )
+        .select_related("user__member_account__member")
+        .first()
+        if selected_parish
+        else None
+    )
+    existing_establishments = (
+        ParishLeadershipEstablishment.objects.filter(parish=selected_parish)
+        .select_related("application", "application__member", "appointment__user")
+        .order_by("-created_at")
+        if selected_parish
+        else ParishLeadershipEstablishment.objects.none()
+    )
+    pending_establishment = existing_establishments.filter(
+        status__in=(
+            ParishLeadershipEstablishment.Status.AWAITING_DIOCESE,
+            ParishLeadershipEstablishment.Status.READY_FOR_APPOINTMENT,
+        )
+    ).first()
+    open_corrections = MembershipApplicationCorrectionRequest.objects.filter(
+        application_id=OuterRef("pk"),
+        submitted_at__isnull=True,
+        revoked_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    )
+    eligible_pending_applications = (
+        MembershipApplication.objects.filter(
+            parish=selected_parish,
+            stage__in=(
+                MembershipApplication.Stage.PARISH_REVIEW,
+                MembershipApplication.Stage.DEANERY_REVIEW,
+            ),
+        )
+        .annotate(has_open_correction=Exists(open_corrections))
+        .filter(has_open_correction=False)
+        .exclude(
+            sponsor_verification__status=SponsorVerification.Status.DISPUTED
+        )
+        .select_related("parish", "deanery")
+        .order_by("submitted_at", "pk")
+        if (
+            selected_parish
+            and active_parish_chairman is None
+            and pending_establishment is None
+        )
+        else MembershipApplication.objects.none()
+    )
 
     members = Member.objects.filter(
         parish=selected_parish,
@@ -104,11 +211,15 @@ def manage_parish_chairmen(request):
         "active_section": "leadership",
         "active_path": "parish-chairmen",
         "page_title": "Parish Chairman Appointments",
-        "page_description": "Appoint an active member to lead a Parish and provide a secure login setup when they do not already have an account.",
+        "page_description": "Appoint an active member to lead a Parish and use the Gmail email outbox for secure account setup and appointment notices.",
         "parishes": parishes,
         "selected_parish": selected_parish,
         "eligible_members": members,
         "assignments": assignments,
+        "active_parish_chairman": active_parish_chairman,
+        "eligible_pending_applications": eligible_pending_applications,
+        "parish_leadership_establishments": existing_establishments,
+        "pending_establishment": pending_establishment,
         "form_error": error_message,
     }
     return render(request, "chairman/parish_leadership.html", context)

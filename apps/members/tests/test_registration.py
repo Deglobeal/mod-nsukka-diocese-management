@@ -13,6 +13,7 @@ from django.urls import reverse
 from PIL import Image
 from django.utils import timezone
 
+from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import MembershipIdentity, ParishChaplainAppointment
 from apps.members.forms.registration_form import (
     NIGERIA_LGAS,
@@ -1270,22 +1271,37 @@ class MembershipRegistrationTests(TestCase):
             ).exists()
         )
 
-    def test_regular_registration_is_blocked_without_verified_parish_chaplain(self):
+    def test_regular_registration_is_allowed_without_parish_chaplain(self):
         ParishChaplainAppointment.objects.filter(parish=self.parish).delete()
+        self.assertFalse(
+            OfficeAssignment.objects.filter(
+                parish=self.parish,
+                role=OfficeAssignment.Role.PARISH_ADMIN,
+                is_active=True,
+            ).exists()
+        )
         response = self.client.post(reverse("members:register"), self.valid_data())
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "does not yet have a verified, appointed Parish Chaplain")
-        self.assertFalse(MembershipApplication.objects.filter(email="ada@example.com").exists())
+        self.assertEqual(response.status_code, 302)
+        application = MembershipApplication.objects.get(email="ada@example.com")
+        self.assertEqual(application.stage, MembershipApplication.Stage.PARISH_REVIEW)
 
-    def test_patron_registration_is_also_blocked_without_verified_parish_chaplain(self):
+    def test_patron_registration_is_allowed_without_parish_chaplain(self):
         ParishChaplainAppointment.objects.filter(parish=self.parish).delete()
+        self.assertFalse(
+            OfficeAssignment.objects.filter(
+                parish=self.parish,
+                role=OfficeAssignment.Role.PARISH_ADMIN,
+                is_active=True,
+            ).exists()
+        )
         response = self.client.post(
             reverse("members:register"),
             self.valid_data(category=MembershipApplication.Category.PATRON),
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "does not yet have a verified, appointed Parish Chaplain")
-        self.assertFalse(MembershipApplication.objects.filter(email="ada@example.com").exists())
+        self.assertEqual(response.status_code, 302)
+        application = MembershipApplication.objects.get(email="ada@example.com")
+        self.assertEqual(application.stage, MembershipApplication.Stage.PARISH_REVIEW)
+        self.assertEqual(application.category, MembershipApplication.Category.PATRON)
 
     def test_required_fields_are_validated(self):
         response = self.client.post(
