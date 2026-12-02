@@ -130,10 +130,13 @@ def parish_chairman_appointment_email_context(*, assignment, expires_at):
         raise ValidationError("The Parish Chairman appointment is no longer active.")
 
     account = assignment.user.member_account
+    deanery_role = assignment.role == OfficeAssignment.Role.DEANERY_ADMIN
     context = {
         "applicant_name": account.member.full_name,
-        "parish_name": assignment.parish.name,
-        "username": assignment.user.get_username(),
+        "parish_name": assignment.parish.name if assignment.parish_id else "",
+        "deanery_name": assignment.deanery.name if deanery_role else "",
+        "office_title": "Deanery Chairman" if deanery_role else "Parish Chairman",
+        "office_location": assignment.deanery.name if deanery_role else assignment.parish.name,
         "account_setup_required": not (
             assignment.user.is_active and account.is_active
         ),
@@ -334,7 +337,7 @@ def appoint_parish_chairman(
 def accept_parish_chairman_account_setup(*, raw_token, username, password):
     digest = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     setup = (
-        ParishChairmanAccountSetup.objects.select_for_update()
+        ParishChairmanAccountSetup.objects.select_for_update(of=("self",))
         .select_related("user", "assignment", "assignment__parish")
         .filter(token_hash=digest, accepted_at__isnull=True)
         .first()
@@ -343,18 +346,30 @@ def accept_parish_chairman_account_setup(*, raw_token, username, password):
         raise ValidationError("This account setup link is invalid, expired, or no longer current.")
 
     user = get_user_model().objects.select_for_update().get(pk=setup.user_id)
+    assignment = OfficeAssignment.objects.select_for_update().get(pk=setup.assignment_id)
+    setup.assignment = assignment
+    if not setup.is_pending:
+        raise ValidationError("This account setup link is invalid, expired, or no longer current.")
     if type(user)._default_manager.exclude(pk=user.pk).filter(
-        **{user.USERNAME_FIELD: username}
+        **{f"{user.USERNAME_FIELD}__iexact": username}
     ).exists():
         raise ValidationError("That username is already in use.")
     validate_password(password, user=user)
 
     account = MemberAccount.objects.select_for_update().get(user=user)
-    if (
-        account.member.status != Member.Status.ACTIVE
-        or account.member.parish_id != setup.assignment.parish_id
-        or setup.assignment.role != OfficeAssignment.Role.PARISH_ADMIN
-    ):
+    account.member = Member.objects.select_for_update(of=("self",)).get(
+        pk=account.member_id,
+    )
+    member_scope_valid = (
+        account.member.parish_id == assignment.parish_id
+        if assignment.role == OfficeAssignment.Role.PARISH_ADMIN
+        else (
+            assignment.role == OfficeAssignment.Role.DEANERY_ADMIN
+            and (account.member.parish.deanery_id if account.member.parish_id else account.member.deanery_id)
+            == assignment.deanery_id
+        )
+    )
+    if account.member.status != Member.Status.ACTIVE or not member_scope_valid:
         raise ValidationError("This appointment is no longer eligible for account setup.")
     user.username = username
     user.set_password(password)
@@ -364,4 +379,19 @@ def accept_parish_chairman_account_setup(*, raw_token, username, password):
     account.save(update_fields=("is_active",))
     setup.accepted_at = timezone.now()
     setup.save(update_fields=("accepted_at",))
+    from django.contrib.contenttypes.models import ContentType
+    from apps.audit.models import AuditEvent
+    AuditEvent.objects.create(
+        actor=user,
+        actor_name_snapshot=user.get_full_name() or user.get_username(),
+        action=AuditEvent.Action.ACCOUNT_SETUP_ACTIVATED,
+        content_type=ContentType.objects.get_for_model(OfficeAssignment),
+        object_id=assignment.pk,
+        diocese=assignment.diocese,
+        deanery=assignment.deanery,
+        parish=assignment.parish,
+        metadata={"role": assignment.role},
+    )
+    from apps.accounts.services.account_security import queue_account_setup_completed
+    queue_account_setup_completed(user)
     return setup

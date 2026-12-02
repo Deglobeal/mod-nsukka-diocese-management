@@ -1,0 +1,23 @@
+{% if security_action == "username" %}Hello {{ recipient_name }},
+
+Your registered M.O.D. Nsukka Diocese username is: {{ username }}
+If you did not request this message, contact an authorized Diocese administrator.
+{% elif security_action == "password_changed" %}Hello {{ recipient_name }},
+
+Your M.O.D. Nsukka Diocese password was changed. If you did not make this change, contact an authorized Diocese administrator immediately.
+{% elif security_action == "username_changed" %}Hello {{ recipient_name }},
+
+Your M.O.D. Nsukka Diocese username was changed to {{ username }}. If you did not make this change, contact an authorized Diocese administrator.
+{% elif security_action == "email_changed" %}Hello {{ recipient_name }},
+
+The registered email address on your M.O.D. Nsukka Diocese Chairman account was changed through an authorized manual recovery. A separate secure password reset link has been sent. If you did not expect this, contact an authorized Diocese administrator.
+{% elif security_action == "setup_completed" %}Hello {{ recipient_name }},
+
+Your Chairman account setup is complete. You can now sign in to the responsibilities authorized by your current appointment.
+{% else %}Hello {{ recipient_name }},
+
+Use this secure link to choose a new password. The link expires in 30 minutes and can be used once:
+{{ action_url }}
+
+If you did not request this change, you can ignore this message.
+{% endif %}

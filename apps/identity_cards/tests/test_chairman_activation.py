@@ -42,6 +42,7 @@ from apps.notifications.services.gmail_api import (
 from apps.notifications.services.whatsapp_consent import WHATSAPP_CONSENT_VERSION
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
+from config.settings import production as production_settings
 
 
 User = get_user_model()
@@ -464,14 +465,26 @@ class ChairmanActivationTests(TestCase):
     def _production_csrf_client(self):
         return Client(enforce_csrf_checks=True)
 
-    def _production_activation_request(self, client, method, url, data=None):
+    def test_production_csrf_and_redirect_settings_do_not_trust_forwarded_scheme(self):
+        self.assertFalse(hasattr(production_settings, "SECURE_PROXY_SSL_HEADER"))
+        self.assertFalse(production_settings.SECURE_SSL_REDIRECT)
+        self.assertEqual(
+            production_settings.CSRF_TRUSTED_ORIGINS,
+            ["https://modnsukkadiocese.vercel.app"],
+        )
+        self.assertTrue(production_settings.CSRF_COOKIE_SECURE)
+        self.assertTrue(production_settings.SESSION_COOKIE_SECURE)
+
+    def _production_activation_request(
+        self, client, method, url, data=None, *, forwarded_proto="http"
+    ):
         request = getattr(client, method)
         return request(
             url,
             data or {},
             HTTP_HOST="modnsukkadiocese.vercel.app",
             HTTP_ORIGIN="https://modnsukkadiocese.vercel.app",
-            HTTP_X_FORWARDED_PROTO="http",
+            HTTP_X_FORWARDED_PROTO=forwarded_proto,
         )
 
     @override_settings(
@@ -531,19 +544,22 @@ class ChairmanActivationTests(TestCase):
         }
         with self.assertLogs("django.security.csrf", level="WARNING") as logs:
             missing_token = self._production_activation_request(
-                client, "post", url, payload
+                client, "post", url, payload, forwarded_proto="https"
             )
         self.assertEqual(missing_token.status_code, 403)
         self.assertNotIn(token, "\n".join(logs.output))
         self.assertIn("category=token_missing", "\n".join(logs.output))
-        self.assertIn("secure=False forwarded_proto=http", "\n".join(logs.output))
+        self.assertIn("secure=False forwarded_proto=https", "\n".join(logs.output))
         self.assertIsNotNone(activation_state(token))
 
         invalid_payload = {**payload, "csrfmiddlewaretoken": "invalid-token"}
-        invalid_token = self._production_activation_request(
-            client, "post", url, invalid_payload
-        )
+        with self.assertLogs("django.security.csrf", level="WARNING") as logs:
+            invalid_token = self._production_activation_request(
+                client, "post", url, invalid_payload
+            )
         self.assertEqual(invalid_token.status_code, 403)
+        self.assertNotIn(token, "\n".join(logs.output))
+        self.assertNotIn("invalid-token", "\n".join(logs.output))
         self.assertIsNotNone(activation_state(token))
 
         valid_payload = {

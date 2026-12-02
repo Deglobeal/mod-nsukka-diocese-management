@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Account recovery{% endblock %}{% block content %}
+<main><h1>Recover account access</h1><p>Enter your registered email address. If it matches an active Chairman account, we will send recovery instructions.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Send recovery instructions</button></form></main>
+{% endblock %}

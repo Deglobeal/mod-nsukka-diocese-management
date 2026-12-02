@@ -221,6 +221,9 @@ def build_mime_message(*, notification, attachments=()):
             ))
         except ValidationError as exc:
             raise GmailConfigurationError("; ".join(exc.messages)) from exc
+    elif notification.kind == "account_security":
+        from apps.accounts.services.account_security import security_email_context
+        context.update(security_email_context(notification.account_security_token))
     context["logo_cid"] = LOGO_CID
     context["coat_cid"] = COAT_CID
     name = notification.kind
@@ -238,6 +241,9 @@ def build_mime_message(*, notification, attachments=()):
         html_body = render_to_string(
             "notifications/email/parish_chairman_appointment.html", context
         )
+    elif name == "account_security":
+        plain_body = render_to_string("notifications/email/account_security.txt", context)
+        html_body = render_to_string("notifications/email/account_security.html", context)
     else:
         plain_body = render_to_string(f"notifications/email/{name}.txt", context)
         html_body = render_to_string(f"notifications/email/{name}.html", context)

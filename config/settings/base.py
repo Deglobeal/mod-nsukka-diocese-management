@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 from .database import postgres_database_config
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -11,6 +12,13 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "development-only-change-this-secret
 DEBUG = False
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+ACCOUNT_RECOVERY_TOKEN_TTL_MINUTES = int(
+    os.getenv("ACCOUNT_RECOVERY_TOKEN_TTL_MINUTES", "30")
+)
+if not 5 <= ACCOUNT_RECOVERY_TOKEN_TTL_MINUTES <= 120:
+    raise ImproperlyConfigured(
+        "ACCOUNT_RECOVERY_TOKEN_TTL_MINUTES must be between 5 and 120."
+    )
 
 # Django's email backend remains available to workflows outside the Gmail
 # notification outbox, including parish account setup.

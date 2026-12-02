@@ -21,6 +21,8 @@
                 <span>Signed in as</span>
                 <strong>{{ user.get_full_name|default:user.get_username }}</strong>
                 <span class="chairman-identity__role">Diocesan Chairman</span>
+                <a href="{% url 'accounts:username-change' %}">Account security</a>
+                <a href="{% url 'accounts:account-email-recovery' %}">Authorized email recovery</a>
             </div>
             <form method="post" action="{% url 'accounts:logout' %}">
                 {% csrf_token %}

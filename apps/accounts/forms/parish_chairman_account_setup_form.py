@@ -18,7 +18,7 @@ class ParishChairmanAccountSetupForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     accept_appointment = forms.BooleanField(
-        label="I accept the appointment as Parish Chairman.",
+        label="I accept the Chairman appointment.",
     )
 
     def __init__(self, *args, user, **kwargs):
@@ -26,14 +26,13 @@ class ParishChairmanAccountSetupForm(forms.Form):
         super().__init__(*args, **kwargs)
         username_field = user._meta.get_field(user.USERNAME_FIELD)
         self.fields["username"].max_length = username_field.max_length
-        self.fields["username"].initial = user.get_username()
         self.fields["username"].validators = username_field.validators
 
     def clean_username(self):
         username = self.cleaned_data["username"].strip()
         field = self.user.USERNAME_FIELD
         if type(self.user)._default_manager.exclude(pk=self.user.pk).filter(
-            **{field: username}
+            **{f"{field}__iexact": username}
         ).exists():
             raise forms.ValidationError("That username is already in use.")
         return username

@@ -1,11 +1,18 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.core.exceptions import ValidationError
 
 from apps.identity_cards.models import MembershipIdentity, OfficeAppointment, ReservedOffice
+from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.services.official_identity import resolve_active_official_identity
 from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Deanery, Diocese, Parish
+from apps.verification.models import MembershipApplication
+from apps.chairman.services.deanery_chairman_appointment import appoint_deanery_chairman
+from apps.accounts.models import ParishChairmanAccountSetup
+from apps.notifications.models import EmailNotification
 
 
 User = get_user_model()
@@ -144,6 +151,79 @@ class ChairmanLeadershipDashboardTests(TestCase):
                 assigned_by=self.chairman_user,
             ).exists()
         )
+
+    def test_deanery_appointment_provisions_inactive_account_with_setup_link(self):
+        member = Member.objects.create(
+            first_name="New", last_name="Deanery Chairman", parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        MembershipApplication.objects.create(
+            member=member, stage=MembershipApplication.Stage.APPROVED,
+            email="new-chairman@example.test",
+        )
+        assignment = appoint_deanery_chairman(
+            actor=self.chairman_user, deanery_id=self.deanery.pk, member_id=member.pk,
+            reason="Approved appointment",
+        )
+        user = assignment.user
+        self.assertFalse(user.is_active)
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.is_staff or user.is_superuser)
+        setup = ParishChairmanAccountSetup.objects.get(user=user)
+        self.assertTrue(setup.is_pending)
+        notification = EmailNotification.objects.get(parish_chairman_assignment=assignment)
+        self.assertEqual(notification.recipient_email, "new-chairman@example.test")
+
+    def test_deanery_setup_cannot_activate_after_assignment_is_superseded(self):
+        member = Member.objects.create(
+            first_name="New", last_name="Deanery Chairman", parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        MembershipApplication.objects.create(
+            member=member, stage=MembershipApplication.Stage.APPROVED,
+            email="new-chairman@example.test",
+        )
+        assignment = appoint_deanery_chairman(
+            actor=self.chairman_user, deanery_id=self.deanery.pk, member_id=member.pk,
+        )
+        setup = ParishChairmanAccountSetup.objects.get(user=assignment.user)
+        assignment.is_active = False
+        assignment.save(update_fields=("is_active",))
+        self.assertFalse(setup.is_pending)
+
+    def test_deanery_chairman_sets_own_credentials_and_setup_is_single_use(self):
+        member = Member.objects.create(
+            first_name="New", last_name="Deanery Chairman", parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        MembershipApplication.objects.create(
+            member=member, stage=MembershipApplication.Stage.APPROVED,
+            email="new-chairman@example.test",
+        )
+        assignment = appoint_deanery_chairman(
+            actor=self.chairman_user, deanery_id=self.deanery.pk, member_id=member.pk,
+        )
+        from apps.chairman.services.parish_chairman_appointment import (
+            accept_parish_chairman_account_setup, parish_chairman_setup_token,
+        )
+        setup = ParishChairmanAccountSetup.objects.get(user=assignment.user)
+        token = parish_chairman_setup_token(setup)
+        accept_parish_chairman_account_setup(
+            raw_token=token, username="deanery-chairman-choice",
+            password="Chairman-own-Strong-Pass-901!",
+        )
+        assignment.user.refresh_from_db()
+        self.assertTrue(assignment.user.is_active)
+        self.assertTrue(assignment.user.check_password("Chairman-own-Strong-Pass-901!"))
+        self.assertEqual(
+            list(assignment.user.office_assignments.filter(is_active=True).values_list("role", flat=True)),
+            [OfficeAssignment.Role.DEANERY_ADMIN],
+        )
+        with self.assertRaises(ValidationError):
+            accept_parish_chairman_account_setup(
+                raw_token=token, username="deanery-chairman-choice",
+                password="Chairman-own-Strong-Pass-901!",
+            )
 
     def test_non_chairman_cannot_open_leadership_dashboard(self):
         other_user = User.objects.create_user(

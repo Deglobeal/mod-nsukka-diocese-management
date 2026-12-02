@@ -32,7 +32,7 @@ class ParishChairmanAccountSetup(models.Model):
             self.accepted_at is None
             and self.expires_at > timezone.now()
             and self.assignment.is_active
-            and self.assignment.role == "parish_admin"
+            and self.assignment.role in {"parish_admin", "deanery_admin"}
             and self.assignment.user_id == self.user_id
             and not self.user.is_active
         ):
@@ -44,5 +44,13 @@ class ParishChairmanAccountSetup(models.Model):
         return (
             not account.is_active
             and account.member.status == Member.Status.ACTIVE
-            and account.member.parish_id == self.assignment.parish_id
+            and (
+                account.member.parish_id == self.assignment.parish_id
+                if self.assignment.role == "parish_admin"
+                else (
+                    account.member.parish.deanery_id == self.assignment.deanery_id
+                    if account.member.parish_id
+                    else account.member.deanery_id == self.assignment.deanery_id
+                )
+            )
         )

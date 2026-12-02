@@ -46,10 +46,7 @@ ALLOWED_HOSTS = list(dict.fromkeys([
     *PRODUCTION_HOSTS,
     *([VERCEL_URL] if VERCEL_URL else []),
 ]))
-CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([
-    *(f"https://{host}" for host in PRODUCTION_HOSTS),
-    *([f"https://{VERCEL_URL}"] if VERCEL_URL else []),
-]))
+CSRF_TRUSTED_ORIGINS = ["https://modnsukkadiocese.vercel.app"]
 
 # CSRF checking remains enabled. This middleware logs a redacted diagnostic
 # instead of Django's default request-path log, which would include the

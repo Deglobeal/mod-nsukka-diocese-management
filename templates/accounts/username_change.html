@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Change username{% endblock %}{% block content %}
+<main><h1>Change username</h1><p>Confirm your current password to change your sign-in username.</p><form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Save username</button></form></main>
+{% endblock %}

@@ -18,6 +18,7 @@ class EmailNotification(models.Model):
             "parish_chairman_appointment",
             "Parish Chairman appointment",
         )
+        ACCOUNT_SECURITY = "account_security", "Account security"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
@@ -54,6 +55,10 @@ class EmailNotification(models.Model):
         related_name="email_notifications",
         null=True,
         blank=True,
+    )
+    account_security_token = models.ForeignKey(
+        "accounts.AccountSecurityToken", on_delete=models.PROTECT,
+        related_name="email_notifications", null=True, blank=True,
     )
     kind = models.CharField(max_length=40, choices=Kind.choices)
     recipient_email = models.EmailField(blank=True, default="")

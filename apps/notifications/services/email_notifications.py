@@ -62,6 +62,8 @@ SUBJECTS = {
         "M.O.D. Nsukka Diocese – Additional Information Required",
     EmailNotification.Kind.PARISH_CHAIRMAN_APPOINTMENT:
         "M.O.D. Nsukka Diocese – Parish Chairman Appointment",
+    EmailNotification.Kind.ACCOUNT_SECURITY:
+        "M.O.D. Nsukka Diocese – Account Security",
 }
 
 
@@ -214,8 +216,10 @@ def queue_parish_chairman_appointment_email(*, assignment):
     context = {
         **institutional_branding_context(),
         "applicant_name": member.full_name,
-        "parish_name": assignment.parish.name,
-        "username": assignment.user.get_username(),
+        "parish_name": assignment.parish.name if assignment.parish_id else "",
+        "deanery_name": assignment.deanery.name if assignment.deanery_id else "",
+        "office_title": "Deanery Chairman" if assignment.role == "deanery_admin" else "Parish Chairman",
+        "office_location": assignment.deanery.name if assignment.role == "deanery_admin" else assignment.parish.name,
         "account_setup_required": not (
             assignment.user.is_active
             and assignment.user.member_account.is_active
@@ -238,7 +242,7 @@ def queue_parish_chairman_appointment_email(*, assignment):
             failure = "Recipient email address in the member account is invalid."
 
     notification, created = EmailNotification.objects.get_or_create(
-        idempotency_key=f"parish-chairman-assignment:{assignment.pk}:appointment",
+        idempotency_key=f"chairman-assignment:{assignment.pk}:appointment",
         defaults={
             "application": None,
             "parish_chairman_assignment": assignment,
