@@ -26,14 +26,13 @@ class ChairmanActivationForm(forms.Form):
         super().__init__(*args, **kwargs)
         username_field = user._meta.get_field(user.USERNAME_FIELD)
         self.fields["username"].max_length = username_field.max_length
-        self.fields["username"].initial = user.get_username()
         self.fields["username"].validators = username_field.validators
 
     def clean_username(self):
         username = self.cleaned_data["username"].strip()
         User = get_user_model()
         if User._default_manager.exclude(pk=self.user.pk).filter(
-            **{self.user.USERNAME_FIELD: username}
+            **{f"{self.user.USERNAME_FIELD}__iexact": username}
         ).exists():
             raise forms.ValidationError("That username is already in use.")
         return username

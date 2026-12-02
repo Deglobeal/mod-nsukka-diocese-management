@@ -724,3 +724,36 @@ class ParishLeadershipEstablishmentTests(TestCase):
             parish_chairman_assignment=assignment
         )
         return application, assignment, notification
+
+    def test_parish_setup_activates_once_and_audits_without_granting_new_scope(self):
+        _application, assignment, _notification = self.create_appointed_applicant()
+        from apps.chairman.services.parish_chairman_appointment import (
+            accept_parish_chairman_account_setup,
+            parish_chairman_setup_token,
+        )
+        setup = assignment.user.parish_chairman_account_setup
+        token = parish_chairman_setup_token(setup)
+        accept_parish_chairman_account_setup(
+            raw_token=token,
+            username="parish-chairman-choice",
+            password="Chairman-own-Strong-Pass-901!",
+        )
+        assignment.refresh_from_db()
+        user = assignment.user
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.check_password("Chairman-own-Strong-Pass-901!"))
+        self.assertEqual(
+            list(user.office_assignments.filter(is_active=True).values_list("role", flat=True)),
+            [OfficeAssignment.Role.PARISH_ADMIN],
+        )
+        self.assertTrue(AuditEvent.objects.filter(
+            action=AuditEvent.Action.ACCOUNT_SETUP_ACTIVATED,
+            object_id=assignment.pk,
+        ).exists())
+        with self.assertRaises(ValidationError):
+            accept_parish_chairman_account_setup(
+                raw_token=token,
+                username="parish-chairman-choice",
+                password="Chairman-own-Strong-Pass-901!",
+            )

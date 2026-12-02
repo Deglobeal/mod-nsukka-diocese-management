@@ -11,7 +11,7 @@ from apps.organizations.models import Deanery
 
 @transaction.atomic
 def appoint_deanery_chairman(*, actor, deanery_id, member_id, reason=""):
-    """Assign an active, linked Member to lead one Deanery."""
+    """Appoint an active Deanery member and invite inactive accounts to set up."""
     if not (
         actor
         and getattr(actor, "is_authenticated", False)
@@ -46,17 +46,10 @@ def appoint_deanery_chairman(*, actor, deanery_id, member_id, reason=""):
         )
 
     try:
-        member = Member.objects.select_for_update().get(
-            pk=member_id,
-            status=Member.Status.ACTIVE,
-            account_link__is_active=True,
-            account_link__user__is_active=True,
-            account_link__user__is_staff=False,
-            account_link__user__is_superuser=False,
-        )
+        member = Member.objects.select_for_update().get(pk=member_id, status=Member.Status.ACTIVE)
     except Member.DoesNotExist as error:
         raise ValidationError(
-            "Choose an active member of this Deanery with an active linked account."
+            "Choose an active member belonging to this Deanery."
         ) from error
     member_deanery_id = (
         member.parish.deanery_id if member.parish_id else member.deanery_id
@@ -73,8 +66,20 @@ def appoint_deanery_chairman(*, actor, deanery_id, member_id, reason=""):
         is_active=True,
     ).select_related("user").first()
 
-    account = MemberAccount.objects.get(member=member, is_active=True)
-    if current and current.user_id == account.user_id:
+    account = MemberAccount.objects.select_for_update().select_related("user").filter(member=member).first()
+    created_account = account is None
+    if account is None:
+        from apps.chairman.services.parish_chairman_appointment import _new_login
+        user, account = _new_login(member=member, actor=actor)
+    else:
+        user = account.user
+        if user.is_staff or user.is_superuser or account.is_active != user.is_active:
+            raise ValidationError("The member's existing login account requires administrator review.")
+        if not account.is_active:
+            from apps.accounts.models import ParishChairmanAccountSetup
+            if not ParishChairmanAccountSetup.objects.filter(user=user, accepted_at__isnull=True).exists():
+                raise ValidationError("The member's existing inactive login requires administrator review.")
+    if current and current.user_id == user.pk:
         raise ValidationError("This member is already the current Deanery Chairman.")
 
     if current:
@@ -82,12 +87,18 @@ def appoint_deanery_chairman(*, actor, deanery_id, member_id, reason=""):
         current.save(update_fields=("is_active", "updated_at"))
 
     assignment = OfficeAssignment.objects.create(
-        user=account.user,
+        user=user,
         role=OfficeAssignment.Role.DEANERY_ADMIN,
         diocese=deanery.diocese,
         deanery=deanery,
         assigned_by=actor,
     )
+
+    if not account.is_active:
+        from apps.chairman.services.parish_chairman_appointment import _issue_setup
+        _issue_setup(user=user, assignment=assignment)
+    from apps.notifications.services.email_notifications import queue_parish_chairman_appointment_email
+    queue_parish_chairman_appointment_email(assignment=assignment)
 
     AuditEvent.objects.create(
         actor=actor,
@@ -104,7 +115,7 @@ def appoint_deanery_chairman(*, actor, deanery_id, member_id, reason=""):
         metadata={
             "member_id": member.pk,
             "member_name": member.full_name,
-            "username": account.user.get_username(),
+            "account_created": created_account,
             "previous_assignment_id": current.pk if current else None,
             "previous_username": current.user.get_username() if current else None,
             "reason": reason.strip()[:2000],

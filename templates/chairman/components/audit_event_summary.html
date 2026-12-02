@@ -1,0 +1,17 @@
+{% if event.action == "membership.review_recorded" %}
+    {% if event.metadata.review_level %}<span>Review level: {{ event.metadata.review_level|title }}</span>{% endif %}
+    {% if event.metadata.decision %}<span>Decision: {{ event.metadata.decision|title }}</span>{% endif %}
+{% elif event.action == "identity.office_activated" or event.action == "identity.personal_restored" %}
+    {% if event.metadata.permanent_membership_id %}<span>Permanent Membership ID: {{ event.metadata.permanent_membership_id }}</span>{% endif %}
+    {% if event.metadata.previous_active_identity %}<span>Previous active identity: {{ event.metadata.previous_active_identity }}</span>{% endif %}
+    {% if event.metadata.new_active_identity %}<span>New active identity: {{ event.metadata.new_active_identity }}</span>{% elif event.action == "identity.personal_restored" %}<span>No active office identity</span>{% endif %}
+    {% if event.metadata.reserved_office_id %}<span>Reserved office: {{ event.metadata.reserved_office_id }}</span>{% endif %}
+    {% if event.metadata.reason %}<span>{{ event.metadata.reason|truncatechars:120 }}</span>{% endif %}
+{% elif event.action == "membership.superuser_decision" %}
+    {% if event.metadata.original_stage %}<span>Original stage: {{ event.metadata.original_stage|title }}</span>{% endif %}
+    {% if event.metadata.decision %}<span>Decision: {{ event.metadata.decision|title }}</span>{% endif %}
+    {% if event.metadata.reason %}<span>{{ event.metadata.reason|truncatechars:120 }}</span>{% endif %}
+{% else %}
+    {% if event.metadata.decision %}<span>Decision: {{ event.metadata.decision|title }}</span>{% endif %}
+    {% if event.metadata.reason %}<span>{{ event.metadata.reason|truncatechars:120 }}</span>{% endif %}
+{% endif %}

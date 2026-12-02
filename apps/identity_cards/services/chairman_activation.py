@@ -755,7 +755,7 @@ def accept_chairman_activation(
     username_field = user._meta.get_field(user.USERNAME_FIELD)
     if not username or len(username) > username_field.max_length:
         raise ValidationError({"username": "Enter a valid username."})
-    if get_user_model()._default_manager.exclude(pk=user.pk).filter(**{user.USERNAME_FIELD: username}).exists():
+    if get_user_model()._default_manager.exclude(pk=user.pk).filter(**{f"{user.USERNAME_FIELD}__iexact": username}).exists():
         raise ValidationError({"username": "That username is already in use."})
     password_validation.validate_password(password, user=user)
 
@@ -798,6 +798,8 @@ def accept_chairman_activation(
         action=ChairmanActivationAuditEvent.Action.ACCEPTED,
         metadata={"username": username},
     )
+    from apps.accounts.services.account_security import queue_account_setup_completed
+    queue_account_setup_completed(user)
     return activation
 
 

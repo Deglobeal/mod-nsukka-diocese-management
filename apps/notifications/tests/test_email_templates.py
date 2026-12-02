@@ -115,8 +115,8 @@ class EmailTemplateTests(SimpleTestCase):
         for content in (html, text):
             self.assertIn("Parish Chairman", content)
             self.assertIn("St. Sample Parish", content)
-            self.assertIn("parish-chairman", content)
             self.assertIn("https://example.test/account-setup/secure/", content)
+            self.assertNotIn("Username:", content)
 
     def test_html_and_plain_text_include_the_same_key_personalized_details(self):
         for name in TEMPLATE_NAMES:

@@ -155,10 +155,8 @@ def manage_deanery_chairmen(request):
     members = Member.objects.filter(
         Q(deanery=selected) | Q(parish__deanery=selected),
         status=Member.Status.ACTIVE,
-        account_link__is_active=True,
-        account_link__user__is_active=True,
-        account_link__user__is_staff=False,
-        account_link__user__is_superuser=False,
+    ).exclude(account_link__user__is_staff=True).exclude(
+        account_link__user__is_superuser=True
     ).select_related("account_link__user").order_by("last_name", "first_name") if selected else Member.objects.none()
 
     appointments = OfficeAssignment.objects.filter(

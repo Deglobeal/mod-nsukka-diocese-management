@@ -55,6 +55,12 @@ class AuditEvent(models.Model):
             "identity.personal_restored",
             "Permanent personal identity restored",
         )
+        ACCOUNT_RECOVERY_REQUESTED = ("account.recovery_requested", "Account recovery requested")
+        ACCOUNT_PASSWORD_RESET = ("account.password_reset", "Account password reset")
+        ACCOUNT_USERNAME_CHANGED = ("account.username_changed", "Account username changed")
+        ACCOUNT_EMAIL_RECOVERY_AUTHORIZED = ("account.email_recovery_authorized", "Account email recovery authorized")
+        ACCOUNT_EMAIL_RECOVERY_REJECTED = ("account.email_recovery_rejected", "Account email recovery rejected")
+        ACCOUNT_SETUP_ACTIVATED = ("account.setup_activated", "Chairman account setup activated")
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,

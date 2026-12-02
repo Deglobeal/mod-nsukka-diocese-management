@@ -94,6 +94,45 @@ class MembershipReviewDashboardTests(TestCase):
         self.assertContains(response, "Parish Chairman Dashboard")
         self.assertContains(response, "Ada Okafor")
 
+    def test_parish_dashboard_renders_membership_review_level_from_review_record(self):
+        MembershipReview.objects.create(
+            application=self.application,
+            reviewer=self.parish_admin,
+            review_level=MembershipReview.ReviewLevel.PARISH,
+            decision=MembershipReview.Decision.APPROVED,
+        )
+        self.client.force_login(self.parish_admin)
+
+        response = self.client.get(reverse("membership_review_dashboard:parish"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Parish Chairman Dashboard")
+        self.assertContains(response, "Review history (1)")
+        self.assertContains(response, "<strong>Parish</strong>")
+        self.assertContains(response, "Approved")
+
+    def test_deanery_dashboard_renders_membership_review_level_from_review_record(self):
+        application = MembershipApplication.objects.create(
+            member=self.member,
+            parish=self.parish,
+            stage=MembershipApplication.Stage.DEANERY_REVIEW,
+        )
+        MembershipReview.objects.create(
+            application=application,
+            reviewer=self.parish_admin,
+            review_level=MembershipReview.ReviewLevel.PARISH,
+            decision=MembershipReview.Decision.APPROVED,
+        )
+        self.client.force_login(self.deanery_admin)
+
+        response = self.client.get(reverse("membership_review_dashboard:deanery"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Deanery Chairman Dashboard")
+        self.assertContains(response, "Review history (1)")
+        self.assertContains(response, "<strong>Parish</strong>")
+        self.assertContains(response, "Approved")
+
     def test_parish_admin_cannot_open_deanery_dashboard(self):
         self.client.force_login(self.parish_admin)
 

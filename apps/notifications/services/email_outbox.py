@@ -271,6 +271,7 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             "chairman_activation__user",
             "parish_chairman_assignment__parish",
             "parish_chairman_assignment__user__member_account__member",
+            "account_security_token__user",
         ).get(pk=notification_id)
         if simulate:
             _complete(
@@ -307,6 +308,13 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             secure_link_expired = (
                 verification.expires_at <= now
                 or verification.status != "awaiting_response"
+            )
+        if notification.account_security_token_id:
+            security_token = notification.account_security_token
+            secure_link_expired = (
+                security_token.consumed_at is not None
+                or security_token.expires_at <= now
+                or not security_token.user.is_active
             )
         raw_expiry = notification.template_context.get("expires_at_iso")
         if raw_expiry:
