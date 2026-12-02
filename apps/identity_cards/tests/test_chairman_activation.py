@@ -471,16 +471,17 @@ class ChairmanActivationTests(TestCase):
             data or {},
             HTTP_HOST="modnsukkadiocese.vercel.app",
             HTTP_ORIGIN="https://modnsukkadiocese.vercel.app",
-            HTTP_X_FORWARDED_PROTO="https",
+            HTTP_X_FORWARDED_PROTO="http",
         )
 
     @override_settings(
         MIDDLEWARE=CSRF_TEST_MIDDLEWARE,
-        SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+        SECURE_PROXY_SSL_HEADER=None,
+        SECURE_SSL_REDIRECT=False,
         CSRF_COOKIE_SECURE=True,
         SESSION_COOKIE_SECURE=True,
         ALLOWED_HOSTS=["modnsukkadiocese.vercel.app", "testserver"],
-        CSRF_TRUSTED_ORIGINS=[],
+        CSRF_TRUSTED_ORIGINS=["https://modnsukkadiocese.vercel.app"],
     )
     def test_activation_get_renders_same_origin_form_with_csrf_token(self):
         activation, _user = self.issue()
@@ -504,11 +505,12 @@ class ChairmanActivationTests(TestCase):
 
     @override_settings(
         MIDDLEWARE=CSRF_TEST_MIDDLEWARE,
-        SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+        SECURE_PROXY_SSL_HEADER=None,
+        SECURE_SSL_REDIRECT=False,
         CSRF_COOKIE_SECURE=True,
         SESSION_COOKIE_SECURE=True,
         ALLOWED_HOSTS=["modnsukkadiocese.vercel.app", "testserver"],
-        CSRF_TRUSTED_ORIGINS=[],
+        CSRF_TRUSTED_ORIGINS=["https://modnsukkadiocese.vercel.app"],
     )
     def test_csrf_rejected_posts_do_not_consume_activation_token(self):
         activation, user = self.issue()
@@ -526,19 +528,7 @@ class ChairmanActivationTests(TestCase):
             "password1": "A-strong-chairman-password-901!",
             "password2": "A-strong-chairman-password-901!",
             "accept_appointment": "on",
-            "csrfmiddlewaretoken": valid_csrf_token,
         }
-        with override_settings(SECURE_PROXY_SSL_HEADER=None):
-            with self.assertLogs("django.security.csrf", level="WARNING") as logs:
-                forwarded_https_post = self._production_activation_request(
-                    client, "post", url, payload
-                )
-        self.assertEqual(forwarded_https_post.status_code, 403)
-        self.assertIn("category=origin_mismatch", "\n".join(logs.output))
-        self.assertNotIn(token, "\n".join(logs.output))
-        self.assertIsNotNone(activation_state(token))
-
-        payload.pop("csrfmiddlewaretoken")
         with self.assertLogs("django.security.csrf", level="WARNING") as logs:
             missing_token = self._production_activation_request(
                 client, "post", url, payload
@@ -546,6 +536,7 @@ class ChairmanActivationTests(TestCase):
         self.assertEqual(missing_token.status_code, 403)
         self.assertNotIn(token, "\n".join(logs.output))
         self.assertIn("category=token_missing", "\n".join(logs.output))
+        self.assertIn("secure=False forwarded_proto=http", "\n".join(logs.output))
         self.assertIsNotNone(activation_state(token))
 
         invalid_payload = {**payload, "csrfmiddlewaretoken": "invalid-token"}
@@ -554,18 +545,29 @@ class ChairmanActivationTests(TestCase):
         )
         self.assertEqual(invalid_token.status_code, 403)
         self.assertIsNotNone(activation_state(token))
+
+        valid_payload = {
+            **payload,
+            "csrfmiddlewaretoken": valid_csrf_token,
+        }
+        accepted = self._production_activation_request(
+            client, "post", url, valid_payload
+        )
+        self.assertEqual(accepted.status_code, 302)
+        self.assertIsNone(activation_state(token))
         user.refresh_from_db()
-        self.assertFalse(user.is_active)
+        self.assertTrue(user.is_active)
 
     @override_settings(
         MIDDLEWARE=CSRF_TEST_MIDDLEWARE,
-        SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+        SECURE_PROXY_SSL_HEADER=None,
+        SECURE_SSL_REDIRECT=False,
         CSRF_COOKIE_SECURE=True,
         SESSION_COOKIE_SECURE=True,
         ALLOWED_HOSTS=["modnsukkadiocese.vercel.app", "testserver"],
-        CSRF_TRUSTED_ORIGINS=[],
+        CSRF_TRUSTED_ORIGINS=["https://modnsukkadiocese.vercel.app"],
     )
-    def test_https_proxy_post_activates_once_without_duplicate_account_or_appointment(self):
+    def test_https_origin_activates_once_without_trusting_forwarded_proto(self):
         activation, user = self.issue()
         token = self.token_for(activation)
         url = reverse("chairman_activation:activate", kwargs={"token": token})

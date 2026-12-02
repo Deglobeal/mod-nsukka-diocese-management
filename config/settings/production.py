@@ -25,10 +25,11 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
-# Vercel terminates TLS and forwards the original protocol in this header.
-# Trust only this platform-provided header; do not infer HTTPS from host headers.
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-SECURE_SSL_REDIRECT = True
+# Vercel terminates TLS, but its public header documentation does not guarantee
+# that a client-supplied X-Forwarded-Proto is replaced before the function.
+# Keep Django from trusting that unverified header or redirecting every request
+# when the platform-to-function connection uses HTTP.
+SECURE_SSL_REDIRECT = False
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 CSRF_COOKIE_SAMESITE = "Lax"
@@ -44,6 +45,10 @@ ALLOWED_HOSTS = list(dict.fromkeys([
     *ALLOWED_HOSTS,
     *PRODUCTION_HOSTS,
     *([VERCEL_URL] if VERCEL_URL else []),
+]))
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([
+    *(f"https://{host}" for host in PRODUCTION_HOSTS),
+    *([f"https://{VERCEL_URL}"] if VERCEL_URL else []),
 ]))
 
 # CSRF checking remains enabled. This middleware logs a redacted diagnostic
