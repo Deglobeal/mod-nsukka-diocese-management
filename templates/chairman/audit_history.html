@@ -5,8 +5,8 @@
     <header class="chairman-panel__heading">
         <div>
             <p class="chairman-panel__eyebrow">ACCOUNTABILITY</p>
-            <h2 id="audit-history-heading">Membership review audit history</h2>
-            <p>Recorded review decisions across your authorized Diocese.</p>
+            <h2 id="audit-history-heading">Audit history</h2>
+            <p>Recorded governance and membership activity across your authorized Diocese.</p>
         </div>
     </header>
 
@@ -15,11 +15,8 @@
             <li class="chairman-activity-list__item">
                 <div>
                     <strong>{{ event.get_action_display }}</strong>
-                    <p>
-                        {{ event.actor_name_snapshot|default:"System actor" }}
-                        · {{ event.metadata.review_level|title }}
-                        · {{ event.metadata.decision|title }}
-                    </p>
+                    <p>{{ event.actor_name_snapshot|default:"System actor" }}</p>
+                    <p class="chairman-muted">{% include "chairman/components/audit_event_summary.html" with event=event %}</p>
                     <p class="chairman-muted">
                         {{ event.diocese.name }}
                         {% if event.deanery %} · {{ event.deanery.name }}{% endif %}

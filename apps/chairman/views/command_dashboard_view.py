@@ -82,7 +82,7 @@ SECTION_DETAILS = {
     ),
     "audit": (
         "Audit History",
-        "Immutable history of membership review decisions in your authorized Diocese.",
+        "Immutable history of governance and membership activity in your authorized Diocese.",
     ),
 }
 

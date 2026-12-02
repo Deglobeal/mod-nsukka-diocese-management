@@ -9,7 +9,9 @@ from django.urls import reverse
 
 from apps.accounts.models import OfficeAssignment
 from apps.audit.models import AuditEvent
-from apps.identity_cards.models import MembershipCard, MembershipIdentity
+from apps.identity_cards.models import (
+    MembershipCard, MembershipIdentity, OfficeAppointment,
+)
 from apps.members.forms.registration_form import MembershipRegistrationForm
 from apps.members.models import Member
 from apps.notifications.models import InAppNotification
@@ -1082,6 +1084,88 @@ class ChairmanCommandDashboardTests(TestCase):
             {event.pk for event in response.context["recent_audit_activity"]},
             {own_event.pk, other_event.pk},
         )
+
+    def test_dashboard_renders_identity_change_audit_metadata(self):
+        event = AuditEvent.objects.create(
+            actor=self.chairman,
+            actor_name_snapshot=self.chairman.username,
+            action=AuditEvent.Action.OFFICIAL_IDENTITY_ACTIVATED,
+            content_type=ContentType.objects.get_for_model(OfficeAppointment),
+            object_id=731,
+            diocese=self.diocese,
+            metadata={
+                "reason": "Appointment approved",
+                "member_id": 92,
+                "reserved_office_id": "MODCHAIRMAN/036/00002",
+                "new_active_identity": "MODCHAIRMAN/036/00002",
+                "office_appointment_id": 731,
+                "permanent_membership_id": "MOD036/CTD001/CTP001/000001",
+                "previous_active_identity": "MOD036/CTD001/CTP001/000001",
+            },
+        )
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Office identity activated")
+        self.assertContains(response, "Previous active identity:")
+        self.assertContains(response, "New active identity:")
+        self.assertContains(response, "MODCHAIRMAN/036/00002")
+        self.assertContains(response, "Appointment approved")
+        self.assertNotContains(response, "Review level:")
+        self.assertIn(event, response.context["recent_audit_activity"])
+
+    def test_membership_review_record_keeps_its_review_level_in_dashboard(self):
+        MembershipReview.objects.create(
+            application=self.application,
+            reviewer=self.chairman,
+            review_level=MembershipReview.ReviewLevel.PARISH,
+            decision=MembershipReview.Decision.APPROVED,
+        )
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<strong>Parish</strong>")
+        self.assertContains(response, "Approved")
+
+    def test_identity_audit_with_missing_optional_metadata_does_not_crash(self):
+        AuditEvent.objects.create(
+            actor=self.chairman,
+            actor_name_snapshot=self.chairman.username,
+            action=AuditEvent.Action.OFFICIAL_IDENTITY_RESTORED,
+            content_type=ContentType.objects.get_for_model(OfficeAppointment),
+            object_id=732,
+            diocese=self.diocese,
+            metadata={},
+        )
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Permanent personal identity restored")
+        self.assertContains(response, "No active office identity")
+
+    def test_identity_audit_history_page_uses_identity_metadata_renderer(self):
+        AuditEvent.objects.create(
+            actor=self.chairman,
+            actor_name_snapshot=self.chairman.username,
+            action=AuditEvent.Action.OFFICIAL_IDENTITY_ACTIVATED,
+            content_type=ContentType.objects.get_for_model(OfficeAppointment),
+            object_id=733,
+            diocese=self.diocese,
+            metadata={"new_active_identity": "MODCHAIRMAN/036/00002"},
+        )
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:audit-history"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "New active identity:")
+        self.assertContains(response, "MODCHAIRMAN/036/00002")
 
     def test_inbox_is_limited_to_recipient_and_authorized_diocese(self):
         own = InAppNotification.objects.create(

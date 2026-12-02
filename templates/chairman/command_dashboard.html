@@ -174,7 +174,7 @@
             <div>
                 <p class="chairman-panel__eyebrow">ACCOUNTABILITY</p>
                 <h2 id="recent-activity-heading">Recent audit activity</h2>
-                <p>Recorded membership review decisions in your authorized Diocese.</p>
+                <p>Recent governance and membership activity in your authorized Diocese.</p>
             </div>
             <a class="chairman-text-link" href="{% url 'chairman:audit-history' %}">
                 View audit history
@@ -187,11 +187,8 @@
                     <li class="chairman-activity-list__item">
                         <div>
                             <strong>{{ event.get_action_display }}</strong>
-                            <p>
-                                {{ event.actor_name_snapshot|default:"System actor" }}
-                                · {{ event.get_metadata_review_level_display|default:event.metadata.review_level }}
-                                · {{ event.metadata.decision|title }}
-                            </p>
+                            <p>{{ event.actor_name_snapshot|default:"System actor" }}</p>
+                            <p class="chairman-muted">{% include "chairman/components/audit_event_summary.html" with event=event %}</p>
                             <p class="chairman-muted">
                                 {{ event.diocese.name }}
                                 {% if event.deanery %} · {{ event.deanery.name }}{% endif %}
