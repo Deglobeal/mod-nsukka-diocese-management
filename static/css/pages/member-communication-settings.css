@@ -1,5 +1,6 @@
 .member-communication-settings {
-    width: min(100% - 2rem, 48rem);
+    width: 100%;
+    max-width: 48rem;
     margin: var(--space-8) auto;
     color: var(--color-text);
 }

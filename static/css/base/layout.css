@@ -1,6 +1,13 @@
 /* Shared site layout */
 .site-main {
     width: 100%;
-    max-width: var(--content-width);
-    margin-inline: auto;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 1px;
+}
+
+.site-main > .review-dashboard {
+    width: 100%;
+    max-width: none;
+    padding-inline: 0;
 }

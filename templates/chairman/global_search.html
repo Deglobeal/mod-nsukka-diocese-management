@@ -1,0 +1,34 @@
+{% extends "chairman/layout.html" %}
+
+{% block dashboard_content %}
+    <section class="chairman-panel" aria-labelledby="global-search-heading">
+        <header class="chairman-panel__heading">
+            <div>
+                <p class="chairman-panel__eyebrow">AUTHORIZED DIOCESE RECORDS</p>
+                <h2 id="global-search-heading">Search results</h2>
+                {% if global_search_query %}<p>Results for “{{ global_search_query }}”.</p>{% else %}<p>Enter a name, membership ID, application reference, or organization name.</p>{% endif %}
+            </div>
+        </header>
+
+        {% if global_search_query %}
+            {% if global_search_members or global_search_applications or global_search_deaneries or global_search_parishes or global_search_stations %}
+                {% if global_search_members %}<section aria-labelledby="search-members-heading"><h3 id="search-members-heading">Members</h3><ul class="chairman-search-results">
+                    {% for member in global_search_members %}<li><strong>{{ member.full_name }}</strong><span>{{ member.active_official_membership_id|default:"Membership ID not allocated" }}</span><a href="{% url 'chairman:members' %}?q={{ global_search_query|urlencode }}">Open in membership register</a></li>{% endfor %}
+                </ul></section>{% endif %}
+                <p><a href="{% url 'chairman:search' %}">Clear search</a></p>
+                {% if global_search_applications %}<section aria-labelledby="search-applications-heading"><h3 id="search-applications-heading">Applications awaiting your review</h3><ul class="chairman-search-results">
+                    {% for application in global_search_applications %}<li><strong>{{ application.first_name }} {{ application.middle_name }} {{ application.last_name }}</strong><span>{{ application.public_reference }} · {{ application.get_stage_display }}</span><a href="{% url 'chairman:membership-application-detail' application.pk %}?level=diocese">Review application</a></li>{% endfor %}
+                </ul></section>{% endif %}
+                {% if global_search_deaneries %}<section aria-labelledby="search-deaneries-heading"><h3 id="search-deaneries-heading">Deaneries</h3><ul class="chairman-search-results">
+                    {% for organization in global_search_deaneries %}<li><strong>{{ organization.name }}</strong><span>{{ organization.code }} · {{ organization.diocese.name }}</span><a href="{% url 'chairman:deanery-detail' organization.pk %}">Open Deanery</a></li>{% endfor %}
+                </ul></section>{% endif %}
+                {% if global_search_parishes %}<section aria-labelledby="search-parishes-heading"><h3 id="search-parishes-heading">Parishes</h3><ul class="chairman-search-results">
+                    {% for organization in global_search_parishes %}<li><strong>{{ organization.name }}</strong><span>{{ organization.code }} · {{ organization.deanery.name }}</span><a href="{% url 'chairman:parish-detail' organization.pk %}">Open Parish</a></li>{% endfor %}
+                </ul></section>{% endif %}
+                {% if global_search_stations %}<section aria-labelledby="search-stations-heading"><h3 id="search-stations-heading">Stations</h3><ul class="chairman-search-results">
+                    {% for organization in global_search_stations %}<li><strong>{{ organization.name }}</strong><span>{{ organization.code }} · {{ organization.parish.name }}</span><a href="{% url 'chairman:station-detail' organization.pk %}">Open Station</a></li>{% endfor %}
+                </ul></section>{% endif %}
+            {% else %}<p role="status">No matching members, applications, or organizations were found in your authorized Diocese.</p>{% endif %}
+        {% endif %}
+    </section>
+{% endblock %}

@@ -1,7 +1,8 @@
 .organization-page {
     box-sizing: border-box;
-    width: min(calc(100% - 2 * var(--page-gutter)), var(--content-width));
-    margin: var(--space-8) auto;
+    width: 100%;
+    max-width: none;
+    margin: var(--space-8) 0;
     color: var(--color-page-text);
 }
 

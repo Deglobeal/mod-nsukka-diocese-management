@@ -3,7 +3,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--spacing-lg, 24px);
-    width: min(100% - 64px, var(--layout-width-xl, 1240px));
+    width: 100%;
     margin-inline: auto;
     min-height: 92px;
 }
@@ -95,7 +95,7 @@
     grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
     align-items: center;
     gap: 32px;
-    width: min(100% - 64px, var(--layout-width-xl, 1240px));
+    width: 100%;
     min-height: 570px;
     margin-inline: auto;
     padding: clamp(44px, 7vw, 92px) clamp(24px, 5vw, 68px) 84px;
@@ -343,7 +343,7 @@
 }
 
 .home-section {
-    width: min(100% - 64px, var(--layout-width-xl, 1240px));
+    width: 100%;
     margin-inline: auto;
     padding-block: clamp(70px, 9vw, 112px);
 }
@@ -442,7 +442,7 @@
 
 .home-structure {
     width: 100%;
-    padding-inline: max(32px, calc((100% - var(--layout-width-xl, 1240px)) / 2));
+    padding-inline: 0;
     background: var(--color-brand-950);
 }
 
@@ -694,7 +694,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 32px;
-    width: min(100% - 64px, var(--layout-width-xl, 1240px));
+    width: 100%;
     margin: 0 auto 70px;
     padding: clamp(30px, 5vw, 58px);
     border-radius: var(--radius-lg, 14px);
@@ -734,7 +734,7 @@
     grid-template-columns: 1fr 1fr;
     align-items: center;
     gap: 20px;
-    width: min(100% - 64px, var(--layout-width-xl, 1240px));
+    width: 100%;
     margin-inline: auto;
     padding: 30px 0;
     border-top: 1px solid var(--color-border);
@@ -831,7 +831,7 @@
     .home-section,
     .home-cta,
     .home-footer {
-        width: min(100% - 32px, var(--layout-width-xl, 1240px));
+        width: 100%;
     }
 
     .home-nav {

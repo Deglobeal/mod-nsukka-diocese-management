@@ -10,6 +10,7 @@ from apps.chairman.views.command_dashboard_view import (
     deanery_detail,
     deanery_directory,
     member_directory,
+    chairman_global_search,
     parish_detail,
     parish_directory,
     station_detail,
@@ -46,6 +47,7 @@ urlpatterns = [
     ),
     path("audit-history/", chairman_audit_history, name="audit-history"),
     path("members/", member_directory, name="members"),
+    path("search/", chairman_global_search, name="search"),
     path(
         "deaneries/create/",
         create_organization,

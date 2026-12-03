@@ -16,6 +16,7 @@ from apps.chairman.services.parish_leadership_establishment import (
     establish_first_parish_chairman,
 )
 from apps.chairman.selectors.command_dashboard import get_chairman_shell_data
+from apps.chairman.navigation import chairman_navigation_context
 from apps.identity_cards.models import OfficeAppointment, ReservedOffice
 from apps.members.models import Member
 from apps.notifications.models import EmailNotification, SponsorVerification
@@ -206,8 +207,14 @@ def manage_parish_chairmen(request):
         "parish__deanery__name", "parish__name", "-is_active", "-assigned_at"
     )
 
+    shell_data = get_chairman_shell_data(diocese_ids=diocese_ids, user=request.user)
     context = {
-        **get_chairman_shell_data(diocese_ids=diocese_ids),
+        **shell_data,
+        **chairman_navigation_context(
+            shell_data,
+            active_section="leadership",
+            active_path="parish-chairmen",
+        ),
         "active_section": "leadership",
         "active_path": "parish-chairmen",
         "page_title": "Parish Chairman Appointments",

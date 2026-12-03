@@ -2,7 +2,13 @@ from django.core.paginator import Paginator
 from django.db.models import Count, OuterRef, Q, Subquery
 
 from apps.chairman.selectors.activity import get_recent_audit_activity
-from apps.identity_cards.models import MembershipCard, MembershipIdentity
+from apps.accounts.models import OfficeAssignment
+from apps.identity_cards.models import (
+    MembershipCard,
+    MembershipIdentity,
+    OfficeAppointment,
+    ReservedOffice,
+)
 from apps.identity_cards.selectors.membership_card_dashboard import (
     eligible_members_for_card_issuance,
 )
@@ -44,7 +50,7 @@ def _search_members(queryset, query):
     ).distinct()
 
 
-def get_chairman_shell_data(*, diocese_ids):
+def get_chairman_shell_data(*, diocese_ids, user=None):
     """Return labels and a scoped, expandable organizational navigation tree."""
     deaneries = (
         Deanery.objects.filter(diocese_id__in=diocese_ids)
@@ -52,7 +58,41 @@ def get_chairman_shell_data(*, diocese_ids):
         .prefetch_related("parishes__stations")
         .order_by("diocese__name", "name", "pk")
     )
+    has_identity_assignment = False
+    can_manage_membership_cards = False
+    if user is not None:
+        assignments = OfficeAssignment.objects.filter(
+            user=user,
+            role=OfficeAssignment.Role.DIOCESE_ADMIN,
+            is_active=True,
+            deanery__isnull=True,
+            parish__isnull=True,
+        )
+        has_identity_assignment = assignments.count() == 1
+
+        if not user.is_superuser:
+            appointments = list(
+                OfficeAppointment.objects.filter(
+                    reserved_office__office_type=(
+                        ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN
+                    ),
+                    reserved_office__is_active=True,
+                    ended_at__isnull=True,
+                    member__status=Member.Status.ACTIVE,
+                    member__account_link__user=user,
+                    member__account_link__is_active=True,
+                )
+                .select_related("reserved_office")
+                .order_by("-appointed_at", "-pk")[:2]
+            )
+            if len(appointments) == 1:
+                can_manage_membership_cards = assignments.filter(
+                    diocese=appointments[0].reserved_office.diocese,
+                ).count() == 1
+
     return {
+        "has_single_diocese_assignment": has_identity_assignment,
+        "can_manage_membership_cards": can_manage_membership_cards,
         "dashboard_scopes": list(
             Diocese.objects.filter(pk__in=diocese_ids)
             .order_by("name")
@@ -146,14 +186,16 @@ def get_overview_data(*, diocese_ids):
             eligible_members_for_card_issuance(diocese=diocese).count()
             for diocese in dioceses
         ),
-        "has_single_diocese_assignment": len(diocese_ids) == 1,
         "recent_audit_activity": get_recent_audit_activity(
             diocese_ids=diocese_ids,
         ),
     }
 
 
-def get_member_directory(*, diocese_ids, search_query="", page_number=1):
+def get_member_directory(
+    *, diocese_ids, search_query="", page_number=1,
+    deanery_id="", parish_id="", station_id="", category="", status="",
+):
     member_scope_filter = (
         Q(parish__deanery__diocese_id__in=diocese_ids)
         | Q(deanery__diocese_id__in=diocese_ids)
@@ -167,6 +209,22 @@ def get_member_directory(*, diocese_ids, search_query="", page_number=1):
             member_id__isnull=False,
         ).values("member_id")
         member_scope_filter |= Q(pk__in=unassigned_category_members)
+    deaneries = Deanery.objects.filter(diocese_id__in=diocese_ids).order_by("name")
+    if deanery_id:
+        deaneries = deaneries.filter(pk=deanery_id)
+        member_scope_filter &= Q(parish__deanery_id=deanery_id) | Q(deanery_id=deanery_id)
+    parishes = Parish.objects.filter(deanery__diocese_id__in=diocese_ids)
+    if deanery_id:
+        parishes = parishes.filter(deanery_id=deanery_id)
+    if parish_id:
+        parishes = parishes.filter(pk=parish_id)
+        member_scope_filter &= Q(parish_id=parish_id)
+    stations = Station.objects.filter(parish__deanery__diocese_id__in=diocese_ids)
+    if parish_id:
+        stations = stations.filter(parish_id=parish_id)
+    if station_id:
+        stations = stations.filter(pk=station_id)
+        member_scope_filter &= Q(station_id=station_id)
     members = (
         Member.objects.filter(member_scope_filter)
         .select_related(
@@ -177,10 +235,28 @@ def get_member_directory(*, diocese_ids, search_query="", page_number=1):
         )
         .order_by("last_name", "first_name", "pk")
     )
+    if status in dict(Member.Status.choices):
+        members = members.filter(status=status)
+    latest_category = MembershipApplication.objects.filter(
+        member_id=OuterRef("pk"), stage=MembershipApplication.Stage.APPROVED,
+    ).order_by("-final_decision_at", "-submitted_at", "-pk").values("category")[:1]
+    members = members.annotate(directory_category=Subquery(latest_category))
+    if category in dict(MembershipApplication.Category.choices):
+        members = members.filter(directory_category=category)
     members = _search_members(members, search_query)
     return {
         "member_page": _page(members, page_number=page_number),
         "search_query": search_query,
+        "selected_deanery": str(deanery_id or ""),
+        "selected_parish": str(parish_id or ""),
+        "selected_station": str(station_id or ""),
+        "selected_category": category if category in dict(MembershipApplication.Category.choices) else "",
+        "selected_status": status if status in dict(Member.Status.choices) else "",
+        "directory_deaneries": deaneries,
+        "directory_parishes": parishes,
+        "directory_stations": stations,
+        "directory_categories": MembershipApplication.Category.choices,
+        "directory_statuses": Member.Status.choices,
     }
 
 
