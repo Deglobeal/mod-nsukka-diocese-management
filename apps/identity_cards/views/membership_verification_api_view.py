@@ -140,34 +140,35 @@ class MembershipVerificationAPIView(APIView):
             )
 
         member = card.member if card is not None else identity.member if identity is not None else office_member
+        permanent_identity = (
+            identity
+            if identity is not None
+            else MembershipIdentity.objects.filter(member=member).first()
+        )
+        if permanent_identity is None:
+            return Response(
+                {"detail": "No current official membership identity was found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
         active_identity = resolve_active_official_identity(member)
         if active_identity is None and card is None:
             return Response(
                 {"detail": "No current official membership identity was found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        if card is not None and active_identity is not None and (
-            member.status != member.Status.ACTIVE
-            or card.official_membership_id != active_identity.official_membership_id
+        if (
+            card is not None
+            and active_identity is not None
+            and card.official_membership_id
+            != active_identity.official_membership_id
         ):
             return Response(
                 {"detail": "This card is no longer the member's current official identity."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        official_id = (
-            active_identity.official_membership_id
-            if active_identity
-            else card.official_membership_id
-        )
-        uniform_id = (
-            active_identity.uniform_id
-            if active_identity and active_identity.uniform_id
-            else card.uniform_id
-            if card is not None
-            else identity.uniform_id
-            if identity
-            else ""
-        )
+        official_id = permanent_identity.official_membership_id
+        uniform_id = permanent_identity.uniform_id
         if member.parish_id:
             diocese_name = member.parish.deanery.diocese.name
         elif member.deanery_id:

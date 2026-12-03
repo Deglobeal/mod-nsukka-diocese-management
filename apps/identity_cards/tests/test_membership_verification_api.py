@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -18,6 +19,7 @@ from apps.identity_cards.services.membership_card_issuance import (
 from apps.identity_cards.services.office_appointment import (
     end_reserved_office_appointment,
 )
+from apps.identity_cards.services.membership_qr import build_membership_verification_url
 from apps.members.models import Member, MemberAccount
 from apps.medical.models import MemberMedicalProfile
 from apps.organizations.models import Diocese, Deanery, Parish
@@ -87,6 +89,11 @@ class MembershipVerificationAPITests(TestCase):
             uniform_id="AB234567",
             issued_by=cls.issuer,
         )
+        cls.member_identity = MembershipIdentity.objects.create(
+            member=cls.member,
+            official_membership_id="MOD-VERIFY-0001",
+            uniform_id="AB234567",
+        )
         cls.direct_member = Member.objects.create(
             first_name="Sister",
             last_name="Direct",
@@ -121,7 +128,11 @@ class MembershipVerificationAPITests(TestCase):
         self.assertEqual(response.data["parish"], self.parish.name)
         self.assertEqual(
             response.data["official_membership_id"],
-            self.card.official_membership_id,
+            self.member_identity.official_membership_id,
+        )
+        self.assertEqual(
+            response.data["uniform_id"],
+            self.member_identity.uniform_id,
         )
 
     def test_lookup_by_uniform_id_is_case_insensitive(self):
@@ -136,7 +147,125 @@ class MembershipVerificationAPITests(TestCase):
             self.card.uniform_id,
         )
 
-    def test_chairman_qr_verifies_active_reserved_office_id(self):
+    def test_front_card_qr_opens_rendered_public_profile_using_permanent_id(self):
+        application = self.member.membership_applications.get()
+        application.email = "private-applicant@example.test"
+        application.phone_number = "+2348000000000"
+        application.public_reference = "INTERNAL-APPLICATION-REFERENCE"
+        application.blood_group = "O+"
+        application.genotype = "AA"
+        application.allergies_medications = "Application-only medical detail"
+        application.save(update_fields=(
+            "email",
+            "phone_number",
+            "public_reference",
+            "blood_group",
+            "genotype",
+            "allergies_medications",
+        ))
+        MemberMedicalProfile.objects.create(
+            member=self.member,
+            known_allergies="Private allergy",
+            emergency_contact_phone="+2348111111111",
+        )
+        from django.test import override_settings
+
+        with override_settings(PUBLIC_BASE_URL="https://membership.example"):
+            from apps.identity_cards.services.membership_qr import generate_card_verification_qr_png
+            import cv2
+            import numpy as np
+
+            png = generate_card_verification_qr_png(verification_token=self.card.verification_token)
+            image = cv2.imdecode(np.frombuffer(png, dtype=np.uint8), cv2.IMREAD_COLOR)
+            decoded, _points, _straight = cv2.QRCodeDetector().detectAndDecode(image)
+        self.assertIn(f"/identity-cards/verify/{self.card.verification_token}/", decoded)
+        response = self.client.get(
+            reverse("identity_cards_web:public-membership-profile", kwargs={"verification_token": self.card.verification_token})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ACTIVE MEMBER")
+        self.assertContains(response, "MOD-VERIFY-0001")
+        self.assertContains(response, "official M.O.D. Nsukka Diocese membership records")
+        self.assertNotContains(response, "Private allergy")
+        for private_value in (
+            "private-applicant@example.test",
+            "+2348000000000",
+            "INTERNAL-APPLICATION-REFERENCE",
+            "Application-only medical detail",
+            "+2348111111111",
+        ):
+            with self.subTest(private_value=private_value):
+                self.assertNotContains(response, private_value)
+
+    def test_public_profile_never_uses_reserved_office_id_as_personal_id(self):
+        personal_id = "MOD036/CHAIR/P001/000001"
+        reserved_office_id = ReservedOffice.objects.get(
+            diocese=self.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        ).official_identifier
+        identity = MembershipIdentity.objects.create(
+            member=self.current_chairman,
+            official_membership_id=personal_id,
+            uniform_id="CH123456",
+        )
+        card = MembershipCard.objects.create(
+            member=self.current_chairman,
+            official_membership_id=reserved_office_id,
+            uniform_id=identity.uniform_id,
+            issued_by=self.issuer,
+        )
+        MembershipApplication.objects.create(
+            member=self.current_chairman,
+            stage=MembershipApplication.Stage.APPROVED,
+            final_decision_at=timezone.now(),
+        )
+        response = self.client.get(reverse(
+            "identity_cards_web:public-membership-profile",
+            kwargs={"verification_token": card.verification_token},
+        ))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, personal_id)
+        self.assertNotContains(response, reserved_office_id)
+
+    def test_public_profile_reports_suspended_pending_rejected_and_revoked_cards(self):
+        profile_url = reverse(
+            "identity_cards_web:public-membership-profile",
+            kwargs={"verification_token": self.card.verification_token},
+        )
+        self.member.status = Member.Status.SUSPENDED
+        self.member.save(update_fields=("status",))
+        self.assertContains(self.client.get(profile_url), "SUSPENDED MEMBER")
+        self.member.status = Member.Status.PENDING_REVIEW
+        self.member.save(update_fields=("status",))
+        self.assertContains(self.client.get(profile_url), "PENDING APPROVAL")
+        application = self.member.membership_applications.first()
+        application.stage = MembershipApplication.Stage.REJECTED
+        application.save(update_fields=("stage",))
+        self.assertContains(self.client.get(profile_url), "NOT APPROVED")
+        application.stage = MembershipApplication.Stage.APPROVED
+        application.save(update_fields=("stage",))
+        self.member.status = Member.Status.ACTIVE
+        self.member.save(update_fields=("status",))
+        self.card.status = MembershipCard.Status.SUSPENDED
+        self.card.save(update_fields=("status",))
+        self.assertContains(
+            self.client.get(profile_url),
+            "MEMBERSHIP CARD SUSPENDED",
+        )
+        self.card.status = MembershipCard.Status.REVOKED
+        self.card.save(update_fields=("status",))
+        self.assertContains(self.client.get(profile_url), "REVOKED MEMBERSHIP")
+
+    def test_unknown_front_token_renders_not_verified_page(self):
+        import uuid
+        response = self.client.get(reverse(
+            "identity_cards_web:public-membership-profile",
+            kwargs={"verification_token": uuid.uuid4()},
+        ))
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "Member not verified", status_code=404)
+
+    def test_chairman_qr_returns_permanent_personal_id_not_reserved_office_id(self):
         personal_id = "MOD036/CHAIR/P001/000001"
         reserved_office_id = ReservedOffice.objects.get(
             diocese=self.diocese,
@@ -161,9 +290,75 @@ class MembershipVerificationAPITests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data["active"])
-        self.assertEqual(response.data["official_membership_id"], reserved_office_id)
+        self.assertEqual(response.data["official_membership_id"], personal_id)
+        self.assertEqual(response.data["uniform_id"], identity.uniform_id)
+        self.assertNotIn(reserved_office_id, response.content.decode())
         self.assertNotIn("office_title", response.data)
         self.assertEqual(identity.official_membership_id, personal_id)
+
+    def test_other_appointed_officeholders_receive_their_permanent_personal_ids(self):
+        patron = Member.objects.create(
+            first_name="Chief",
+            last_name="Patron",
+            status=Member.Status.ACTIVE,
+        )
+        MembershipApplication.objects.create(
+            member=patron,
+            category=MembershipApplication.Category.RELIGIOUS,
+            stage=MembershipApplication.Stage.APPROVED,
+            final_decision_at=timezone.now(),
+        )
+        patron_identity = MembershipIdentity.objects.create(
+            member=patron,
+            official_membership_id="MOD036/DIR/000002",
+            uniform_id="PA123456",
+        )
+
+        officeholders = (
+            (
+                self.direct_member,
+                self.direct_identity,
+                ReservedOffice.OfficeType.CHIEF_CHAPLAIN,
+            ),
+            (
+                patron,
+                patron_identity,
+                ReservedOffice.OfficeType.CHIEF_PATRON,
+            ),
+        )
+        for member, identity, office_type in officeholders:
+            with self.subTest(office_type=office_type):
+                office = ReservedOffice.objects.get(
+                    diocese=self.diocese,
+                    office_type=office_type,
+                )
+                OfficeAppointment.objects.create(
+                    reserved_office=office,
+                    member=member,
+                    appointed_by=self.issuer,
+                )
+                card = MembershipCard.objects.create(
+                    member=member,
+                    official_membership_id=office.official_identifier,
+                    uniform_id=identity.uniform_id,
+                    issued_by=self.issuer,
+                )
+
+                response = self.client.get(
+                    self.url,
+                    {"identifier": str(card.verification_token)},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.data["official_membership_id"],
+                    identity.official_membership_id,
+                )
+                self.assertEqual(response.data["uniform_id"], identity.uniform_id)
+                self.assertNotIn(
+                    office.official_identifier,
+                    response.content.decode(),
+                )
 
     def test_office_card_qr_stops_verifying_after_appointment_ends(self):
         identity = self.direct_identity
@@ -190,7 +385,7 @@ class MembershipVerificationAPITests(TestCase):
         self.assertEqual(current_response.status_code, 200)
         self.assertEqual(
             current_response.data["official_membership_id"],
-            office.official_identifier,
+            identity.official_membership_id,
         )
 
         end_reserved_office_appointment(
@@ -208,6 +403,13 @@ class MembershipVerificationAPITests(TestCase):
         self.assertEqual(office_card.status, MembershipCard.Status.REVOKED)
 
     def test_card_specific_qr_token_verifies_and_is_revoked_on_replacement(self):
+        from apps.medical.models import MedicalAccessEvent
+
+        medical_profile = MemberMedicalProfile.objects.create(
+            member=self.member,
+            known_allergies="Private allergy",
+        )
+        old_medical_token = medical_profile.secure_access_token
         old_token = self.card.verification_token
         old_response = self.client.get(
             self.url,
@@ -230,6 +432,16 @@ class MembershipVerificationAPITests(TestCase):
             MembershipCard.objects.get(pk=self.card.pk).status,
             MembershipCard.Status.REVOKED,
         )
+        medical_profile.refresh_from_db()
+        self.assertNotEqual(medical_profile.secure_access_token, old_medical_token)
+        self.assertTrue(MedicalAccessEvent.objects.filter(
+            member=self.member,
+            action=MedicalAccessEvent.Action.ACCESS_CODE_ROTATED,
+        ).exists())
+        self.assertEqual(self.client.get(reverse(
+            "medical:secure-member-access",
+            kwargs={"access_token": old_medical_token},
+        )).status_code, 404)
 
         old_qr_response = self.client.get(
             self.url,
@@ -296,6 +508,20 @@ class MembershipVerificationAPITests(TestCase):
         self.assertFalse(response.data["active"])
         self.assertEqual(response.data["status"], Member.Status.SUSPENDED)
 
+    def test_pending_member_is_verified_but_not_active(self):
+        self.member.status = Member.Status.PENDING_REVIEW
+        self.member.save(update_fields=["status", "updated_at"])
+
+        response = self.client.get(
+            self.url,
+            {"identifier": self.member_identity.uniform_id},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["verified"])
+        self.assertFalse(response.data["active"])
+        self.assertEqual(response.data["status"], Member.Status.PENDING_REVIEW)
+
     def test_unknown_identifier_returns_not_found(self):
         response = self.client.get(
             self.url,
@@ -311,11 +537,24 @@ class MembershipVerificationAPITests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_response_contains_only_public_fields(self):
+        application = self.member.membership_applications.get()
+        application.email = "private-verification@example.test"
+        application.phone_number = "+2348000000000"
+        application.residential_address = "Private residential address"
+        application.medical_conditions = "Private application medical condition"
+        application.save(update_fields=(
+            "email",
+            "phone_number",
+            "residential_address",
+            "medical_conditions",
+        ))
         MemberMedicalProfile.objects.create(
-            member=self.direct_member,
+            member=self.member,
             blood_group="O+",
             genotype="AA",
-            important_conditions="Private test condition",
+            known_allergies="Private profile allergy",
+            important_conditions="Private profile condition",
+            emergency_contact_phone="+2348111111111",
         )
         response = self.client.get(
             self.url,
@@ -354,6 +593,18 @@ class MembershipVerificationAPITests(TestCase):
                 key.lower() for key in response.data
             )
         )
+        response_body = response.content.decode()
+        for private_value in (
+            "private-verification@example.test",
+            "+2348000000000",
+            "Private residential address",
+            "Private application medical condition",
+            "Private profile allergy",
+            "Private profile condition",
+            "+2348111111111",
+        ):
+            with self.subTest(private_value=private_value):
+                self.assertNotIn(private_value, response_body)
 
     def test_public_lookup_is_rate_limited(self):
         cache.clear()

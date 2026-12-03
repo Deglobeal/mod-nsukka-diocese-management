@@ -17,6 +17,8 @@ from apps.verification.models import MembershipApplication
 from apps.identity_cards.services.official_identity import (
     resolve_active_official_identity,
 )
+from apps.medical.models import MemberMedicalProfile
+from apps.medical.services.member_medical_profile import rotate_medical_access_code
 
 
 def _authorize_issuer(*, issuer, member):
@@ -264,6 +266,9 @@ def replace_membership_card(*, card_id, issuer, reason=""):
                 chairman_appointment=chairman_appointment,
                 reason=f"Replaced by card {replacement.pk}: {reason.strip()}",
             )
+            medical_profile = MemberMedicalProfile.objects.filter(member=card.member).first()
+            if medical_profile:
+                rotate_medical_access_code(profile=medical_profile, actor=issuer)
     except IntegrityError as error:
         raise ValidationError(
             "A newer active card already exists for this member; refresh the card list."
@@ -328,4 +333,8 @@ def update_membership_card_status(*, card_id, issuer, status, reason=""):
         chairman_appointment=chairman_appointment,
         reason=reason.strip() or f"Status changed from {previous_status} to {status}.",
     )
+    if status == MembershipCard.Status.REVOKED:
+        medical_profile = MemberMedicalProfile.objects.filter(member=card.member).first()
+        if medical_profile:
+            rotate_medical_access_code(profile=medical_profile, actor=issuer)
     return card

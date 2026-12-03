@@ -115,14 +115,6 @@ class MembershipQRDownloadAPIView(APIView):
                 ).order_by("-issued_at", "-pk").first()
             )
             if linked_card is not None:
-                if card_id is None:
-                    try:
-                        _get_active_chairman_assignment(request.user)
-                    except PermissionDenied:
-                        return Response(
-                            {"detail": "This card is unavailable."},
-                            status=status.HTTP_404_NOT_FOUND,
-                        )
                 if linked_card.status != MembershipCard.Status.ACTIVE:
                     return Response(
                         {"detail": "This membership card is not active."},

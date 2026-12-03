@@ -6,7 +6,7 @@ Do not combine unrelated model classes into one file.
 from .medical_access_event import MedicalAccessEvent
 from .medical_record import MedicalRecord
 from .medical_staff_assignment import MedicalStaffAssignment
-from .member_medical_profile import MemberMedicalProfile
+from .member_medical_profile import MemberMedicalProfile, medical_access_token_expiry
 from .member_medical_profile_revision import MemberMedicalProfileRevision
 
 __all__ = [
@@ -14,5 +14,6 @@ __all__ = [
     "MedicalRecord",
     "MedicalStaffAssignment",
     "MemberMedicalProfile",
+    "medical_access_token_expiry",
     "MemberMedicalProfileRevision",
 ]

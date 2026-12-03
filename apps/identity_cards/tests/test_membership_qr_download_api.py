@@ -90,12 +90,12 @@ class MembershipQRDownloadAPITests(TestCase):
             official_membership_id=cls.card.official_membership_id,
             uniform_id=cls.card.uniform_id,
         )
-        cls.other_diocese_admin = User.objects.create_user(
-            username="qr-other-diocese-admin",
+        cls.non_chairman_diocese_admin = User.objects.create_user(
+            username="qr-non-chairman-diocese-admin",
             password="test-password",
         )
         OfficeAssignment.objects.create(
-            user=cls.other_diocese_admin,
+            user=cls.non_chairman_diocese_admin,
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=cls.diocese,
         )
@@ -141,15 +141,38 @@ class MembershipQRDownloadAPITests(TestCase):
         self.assertTrue(response.content.startswith(b"\x89PNG\r\n\x1a\n"))
 
     @override_settings(PUBLIC_BASE_URL="https://mod.example")
-    def test_active_chairman_can_download_direct_identity_qr(self):
-        self.client.force_authenticate(user=self.admin)
+    def test_non_chairman_diocese_admin_can_download_active_identity_qr(self):
+        self.client.force_authenticate(user=self.non_chairman_diocese_admin)
         response = self.client.get(
-            f"/api/identity-cards/identities/{self.direct_identity.pk}/qr/"
+            f"/api/identity-cards/identities/{self.member_identity.pk}/qr/"
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "image/png")
-        self.assertIn("membership-CD345678.png", response["Content-Disposition"])
+        self.assertIn("membership-AB234567.png", response["Content-Disposition"])
         self.assertTrue(response.content.startswith(b"\x89PNG\r\n\x1a\n"))
+
+    @override_settings(PUBLIC_BASE_URL="https://mod.example")
+    def test_unassigned_user_cannot_download_diocese_identity_qr(self):
+        self.client.force_authenticate(user=self.unassigned_user)
+        response = self.client.get(
+            f"/api/identity-cards/identities/{self.member_identity.pk}/qr/"
+        )
+        self.assertEqual(response.status_code, 404)
+
+    @override_settings(PUBLIC_BASE_URL="https://mod.example")
+    def test_direct_diocesan_identity_is_limited_to_diocese_admins(self):
+        url = f"/api/identity-cards/identities/{self.direct_identity.pk}/qr/"
+        self.client.force_authenticate(user=self.non_chairman_diocese_admin)
+        authorized_response = self.client.get(url)
+        self.assertEqual(authorized_response.status_code, 200)
+        self.assertIn(
+            "membership-CD345678.png",
+            authorized_response["Content-Disposition"],
+        )
+
+        self.client.force_authenticate(user=self.unassigned_user)
+        unauthorized_response = self.client.get(url)
+        self.assertEqual(unauthorized_response.status_code, 404)
 
     def test_unassigned_user_cannot_download_card(self):
         self.client.force_authenticate(user=self.unassigned_user)
@@ -166,12 +189,14 @@ class MembershipQRDownloadAPITests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     @override_settings(PUBLIC_BASE_URL="https://mod.example")
-    def test_non_chairman_cannot_download_card_qr_through_identity_route(self):
-        self.client.force_authenticate(user=self.other_diocese_admin)
-        response = self.client.get(
-            f"/api/identity-cards/identities/{self.member_identity.pk}/qr/"
-        )
-        self.assertEqual(response.status_code, 404)
+    def test_inactive_card_cannot_be_downloaded(self):
+        self.card.status = MembershipCard.Status.SUSPENDED
+        self.card.save(update_fields=("status",))
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 410)
 
     def test_nonexistent_card_returns_not_found(self):
         self.client.force_authenticate(user=self.admin)

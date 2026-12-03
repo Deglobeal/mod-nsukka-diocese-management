@@ -9,6 +9,7 @@ from reportlab.lib import colors
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
 
+from apps.identity_cards.models import MembershipIdentity
 from apps.identity_cards.services.membership_qr import (
     generate_card_verification_qr_png,
 )
@@ -192,13 +193,18 @@ def render_membership_card_pdf(
 ):
     """Return a two-page, CR80-sized front/back PDF assembled from trusted records."""
     output = BytesIO()
-    pdf = canvas.Canvas(output, pagesize=(CARD_WIDTH, CARD_HEIGHT), pageCompression=1)
-    pdf.setTitle(f"M.O.D. Membership Card {card.official_membership_id}")
-    pdf.setAuthor("Man of Order and Discipline Movement of Nigeria")
     member = card.member
+    permanent_identity = MembershipIdentity.objects.filter(member=member).first()
+    if permanent_identity is None:
+        raise ValueError("The member's permanent membership identity is not initialized.")
     active_identity = resolve_active_official_identity(member)
     if active_identity and card.official_membership_id != active_identity.official_membership_id:
         raise ValueError("This card does not match the member's current official identity.")
+    pdf = canvas.Canvas(output, pagesize=(CARD_WIDTH, CARD_HEIGHT), pageCompression=1)
+    pdf.setTitle(
+        f"M.O.D. Membership Card {permanent_identity.official_membership_id}"
+    )
+    pdf.setAuthor("Man of Order and Discipline Movement of Nigeria")
     app_category = application.get_category_display()
     photo = _image_bytes(application.passport_photo)
 
@@ -252,24 +258,19 @@ def render_membership_card_pdf(
     ]
     if application.current_rank:
         detail_fields.append(("Rank", application.current_rank, 5.2))
+    detail_fields.append(("Uniform ID", permanent_identity.uniform_id, 5.2))
     deanery_name = member.parish.deanery.name if member.parish_id else member.deanery.name if member.deanery_id else "Diocesan"
     if member.parish_id:
         detail_fields.append(("Parish", member.parish.name, 5.2))
     deanery_value = deanery_name if len(deanery_name) <= 20 else f"{deanery_name[:19].rstrip()}…"
-    printed_identifier = (
-        active_identity.official_membership_id
-        if active_identity
-        else card.official_membership_id
-    )
-    identifier_label = (
-        "Reserved Office ID"
-        if active_identity and active_identity.is_office_identity
-        else "Permanent Membership ID"
-    )
     detail_fields.extend(
         (
             ("Deanery", deanery_value, 5.2),
-            (identifier_label, printed_identifier, 4.8),
+            (
+                "Permanent Membership ID",
+                permanent_identity.official_membership_id,
+                4.8,
+            ),
         )
     )
     first_field_y, last_field_y = 170, 86
@@ -332,6 +333,17 @@ def render_membership_card_pdf(
         size=4.1,
         font="Helvetica",
     )
+    pdf.setFillColor(MUTED)
+    pdf.setFont("Helvetica", 3.5)
+    _draw_center_fit(
+        pdf,
+        "Authorized Medical Staff: scan and sign in to view restricted records.",
+        CARD_WIDTH / 2,
+        89,
+        CARD_WIDTH - 24,
+        size=3.5,
+        font="Helvetica",
+    )
     medical_profile = MemberMedicalProfile.objects.filter(member=member).first()
     if medical_profile is None:
         raise ValueError("The member's secure medical profile is not initialized.")
@@ -387,7 +399,15 @@ def render_membership_card_pdf(
         _draw_center_fit(pdf, "  •  ".join(value for value in (phone, email) if value), CARD_WIDTH / 2, 17, CARD_WIDTH - 30, size=3.4, font="Helvetica")
     pdf.setFillColor(MUTED)
     pdf.setFont("Helvetica-Bold", 3.2)
-    pdf.drawCentredString(CARD_WIDTH / 2, 11, "NOT A NATIONAL IDENTITY CARD")
+    _draw_center_fit(
+        pdf,
+        "VALID WITHIN NSUKKA DIOCESE  •  NOT A NATIONAL IDENTITY CARD",
+        CARD_WIDTH / 2,
+        11,
+        CARD_WIDTH - 24,
+        size=3.2,
+        font="Helvetica-Bold",
+    )
     pdf.showPage()
     pdf.save()
     return output.getvalue()

@@ -1,7 +1,13 @@
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
+
+
+def medical_access_token_expiry():
+    return timezone.now() + timedelta(days=365)
 
 
 class MemberMedicalProfile(models.Model):
@@ -21,6 +27,7 @@ class MemberMedicalProfile(models.Model):
     emergency_contact_relationship = models.CharField(max_length=100, blank=True, default="")
     emergency_contact_phone = models.CharField(max_length=30, blank=True, default="")
     secure_access_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    secure_access_expires_at = models.DateTimeField(default=medical_access_token_expiry)
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

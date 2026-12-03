@@ -204,6 +204,22 @@ class MembershipCardDashboardTests(TestCase):
         self.assertContains(response, "MOD-LOCAL-0001")
         self.assertContains(response, "Inspect approved membership details")
 
+    def test_download_id_card_action_targets_full_pdf_not_qr_image(self):
+        self.client.force_login(self.diocese_admin)
+        card = MembershipCard.objects.get(member=self.foreign_member)
+
+        response = self.client.get(self.dashboard_url)
+
+        self.assertEqual(response.status_code, 200)
+        pdf_url = reverse("identity_cards_web:card-preview", args=[card.pk])
+        qr_url = reverse(
+            "api:identity_cards:download-membership-qr",
+            kwargs={"card_id": card.pk},
+        )
+        self.assertContains(response, f'href="{pdf_url}?download=1"')
+        self.assertContains(response, f'href="{qr_url}"')
+        self.assertContains(response, "Download full ID card PDF")
+
     def test_active_chairman_can_issue_from_leadership_card_dashboard(self):
         self.client.force_login(self.diocese_admin)
         response = self.client.post(
@@ -287,13 +303,21 @@ class MembershipCardDashboardTests(TestCase):
             "apps.identity_cards.views.membership_card_preview_view.render_membership_card_pdf",
             return_value=b"%PDF-preview",
         ) as renderer:
-            response = self.client.get(
-                reverse("identity_cards_web:card-preview", args=[card.pk])
-            )
+            preview_url = reverse("identity_cards_web:card-preview", args=[card.pk])
+            response = self.client.get(preview_url)
+            download_response = self.client.get(preview_url, {"download": "1"})
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
         self.assertEqual(response.content, b"%PDF-preview")
+        self.assertEqual(response["Content-Disposition"], "inline; filename=\"membership-card-OT000001.pdf\"")
+        self.assertEqual(download_response.status_code, 200)
+        self.assertEqual(download_response["Content-Type"], "application/pdf")
+        self.assertEqual(
+            download_response["Content-Disposition"],
+            "attachment; filename=\"membership-card-OT000001.pdf\"",
+        )
+        self.assertNotEqual(download_response["Content-Type"], "image/png")
         self.assertEqual(renderer.call_args.kwargs["chairman"], chairman)
         self.assertEqual(renderer.call_args.kwargs["chairman_application"], chairman_application)
         self.assertEqual(renderer.call_args.kwargs["application"], member_application)

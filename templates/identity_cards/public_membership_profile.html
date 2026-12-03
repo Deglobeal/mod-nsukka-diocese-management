@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Membership Verification | M.O.D. Nsukka Diocese{% endblock %}
+{% block content %}
+<style>
+  .verify-wrap{max-width:760px;margin:2rem auto;padding:1rem;color:#173326}
+  .verify-card{background:#fff;border:1px solid #dce8df;border-radius:18px;overflow:hidden;box-shadow:0 12px 35px #153b251a}
+  .verify-brand{background:#07552f;color:#fff;padding:1.25rem;text-align:center;border-bottom:4px solid #e3b828}
+  .verify-brand h1{font-size:1.2rem;margin:.2rem}.verify-brand p{margin:.2rem}
+  .verify-status{text-align:center;padding:1.4rem;background:#f5f8f5}
+  .verify-status .symbol{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:50%;font-size:3.5rem;font-weight:800;line-height:1;background:#16834b;color:white}
+  .verify-status h2{font-size:1.65rem;margin:.7rem 0 0}
+  .verify-status.suspended .symbol,.verify-status.revoked .symbol,.verify-status.rejected .symbol{background:#b42318}
+  .verify-status.pending .symbol{background:#bd7c00}
+  .verify-body{padding:1.25rem}.verify-person{display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem}
+  .verify-photo{width:112px;height:132px;object-fit:cover;border-radius:10px;background:#edf2ee}.verify-name{font-size:1.5rem;margin:0}
+  .verify-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.8rem}
+  .verify-field{padding:.8rem;border:1px solid #e2e9e3;border-radius:9px}.verify-field dt{font-size:.8rem;color:#52645a}.verify-field dd{font-weight:650;margin:.2rem 0 0;overflow-wrap:anywhere}
+  .verify-confirm{margin-top:1.2rem;padding:1rem;background:#eef7f0;border-left:4px solid #16834b}.verify-foot{font-size:.9rem;color:#52645a;margin-top:1rem}
+  @media(max-width:480px){.verify-wrap{margin:.5rem auto;padding:.5rem}.verify-person{align-items:flex-start}.verify-photo{width:84px;height:102px}.verify-name{font-size:1.2rem}}
+</style>
+<main class="verify-wrap">
+  <article class="verify-card">
+    <header class="verify-brand"><img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="M.O.D. emblem" width="64" height="64" style="object-fit:contain"><h1>MAN OF ORDER AND DISCIPLINE</h1><p>Movement of Nigeria · {{ diocese_name }}</p></header>
+    <section class="verify-status {{ status_key }}" aria-live="polite">
+      <span class="symbol" aria-hidden="true">{{ status_symbol }}</span>
+      <h2>{{ status_label }}</h2>
+    </section>
+    <div class="verify-body">
+      <section class="verify-person">
+        {% if photo_url %}<img class="verify-photo" src="{{ photo_url }}" alt="Passport photograph of {{ member_name }}">{% endif %}
+        <div><h3 class="verify-name">{{ member_name }}</h3><p>Official membership record</p></div>
+      </section>
+      <dl class="verify-grid">
+        <div class="verify-field"><dt>Permanent Membership ID</dt><dd>{{ membership_id|default:"Not available" }}</dd></div>
+        {% if uniform_id %}<div class="verify-field"><dt>Uniform ID</dt><dd>{{ uniform_id }}</dd></div>{% endif %}
+        {% if membership_category %}<div class="verify-field"><dt>Membership category</dt><dd>{{ membership_category }}</dd></div>{% endif %}
+        {% if rank %}<div class="verify-field"><dt>Rank</dt><dd>{{ rank }}</dd></div>{% endif %}
+        {% if parish_name %}<div class="verify-field"><dt>Deanery</dt><dd>{{ deanery_name }}</dd></div><div class="verify-field"><dt>Parish</dt><dd>{{ parish_name }}</dd></div>
+        {% elif deanery_name %}<div class="verify-field"><dt>Deanery</dt><dd>{{ deanery_name }}</dd></div>{% elif membership_category %}<div class="verify-field"><dt>Diocesan designation</dt><dd>Direct Diocesan Member</dd></div>{% endif %}
+      </dl>
+      <div class="verify-confirm">This membership identity has been checked against the official M.O.D. Nsukka Diocese membership records.</div>
+      <p class="verify-foot">Verified {{ verified_at|date:"j F Y, H:i T" }}. This page displays public membership information only.</p>
+    </div>
+  </article>
+</main>
+{% endblock %}

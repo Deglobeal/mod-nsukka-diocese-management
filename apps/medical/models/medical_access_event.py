@@ -10,6 +10,7 @@ class MedicalAccessEvent(models.Model):
         RECORD_CREATED = "record_created", "Clinical record created"
         RECORD_VIEWED = "record_viewed", "Clinical record attachment viewed"
         ACCESS_CODE_ROTATED = "access_code_rotated", "Secure access code rotated"
+        ACCESS_DENIED = "access_denied", "Medical profile access denied"
         MEMBER_PROFILE_VIEWED = "member_profile_viewed", "Member profile viewed"
 
     member = models.ForeignKey(

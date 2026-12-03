@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | M.O.D. Nsukka Diocese{% endblock %}
+{% block content %}
+<main style="max-width:42rem;margin:3rem auto;padding:1rem">
+  <section style="background:#fff;border:1px solid #d7e4da;border-top:5px solid #147342;border-radius:14px;padding:1.5rem;box-shadow:0 8px 28px #12361c18">
+    <p style="color:#9a7410;font-weight:700">M.O.D. NSUKKA DIOCESE</p>
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    {% if login_url %}<p><a href="{{ login_url }}">Sign in to request medical access</a></p>{% endif %}
+    <p><strong>Confidential:</strong> scanning this code does not grant permission to view medical information.</p>
+  </section>
+</main>
+{% endblock %}
