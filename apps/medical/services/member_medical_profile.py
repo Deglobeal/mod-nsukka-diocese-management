@@ -1,11 +1,15 @@
+import uuid
+
 from django.db import transaction
 from django.core.exceptions import PermissionDenied
+from django.utils import timezone
 
 from apps.medical.models import (
     MedicalAccessEvent,
     MedicalStaffAssignment,
     MemberMedicalProfile,
     MemberMedicalProfileRevision,
+    medical_access_token_expiry,
 )
 
 
@@ -40,6 +44,22 @@ def require_medical_staff(user):
         is_active=True,
     ).exists():
         raise PermissionDenied("An active Medical Staff assignment is required.")
+
+
+def rotate_medical_access_code(*, profile, actor, request=None):
+    profile.secure_access_token = uuid.uuid4()
+    profile.secure_access_expires_at = medical_access_token_expiry()
+    profile.updated_by = actor
+    profile.save(update_fields=(
+        "secure_access_token", "secure_access_expires_at", "updated_by", "updated_at",
+    ))
+    MedicalAccessEvent.objects.create(
+        member=profile.member,
+        actor=actor,
+        action=MedicalAccessEvent.Action.ACCESS_CODE_ROTATED,
+        remote_address=(request.META.get("REMOTE_ADDR") or None) if request else None,
+    )
+    return profile
 
 
 def record_medical_access(*, member, actor, action, request):

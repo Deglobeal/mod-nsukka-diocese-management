@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+from datetime import timedelta
 
 from apps.accounts.models import OfficeAssignment
 from apps.medical.models import (
@@ -65,7 +67,49 @@ class MedicalProfileAccessTests(TestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 403)
-        self.assertFalse(MedicalAccessEvent.objects.filter(member=self.member).exists())
+        self.assertContains(response, "not assigned to Medical Staff", status_code=403)
+        self.assertTrue(MedicalAccessEvent.objects.filter(
+            member=self.member,
+            actor=self.diocese_admin,
+            action=MedicalAccessEvent.Action.ACCESS_DENIED,
+        ).exists())
+
+    def test_unauthenticated_scan_shows_sign_in_guidance_without_medical_data(self):
+        self.profile.known_allergies = "Confidential allergy text"
+        self.profile.save(update_fields=("known_allergies",))
+        url = reverse("medical:secure-member-access", kwargs={"access_token": self.profile.secure_access_token})
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Sign in with an authorized Medical Staff account")
+        self.assertNotContains(response, "Confidential allergy text")
+        self.assertTrue(MedicalAccessEvent.objects.filter(
+            member=self.member,
+            actor__isnull=True,
+            action=MedicalAccessEvent.Action.ACCESS_DENIED,
+        ).exists())
+
+    def test_expired_medical_token_is_rejected_with_replacement_guidance(self):
+        self.profile.secure_access_expires_at = timezone.now() - timedelta(seconds=1)
+        self.profile.save(update_fields=("secure_access_expires_at",))
+        url = reverse("medical:secure-member-access", kwargs={"access_token": self.profile.secure_access_token})
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 410)
+        self.assertContains(response, "has expired", status_code=410)
+        self.client.force_login(self.medical_staff)
+        self.assertEqual(self.client.get(url).status_code, 410)
+
+    def test_unknown_medical_token_shows_useful_error(self):
+        import uuid
+        response = self.client.get(reverse(
+            "medical:secure-member-access",
+            kwargs={"access_token": uuid.uuid4()},
+        ))
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "invalid or has been replaced", status_code=404)
 
     def test_medical_staff_access_is_audited_and_can_append_clinical_records(self):
         url = reverse(
@@ -101,6 +145,28 @@ class MedicalProfileAccessTests(TestCase):
         self.assertTrue(MedicalAccessEvent.objects.filter(
             member=self.member,
             action=MedicalAccessEvent.Action.RECORD_CREATED,
+        ).exists())
+
+    def test_unassigned_user_cannot_download_record_attachment_by_direct_id(self):
+        record = MedicalRecord.objects.create(
+            member=self.member,
+            recorded_by=self.medical_staff,
+            attachment="medical-records/private-record.pdf",
+        )
+        self.client.force_login(self.diocese_admin)
+
+        response = self.client.get(
+            reverse(
+                "medical:record-attachment",
+                kwargs={"record_id": record.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(MedicalAccessEvent.objects.filter(
+            member=self.member,
+            actor=self.diocese_admin,
+            action=MedicalAccessEvent.Action.RECORD_VIEWED,
         ).exists())
 
     def test_member_can_update_own_emergency_information(self):

@@ -103,14 +103,18 @@ class MembershipCardPdfTests(TestCase):
         self.assertIn("Ada Ngozi Okafor", card_text)
         self.assertIn(full_parish_name, " ".join(card_text.split()))
         self.assertIn(self.card.official_membership_id, card_text)
+        self.assertIn(self.card.uniform_id, card_text)
+        self.assertIn("Regular Member", card_text)
         self.assertIn("PERMANENT MEMBERSHIP ID", card_text)
         self.assertIn("Card No:", card_text)
         self.assertIn("Chidi Okeke", card_text)
         self.assertIn("SECURE MEDICAL REFERENCE", card_text)
+        self.assertIn("Authorized Medical Staff", card_text)
+        self.assertIn("VALID WITHIN NSUKKA DIOCESE", card_text)
         self.assertIn("not a national identity card", card_text.lower())
         self.assertNotIn("Confidential allergy details", card_text)
 
-    def test_chairman_card_prints_reserved_office_id_and_keeps_personal_id(self):
+    def test_chairman_card_prints_permanent_id_not_reserved_office_id(self):
         personal_id = "MOD036/CHAIR/P001/000001"
         office_id = "MODCHAIRMAN/036/00002"
         MemberMedicalProfile.objects.create(member=self.chairman)
@@ -148,9 +152,12 @@ class MembershipCardPdfTests(TestCase):
         reader = PdfReader(BytesIO(pdf))
         front_text = reader.pages[0].extract_text()
         reverse_text = reader.pages[1].extract_text()
-        self.assertIn(office_id, front_text)
-        self.assertIn("RESERVED OFFICE ID", front_text)
-        self.assertNotIn(personal_id, front_text)
+        all_text = front_text + reverse_text
+        self.assertIn(personal_id, front_text)
+        self.assertIn("PERMANENT MEMBERSHIP ID", front_text)
+        self.assertIn("CH123456", front_text)
+        self.assertNotIn(office_id, all_text)
+        self.assertNotIn(office_id, reader.metadata.title)
         self.assertEqual(self.chairman.membership_identity.official_membership_id, personal_id)
         self.assertIn("DIOCESAN CHAIRMAN", reverse_text)
         self.assertIn("Chidi Okeke", reverse_text)
@@ -160,3 +167,45 @@ class MembershipCardPdfTests(TestCase):
         alpha_values = image.getchannel("A")
 
         self.assertEqual(alpha_values.getextrema(), (0, 35))
+
+    def test_both_pdf_sides_contain_decodable_live_qr_routes(self):
+        import cv2
+        import numpy as np
+
+        self.card.verification_token = uuid.uuid4()
+        medical_profile = MemberMedicalProfile.objects.get(member=self.member)
+        front_pdf = render_membership_card_pdf(
+            card=self.card,
+            application=self.application,
+            diocese=self.diocese,
+            chairman=self.chairman,
+            chairman_application=self.chairman_application,
+            contact=(),
+        )
+        reader = PdfReader(BytesIO(front_pdf))
+        detector = cv2.QRCodeDetector()
+        decoded_by_page = []
+        for page in reader.pages:
+            decoded = []
+            for embedded_image in page.images:
+                try:
+                    image = cv2.imdecode(
+                        np.frombuffer(embedded_image.data, dtype=np.uint8),
+                        cv2.IMREAD_COLOR,
+                    )
+                    if image is None:
+                        continue
+                    value, _points, _straight = detector.detectAndDecode(image)
+                    if value:
+                        decoded.append(value)
+                except (cv2.error, ValueError):
+                    continue
+            decoded_by_page.append(decoded)
+        self.assertTrue(any(
+            f"/identity-cards/verify/{self.card.verification_token}/" in value
+            for value in decoded_by_page[0]
+        ), decoded_by_page)
+        self.assertTrue(any(
+            f"/medical/secure/{medical_profile.secure_access_token}/" in value
+            for value in decoded_by_page[1]
+        ), decoded_by_page)

@@ -1,9 +1,8 @@
-import uuid
-
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.medical.forms.member_medical_profile_form import (
@@ -19,7 +18,7 @@ from apps.medical.models import (
 from apps.medical.services.member_medical_profile import (
     preserve_medical_profile_revision,
     record_medical_access,
-    require_medical_staff,
+    rotate_medical_access_code,
 )
 from apps.members.models import MemberAccount
 
@@ -75,14 +74,44 @@ def own_medical_profile(request):
     )
 
 
-@login_required
 @require_http_methods(["GET", "POST"])
 def secure_medical_profile(request, access_token):
-    require_medical_staff(request.user)
-    profile = get_object_or_404(
-        MemberMedicalProfile.objects.select_related("member"),
+    profile = MemberMedicalProfile.objects.select_related("member").filter(
         secure_access_token=access_token,
-    )
+    ).first()
+    if profile is None:
+        return render(request, "medical/secure_access_state.html", {
+            "state": "invalid", "title": "Medical reference unavailable",
+            "message": "This medical reference link is invalid or has been replaced.",
+        }, status=404)
+    if profile.secure_access_expires_at and timezone.now() >= profile.secure_access_expires_at:
+        return render(request, "medical/secure_access_state.html", {
+            "state": "expired", "title": "Medical reference expired",
+            "message": "This medical reference link has expired. Ask authorized Medical Staff to issue a replacement.",
+        }, status=410)
+    if not request.user.is_authenticated:
+        record_medical_access(
+            member=profile.member,
+            actor=None,
+            action=MedicalAccessEvent.Action.ACCESS_DENIED,
+            request=request,
+        )
+        return render(request, "medical/secure_access_state.html", {
+            "state": "sign-in", "title": "Restricted medical reference",
+            "message": "Medical information is confidential. Sign in with an authorized Medical Staff account to request access.",
+            "login_url": f"/accounts/login/?next={request.path}",
+        }, status=200)
+    if not MedicalStaffAssignment.objects.filter(user=request.user, is_active=True).exists():
+        record_medical_access(
+            member=profile.member,
+            actor=request.user,
+            action=MedicalAccessEvent.Action.ACCESS_DENIED,
+            request=request,
+        )
+        return render(request, "medical/secure_access_state.html", {
+            "state": "denied", "title": "Access not authorized",
+            "message": "Your account is not assigned to Medical Staff. Contact the Diocese administrator to request access.",
+        }, status=403)
     member = profile.member
     action = MedicalAccessEvent.Action.PROFILE_VIEWED
     operation = request.POST.get("operation") if request.method == "POST" else ""
@@ -113,16 +142,8 @@ def secure_medical_profile(request, access_token):
             action = MedicalAccessEvent.Action.RECORD_CREATED
             record_form = MedicalRecordForm()
         elif operation == "rotate_access_code":
-            profile.secure_access_token = uuid.uuid4()
-            profile.updated_by = request.user
-            profile.save(update_fields=("secure_access_token", "updated_by", "updated_at"))
+            rotate_medical_access_code(profile=profile, actor=request.user, request=request)
             action = MedicalAccessEvent.Action.ACCESS_CODE_ROTATED
-            record_medical_access(
-                member=member,
-                actor=request.user,
-                action=action,
-                request=request,
-            )
             return redirect(
                 "medical:secure-member-access",
                 access_token=profile.secure_access_token,
