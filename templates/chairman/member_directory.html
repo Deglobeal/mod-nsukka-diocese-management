@@ -6,7 +6,7 @@
             <div>
                 <p class="chairman-panel__eyebrow">DIOCESE MEMBERSHIP</p>
                 <h2 id="member-directory-heading">Member directory</h2>
-                <p>Search uses member names and allocated official membership IDs.</p>
+                <p>Diocese-wide register across deaneries, parishes, and stations. Search names, membership IDs, or active office IDs.</p>
             </div>
         </header>
 
@@ -26,6 +26,34 @@
                     <a class="chairman-secondary-button" href="{{ current_path }}">Clear search</a>
                 {% endif %}
             </div>
+        </form>
+
+        <form class="chairman-search chairman-directory-filters" method="get" action="{{ current_path }}">
+            {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+            <label for="directory-deanery">Deanery</label>
+            <select id="directory-deanery" name="deanery" onchange="this.form.parish.value=''; this.form.station.value=''; this.form.submit()">
+                <option value="">All deaneries</option>
+                {% for item in directory_deaneries %}<option value="{{ item.pk }}"{% if selected_deanery == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+            </select>
+            <label for="directory-parish">Parish</label>
+            <select id="directory-parish" name="parish" onchange="this.form.station.value=''; this.form.submit()">
+                <option value="">All parishes</option>
+                {% for item in directory_parishes %}<option value="{{ item.pk }}"{% if selected_parish == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+            </select>
+            <label for="directory-station">Station</label>
+            <select id="directory-station" name="station">
+                <option value="">All stations</option>
+                {% for item in directory_stations %}<option value="{{ item.pk }}"{% if selected_station == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+            </select>
+            <label for="directory-category">Membership category</label>
+            <select id="directory-category" name="category"><option value="">All categories</option>
+                {% for value, label in directory_categories %}<option value="{{ value }}"{% if selected_category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <label for="directory-status">Membership status</label>
+            <select id="directory-status" name="status"><option value="">All statuses</option>
+                {% for value, label in directory_statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button type="submit">Apply filters</button>
         </form>
 
         <p class="chairman-result-count">

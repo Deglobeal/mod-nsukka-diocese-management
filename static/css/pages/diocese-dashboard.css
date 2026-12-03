@@ -2301,8 +2301,9 @@
    ========================================================= */
 
 .diocese-dashboard {
-    width: min(100% - (var(--page-gutter) * 2), var(--content-width-wide));
-    margin-inline: auto;
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
     padding-block: var(--space-4) var(--space-10);
     color: var(--color-page-text);
 }

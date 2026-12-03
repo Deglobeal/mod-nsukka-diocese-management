@@ -1,6 +1,6 @@
 :root {
     /* Responsive defaults: desktop */
-    --page-gutter: var(--space-8);
+    --page-gutter: 1px;
     --space-section: var(--space-12);
     --space-section-lg: var(--space-16);
 
@@ -15,7 +15,7 @@
 /* Tablet */
 @media (max-width: 900px) {
     :root {
-        --page-gutter: var(--space-6);
+        --page-gutter: 1px;
         --space-section: var(--space-10);
         --space-section-lg: var(--space-12);
 
@@ -31,7 +31,7 @@
 /* Mobile */
 @media (max-width: 600px) {
     :root {
-        --page-gutter: var(--space-4);
+        --page-gutter: 1px;
         --space-section: var(--space-8);
         --space-section-lg: var(--space-10);
 

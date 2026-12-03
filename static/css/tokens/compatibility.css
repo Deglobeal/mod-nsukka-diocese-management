@@ -3,7 +3,7 @@
     --font-heading: var(--font-family-heading);
 
     /* Layout compatibility */
-    --layout-width-xl: 1240px;
+    --layout-width-xl: 100%;
 
     /* Spacing compatibility */
     --spacing-lg: var(--space-6);

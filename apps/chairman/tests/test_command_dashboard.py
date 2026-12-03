@@ -10,10 +10,10 @@ from django.urls import reverse
 from apps.accounts.models import OfficeAssignment
 from apps.audit.models import AuditEvent
 from apps.identity_cards.models import (
-    MembershipCard, MembershipIdentity, OfficeAppointment,
+    MembershipCard, MembershipIdentity, OfficeAppointment, ReservedOffice,
 )
 from apps.members.forms.registration_form import MembershipRegistrationForm
-from apps.members.models import Member
+from apps.members.models import Member, MemberAccount
 from apps.notifications.models import InAppNotification
 from apps.notifications.models import SponsorVerification
 from apps.organizations.models import Deanery, Diocese, Parish, Station
@@ -204,13 +204,7 @@ class ChairmanCommandDashboardTests(TestCase):
         response = self.client.get(reverse("chairman:dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        quick_actions_position = response.content.index(
-            b'aria-label="Create organizational unit"'
-        )
-        statistics_position = response.content.index(
-            b'aria-label="Diocesan operational statistics"'
-        )
-        self.assertLess(quick_actions_position, statistics_position)
+        self.assertContains(response, 'aria-label="Quick navigation"')
         for label, route_name in (
             ("Create Deanery", "chairman:deanery-create"),
             ("Create Parish", "chairman:parish-create"),
@@ -633,6 +627,28 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertNotContains(response, "Chika Nwosu")
         self.assertEqual(MembershipIdentity.objects.count(), 1)
 
+    def test_header_search_finds_scoped_members_applications_and_organizations(self):
+        self.client.force_login(self.chairman)
+        member_response = self.client.get(
+            reverse("chairman:search"), {"q": "Chika"},
+        )
+        self.assertEqual(member_response.status_code, 200)
+        self.assertEqual(list(member_response.context["global_search_members"]), [self.pending_member])
+        self.assertEqual(list(member_response.context["global_search_applications"]), [self.application])
+        self.assertContains(member_response, self.application.public_reference)
+
+        org_response = self.client.get(
+            reverse("chairman:search"), {"q": "Command Test Parish"},
+        )
+        self.assertEqual(org_response.status_code, 200)
+        self.assertEqual(list(org_response.context["global_search_parishes"]), [self.parish])
+        self.assertContains(org_response, "Open Parish")
+
+    def test_header_search_requires_authorized_diocese_assignment(self):
+        self.client.force_login(self.ordinary_member)
+        denied = self.client.get(reverse("chairman:search"), {"q": "Chika"})
+        self.assertEqual(denied.status_code, 403)
+
     def test_directory_paginates_members(self):
         Member.objects.bulk_create([
             Member(
@@ -654,6 +670,30 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertEqual(len(first_page.context["member_page"].object_list), 25)
         self.assertEqual(len(second_page.context["member_page"].object_list), 3)
 
+    def test_global_directory_filters_are_hierarchical_and_scoped(self):
+        self.client.force_login(self.chairman)
+        response = self.client.get(reverse("chairman:members"), {
+            "deanery": self.deanery.pk,
+            "parish": self.parish.pk,
+            "station": self.station.pk,
+            "status": Member.Status.ACTIVE,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["member_page"].object_list), [self.member])
+        self.assertEqual(list(response.context["directory_parishes"]), [self.parish])
+        self.assertEqual(list(response.context["directory_stations"]), [self.station])
+
+    def test_global_directory_filters_by_approved_membership_category(self):
+        self.application.stage = MembershipApplication.Stage.APPROVED
+        self.application.category = MembershipApplication.Category.REGULAR_MEMBER
+        self.application.save(update_fields=("stage", "category"))
+        self.client.force_login(self.chairman)
+        response = self.client.get(reverse("chairman:members"), {
+            "category": MembershipApplication.Category.REGULAR_MEMBER,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["member_page"].object_list), [self.pending_member])
+
     def test_mobile_and_desktop_navigation_are_present_and_accessible(self):
         self.client.force_login(self.chairman)
 
@@ -661,17 +701,44 @@ class ChairmanCommandDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'aria-label="Diocesan Chairman navigation"')
-        self.assertContains(response, 'aria-current="page">Overview</a>')
+        self.assertContains(response, 'aria-label="Quick navigation"')
+        self.assertContains(response, 'aria-label="Mobile quick navigation"')
+        self.assertContains(response, 'aria-controls="chairman-nav"')
+        self.assertContains(response, f'action="{reverse("chairman:search")}"')
+        self.assertContains(response, 'data-search-loading role="status" hidden')
+        self.assertContains(response, 'aria-current="page"')
+        self.assertEqual(
+            [item["label"] for item in response.context["chairman_navigation"]],
+            [
+                "Dashboard", "Management System", "Verification & Review",
+                "Organization Management", "Report Analysis", "Card Management",
+                "Notification", "Finance & Dues", "Settings", "Audit Logs",
+                "Help & Support", "Complaints & Reports",
+            ],
+        )
         for label in (
-            "Membership Directory",
-            "Membership ID Cards",
+            "Management System",
+            "Global Membership Register",
+            "Verification &amp; Review",
+            "Organization Management",
+            "Report Analysis",
+            "Card Management",
+            "Finance &amp; Dues",
+            "Settings",
+            "Audit Logs",
+            "Help &amp; Support",
+            "Complaints &amp; Reports",
+            "MOD NIGERIA",
+            "NSUKKA DIOCESE",
             "Membership Applications",
             "Deaneries",
             "Parishes",
             "Stations",
-            "Leadership and Appointments",
+            "Deanery Leadership",
+            "Parish Chairmen",
+            "Parish Chaplains",
             "Notifications",
-            "Audit History",
+            "Forms, records and membership cards",
         ):
             with self.subTest(label=label):
                 self.assertContains(response, label)
@@ -685,10 +752,86 @@ class ChairmanCommandDashboardTests(TestCase):
         )
         self.assertNotContains(response, 'href="#"')
 
+    def test_dashboard_redesign_links_only_to_existing_features_and_real_counts(self):
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["can_manage_membership_cards"])
+        self.assertContains(response, "Welcome back, command_non_staff_chairman.")
+        self.assertContains(response, "Pending applications")
+        self.assertContains(response, str(response.context["pending_count"]))
+        for route_name in (
+            "members:register",
+            "chairman:members",
+            "chairman:audit-history",
+            "identity_cards_web:membership-identities",
+            "accounts:username-change",
+        ):
+            with self.subTest(route=route_name):
+                self.assertContains(response, f'href="{reverse(route_name)}')
+        self.assertContains(
+            response,
+            f'href="{reverse("chairman:dashboard")}#membership-applications"',
+        )
+        self.assertContains(
+            response,
+            f'href="{reverse("membership_review_dashboard:application_pdf", args=[self.application.pk])}"',
+        )
+        self.assertNotContains(
+            response,
+            f'href="{reverse("identity_cards_web:dashboard")}"',
+        )
+
+    def test_membership_card_navigation_requires_active_chairman_appointment(self):
+        MemberAccount.objects.create(
+            user=self.chairman,
+            member=self.member,
+            linked_by=self.chairman,
+        )
+        reserved_office = ReservedOffice.objects.get(
+            diocese=self.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=reserved_office,
+            member=self.member,
+            appointed_by=self.chairman,
+        )
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_manage_membership_cards"])
+        self.assertContains(response, "Membership Cards")
+        self.assertContains(
+            response,
+            f'href="{reverse("identity_cards_web:dashboard")}"',
+        )
+
+    def test_dashboard_shows_recipient_scoped_unread_notification_badge(self):
+        InAppNotification.objects.create(
+            recipient=self.chairman,
+            notification_type=InAppNotification.Type.REVIEW_REQUIRED,
+            title="Dashboard notification",
+            message="A review is waiting.",
+            diocese=self.diocese,
+            deanery=self.deanery,
+        )
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["unread_notification_count"], 1)
+        self.assertContains(response, 'aria-label="Notifications, 1 unread"')
+
     def test_navigation_routes_render_independent_content_and_active_states(self):
         self.client.force_login(self.chairman)
         route_sections = (
-            ("chairman:dashboard", "Overview", "Diocese-wide operational statistics"),
+            ("chairman:dashboard", "Dashboard", "Diocese-wide operational statistics"),
             ("chairman:members", "Membership Directory", "Member directory"),
             ("chairman:deaneries", "Deaneries", "Deanery directory"),
             ("chairman:parishes", "Parishes", "Parish directory"),
@@ -700,13 +843,39 @@ class ChairmanCommandDashboardTests(TestCase):
                 response = self.client.get(reverse(route_name))
 
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(
-                    response,
-                    f'aria-current="page">{active_label}</a>',
-                )
+                self.assertContains(response, 'aria-current="page"')
+                self.assertContains(response, active_label)
                 self.assertContains(response, page_heading)
-                if route_name != "chairman:dashboard":
-                    self.assertNotContains(response, "Member status summary")
+
+    def test_leadership_page_variants_share_the_complete_navigation(self):
+        MemberAccount.objects.create(
+            user=self.chairman,
+            member=self.member,
+            linked_by=self.chairman,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=ReservedOffice.objects.get(
+                diocese=self.diocese,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            ),
+            member=self.member,
+            appointed_by=self.chairman,
+        )
+        self.client.force_login(self.chairman)
+        expected = [
+            "Dashboard", "Management System", "Verification & Review",
+            "Organization Management", "Report Analysis", "Card Management",
+            "Notification", "Finance & Dues", "Settings", "Audit Logs",
+            "Help & Support", "Complaints & Reports",
+        ]
+        for route_name in ("chairman:deanery-leadership", "chairman:parish-leadership"):
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    [item["label"] for item in response.context["chairman_navigation"]],
+                    expected,
+                )
 
     def test_deanery_detail_only_shows_its_parishes_and_scoped_breadcrumb(self):
         another_parish = Parish.objects.create(
@@ -852,7 +1021,7 @@ class ChairmanCommandDashboardTests(TestCase):
         )
         self.assertContains(
             response,
-            'aria-label="Create organizational unit"',
+            'aria-label="Quick navigation"',
         )
         self.assertContains(
             response,

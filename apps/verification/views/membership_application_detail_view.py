@@ -363,7 +363,8 @@ def membership_application_detail(request, application_id):
     chairman_shell_data = {}
     if config["level"] == MembershipReview.ReviewLevel.DIOCESE:
         chairman_shell_data = get_chairman_shell_data(
-            diocese_ids=authorize_diocese_chairman(user=request.user)
+            diocese_ids=authorize_diocese_chairman(user=request.user),
+            user=request.user,
         )
 
     return render(

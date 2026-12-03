@@ -18,6 +18,7 @@ from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Deanery, Diocese
 from apps.verification.models import MembershipApplication
 from apps.chairman.selectors.command_dashboard import get_chairman_shell_data
+from apps.chairman.navigation import chairman_navigation_context
 from apps.identity_cards.services.office_appointment import appoint_reserved_office
 
 
@@ -170,8 +171,10 @@ def manage_deanery_chairmen(request):
         "reserved_office", "member", "appointed_by", "ended_by"
     ).order_by("reserved_office__name", "-appointed_at", "-pk")
 
+    shell_data = get_chairman_shell_data(diocese_ids=diocese_ids, user=request.user)
     context = {
-        **get_chairman_shell_data(diocese_ids=diocese_ids),
+        **shell_data,
+        **chairman_navigation_context(shell_data, active_section="leadership"),
         "active_section": "leadership",
         "page_title": "Deanery Leadership",
         "page_description": "Manage reserved Diocesan office appointments and Deanery leadership across your authorized Diocese.",

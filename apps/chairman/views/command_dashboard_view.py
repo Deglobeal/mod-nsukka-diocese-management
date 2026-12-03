@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -36,6 +37,7 @@ from apps.chairman.selectors.command_dashboard import (
     get_station_detail,
     get_station_directory,
 )
+from apps.chairman.navigation import chairman_navigation_context
 from apps.verification.models import MembershipApplication, MembershipReview
 from apps.identity_cards.models import (
     OfficeAppointment,
@@ -122,12 +124,19 @@ def _render_chairman_page(
     template,
     data=None,
 ):
+    shell_data = get_chairman_shell_data(diocese_ids=diocese_ids, user=request.user)
     context = {
-        **get_chairman_shell_data(diocese_ids=diocese_ids),
+        **shell_data,
+        **chairman_navigation_context(shell_data, active_section=section),
         "active_section": section,
         "page_title": SECTION_DETAILS[section][0],
         "page_description": SECTION_DETAILS[section][1],
         "current_path": request.path,
+        "unread_notification_count": InAppNotification.objects.filter(
+            recipient=request.user,
+            diocese_id__in=diocese_ids,
+            read_at__isnull=True,
+        ).count(),
         **(data or {}),
     }
     return render(request, template, context)
@@ -137,6 +146,17 @@ def _directory_parameters(request):
     return {
         "search_query": request.GET.get("q", "").strip()[:100],
         "page_number": request.GET.get("page", 1),
+    }
+
+
+def _member_directory_parameters(request):
+    return {
+        **_directory_parameters(request),
+        "deanery_id": request.GET.get("deanery", "").strip()[:20],
+        "parish_id": request.GET.get("parish", "").strip()[:20],
+        "station_id": request.GET.get("station", "").strip()[:20],
+        "category": request.GET.get("category", "").strip()[:40],
+        "status": request.GET.get("status", "").strip()[:30],
     }
 
 
@@ -398,8 +418,66 @@ def member_directory(request):
         template="chairman/member_directory.html",
         data=get_member_directory(
             diocese_ids=diocese_ids,
-            **_directory_parameters(request),
+            **_member_directory_parameters(request),
         ),
+    )
+
+
+@login_required
+@require_GET
+def chairman_global_search(request):
+    diocese_ids = authorize_diocese_chairman(user=request.user)
+    query = request.GET.get("q", "").strip()[:100]
+    members = get_member_directory(
+        diocese_ids=diocese_ids,
+        search_query=query,
+        page_number=1,
+    )["member_page"].object_list[:10] if query else []
+    deaneries = get_deanery_directory(
+        diocese_ids=diocese_ids,
+        search_query=query,
+        page_number=1,
+    )["organization_page"].object_list[:10] if query else []
+    parishes = get_parish_directory(
+        diocese_ids=diocese_ids,
+        search_query=query,
+        page_number=1,
+    )["organization_page"].object_list[:10] if query else []
+    stations = get_station_directory(
+        diocese_ids=diocese_ids,
+        search_query=query,
+        page_number=1,
+    )["organization_page"].object_list[:10] if query else []
+    applications = []
+    if query:
+        applications = list(
+            get_membership_review_queue(user=request.user)
+            .filter(
+                Q(first_name__icontains=query)
+                | Q(middle_name__icontains=query)
+                | Q(last_name__icontains=query)
+                | Q(member__first_name__icontains=query)
+                | Q(member__middle_name__icontains=query)
+                | Q(member__last_name__icontains=query)
+                | Q(public_reference__icontains=query)
+            )
+            .order_by("-submitted_at", "-pk")[:10]
+        )
+    return _render_chairman_page(
+        request,
+        diocese_ids=diocese_ids,
+        section="members",
+        template="chairman/global_search.html",
+        data={
+            "page_title": "Search Results",
+            "page_description": "Search authorized membership, application, and organization records.",
+            "global_search_query": query,
+            "global_search_members": members,
+            "global_search_applications": applications,
+            "global_search_deaneries": deaneries,
+            "global_search_parishes": parishes,
+            "global_search_stations": stations,
+        },
     )
 
 

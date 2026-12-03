@@ -1,5 +1,6 @@
 .member-portal {
-    width: min(1100px, calc(100% - 32px));
+    width: 100%;
+    max-width: none;
     margin: 0 auto;
     padding: var(--space-8, 32px) 0;
     color: var(--color-text, #202124);
@@ -237,7 +238,8 @@
 
 @media (max-width: 640px) {
     .member-portal {
-        width: min(100% - 24px, 1100px);
+        width: 100%;
+        max-width: none;
         padding-top: 20px;
     }
 
