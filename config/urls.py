@@ -5,6 +5,9 @@ from apps.core.views.home_view import HomeView
 from apps.members.views.first_member_registration_admin import first_member_registration_ids
 from apps.identity_cards.views.first_chairman_appointment_admin import first_diocesan_chairman_appointment
 from apps.identity_cards.views.chairman_activation_admin import chairman_activation_admin
+from apps.chairman.views.diocesan_event_cron_view import (
+    publish_due_diocesan_events_cron,
+)
 
 admin.site.index_template = "admin/index_with_first_member_registration.html"
 
@@ -17,6 +20,12 @@ urlpatterns = [
     path("", HomeView.as_view(), name="public_home"),
     path("members/", include("apps.members.urls")),
     path("notifications/", include("apps.notifications.urls")),
+    path(
+        "cron/diocesan-events/",
+        publish_due_diocesan_events_cron,
+        name="diocesan-event-publish-cron",
+    ),
+    path("events/", include("apps.chairman.public_urls")),
     path("organizations/", include("apps.organizations.urls")),
     path("accounts/", include("apps.accounts.urls")),
     path("chairman/", include("apps.chairman.urls")),

@@ -1,0 +1,50 @@
+{% extends "chairman/layout.html" %}
+
+{% block dashboard_content %}
+<section class="chairman-panel event-management-panel" aria-labelledby="events-dashboard-heading">
+    <header class="chairman-panel__heading">
+        <div>
+            <p class="chairman-panel__eyebrow">OFFICIAL DIOCESAN ACTIVITIES</p>
+            <h2 id="events-dashboard-heading">Events Management</h2>
+            <p>Prepare, schedule and publish official Nsukka Diocese events.</p>
+        </div>
+        <a class="event-action-link" href="{% url 'chairman:event-create' %}">Create new event</a>
+    </header>
+
+    <dl class="event-stat-grid">
+        <div><dt>Total events</dt><dd>{{ event_counts.total }}</dd></div>
+        <div><dt>Drafts</dt><dd>{{ event_counts.drafts }}</dd></div>
+        <div><dt>Scheduled</dt><dd>{{ event_counts.scheduled }}</dd></div>
+        <div><dt>Published</dt><dd>{{ event_counts.published }}</dd></div>
+        <div><dt>Completed</dt><dd>{{ event_counts.completed }}</dd></div>
+        <div><dt>Cancelled</dt><dd>{{ event_counts.cancelled }}</dd></div>
+    </dl>
+
+    <nav class="event-status-shortcuts" aria-label="Filter events by status">
+        <a href="{% url 'chairman:event-list' %}?status=draft">Draft events</a>
+        <a href="{% url 'chairman:event-list' %}?status=scheduled">Scheduled events</a>
+        <a href="{% url 'chairman:event-list' %}?status=published">Published events</a>
+        <a href="{% url 'chairman:event-list' %}?status=completed">Past events</a>
+        <a href="{% url 'chairman:event-list' %}?status=cancelled">Cancelled events</a>
+    </nav>
+
+    <div class="event-panel-heading">
+        <h3>Upcoming events</h3>
+        <a href="{% url 'chairman:event-list' %}">View all events</a>
+    </div>
+    <div class="event-management-list">
+        {% for event in upcoming_events %}
+            <article class="event-management-list__item">
+                <div>
+                    <span class="event-status event-status--{{ event.status }}">{{ event.get_status_display }}</span>
+                    <h4><a href="{% url 'chairman:event-detail' event.pk %}">{{ event.title }}</a></h4>
+                    <p>{{ event.starts_at|date:"M j, Y · H:i" }}{% if event.venue_name %} · {{ event.venue_name }}{% endif %}</p>
+                </div>
+                <a class="chairman-text-link" href="{% url 'chairman:event-edit' event.pk %}">Edit</a>
+            </article>
+        {% empty %}
+            <p class="chairman-muted">No upcoming or scheduled events are recorded.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

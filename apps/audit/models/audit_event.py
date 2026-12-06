@@ -61,6 +61,15 @@ class AuditEvent(models.Model):
         ACCOUNT_EMAIL_RECOVERY_AUTHORIZED = ("account.email_recovery_authorized", "Account email recovery authorized")
         ACCOUNT_EMAIL_RECOVERY_REJECTED = ("account.email_recovery_rejected", "Account email recovery rejected")
         ACCOUNT_SETUP_ACTIVATED = ("account.setup_activated", "Chairman account setup activated")
+        DIOCESAN_EVENT_CREATED = ("event.created", "Diocesan event created")
+        DIOCESAN_EVENT_UPDATED = ("event.updated", "Diocesan event updated")
+        DIOCESAN_EVENT_POSTER_UPDATED = ("event.poster_updated", "Diocesan event poster updated")
+        DIOCESAN_EVENT_GALLERY_UPDATED = ("event.gallery_updated", "Diocesan event gallery updated")
+        DIOCESAN_EVENT_SCHEDULED = ("event.scheduled", "Diocesan event scheduled")
+        DIOCESAN_EVENT_PUBLISHED = ("event.published", "Diocesan event published")
+        DIOCESAN_EVENT_UNPUBLISHED = ("event.unpublished", "Diocesan event unpublished")
+        DIOCESAN_EVENT_CANCELLED = ("event.cancelled", "Diocesan event cancelled")
+        DIOCESAN_EVENT_COMPLETED = ("event.completed", "Diocesan event completed")
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,

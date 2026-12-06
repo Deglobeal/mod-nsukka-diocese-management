@@ -1,0 +1,77 @@
+{% extends "chairman/layout.html" %}
+{% load event_markdown %}
+
+{% block dashboard_content %}
+<section class="chairman-panel event-management-panel" aria-labelledby="event-detail-heading">
+    <header class="chairman-panel__heading">
+        <div>
+            <p class="chairman-panel__eyebrow">EVENT RECORD · {{ event.get_category_display|upper }}</p>
+            <h2 id="event-detail-heading">{{ event.title }}</h2>
+            <p>{{ event.short_description }}</p>
+        </div>
+        <span class="event-status event-status--{{ event.status }}">{{ event.get_status_display }}</span>
+    </header>
+
+    <div class="event-detail-grid">
+        {% if poster_url %}<img class="event-detail-poster" src="{{ poster_url }}" alt="Event poster for {{ event.title }}">{% endif %}
+        <dl class="event-record">
+            <div><dt>Event date</dt><dd>{{ event.starts_at|date:"M j, Y · H:i" }} – {{ event.ends_at|date:"M j, Y · H:i" }}</dd></div>
+            <div><dt>Venue</dt><dd>{{ event.venue_name|default:"Not specified" }}</dd></div>
+            <div><dt>Visibility</dt><dd>{{ event.get_visibility_display }}</dd></div>
+            {% if event.scheduled_publish_at %}<div><dt>Scheduled publication</dt><dd>{{ event.scheduled_publish_at|date:"M j, Y · H:i" }}</dd></div>{% endif %}
+            {% if event.registration_deadline %}<div><dt>Registration deadline</dt><dd>{{ event.registration_deadline|date:"M j, Y · H:i" }}</dd></div>{% endif %}
+            <div><dt>Created</dt><dd>{{ event.created_at|date:"M j, Y · H:i" }}{% if event.created_by %} by {{ event.created_by.get_full_name|default:event.created_by.get_username }}{% endif %}</dd></div>
+            {% if event.published_at %}<div><dt>Last published</dt><dd>{{ event.published_at|date:"M j, Y · H:i" }}</dd></div>{% endif %}
+            {% if event.cancellation_reason %}<div><dt>Cancellation reason</dt><dd>{{ event.cancellation_reason }}</dd></div>{% endif %}
+        </dl>
+    </div>
+    <div class="event-detail-copy">{{ event.description|event_markdown }}</div>
+    {% if event.venue_address %}<p><strong>Address:</strong> {{ event.venue_address }}</p>{% endif %}
+    {% if event.directions %}<p><strong>Directions:</strong> {{ event.directions|linebreaksbr }}</p>{% endif %}
+    {% if event.registration_url %}<p><strong>Registration:</strong> {{ event.registration_url }}</p>{% endif %}
+    {% if event.contact_email or event.contact_phone %}<p><strong>Official contact:</strong> {{ event.contact_email }} {{ event.contact_phone }}</p>{% endif %}
+
+    <div class="event-management-actions">
+        <a class="event-action-link" href="{% url 'chairman:event-edit' event.pk %}">Edit event</a>
+        {% if can_publish_event %}
+            <form method="post" action="{% url 'chairman:event-status-action' event.pk 'publish' %}">
+                {% csrf_token %}<button type="submit">Publish now</button>
+            </form>
+        {% endif %}
+        {% if event.status == "published" or event.status == "scheduled" %}
+            <form method="post" action="{% url 'chairman:event-status-action' event.pk 'unpublish' %}">
+                {% csrf_token %}<button type="submit" class="event-button-secondary">Unpublish</button>
+            </form>
+        {% endif %}
+        {% if event.status != "cancelled" and event.status != "completed" %}
+            <form method="post" action="{% url 'chairman:event-status-action' event.pk 'cancel' %}">
+                {% csrf_token %}
+                <label class="visually-hidden" for="event-cancellation-reason">Cancellation reason</label>
+                <input id="event-cancellation-reason" name="reason" maxlength="500" placeholder="Cancellation reason (optional)">
+                <button type="submit" class="event-button-danger">Cancel event</button>
+            </form>
+        {% endif %}
+        {% if can_complete_event %}
+            <form method="post" action="{% url 'chairman:event-status-action' event.pk 'complete' %}">
+                {% csrf_token %}<button type="submit" class="event-button-secondary">Mark completed</button>
+            </form>
+        {% endif %}
+        <a href="{% url 'chairman:event-list' %}">All events</a>
+    </div>
+
+    {% if event_history %}
+        <section class="event-history" aria-labelledby="event-history-heading">
+            <h3 id="event-history-heading">Publication and change history</h3>
+            <ol>
+                {% for item in event_history %}
+                    <li>
+                        <strong>{{ item.get_action_display }}</strong>
+                        <time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"M j, Y · H:i" }}</time>
+                        <span>{{ item.actor_name_snapshot|default:"System" }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+        </section>
+    {% endif %}
+</section>
+{% endblock %}

@@ -24,6 +24,16 @@ from apps.verification.views.membership_application_detail_view import (
     membership_application_detail,
 )
 from apps.chairman.views.transition_view import complete_chairman_transition_task
+from apps.chairman.views.diocesan_event_view import (
+    diocesan_event_dashboard,
+    diocesan_event_detail,
+    diocesan_event_form,
+    diocesan_event_image,
+    diocesan_event_image_remove,
+    diocesan_event_list,
+    diocesan_event_poster,
+    diocesan_event_status_action,
+)
 
 app_name = "chairman"
 
@@ -34,6 +44,39 @@ urlpatterns = [
     path("parish-chaplains/", manage_parish_chaplain_appointments, name="parish-chaplains"),
     path("deanery-leadership/", manage_deanery_chairmen, name="deanery-leadership"),
     path("parish-leadership/", manage_parish_chairmen, name="parish-leadership"),
+    path("events/", diocesan_event_dashboard, name="event-dashboard"),
+    path("events/all/", diocesan_event_list, name="event-list"),
+    path("events/create/", diocesan_event_form, name="event-create"),
+    path(
+        "events/<int:event_id>/",
+        diocesan_event_detail,
+        name="event-detail",
+    ),
+    path(
+        "events/<int:event_id>/edit/",
+        diocesan_event_form,
+        name="event-edit",
+    ),
+    path(
+        "events/<int:event_id>/status/<str:action>/",
+        diocesan_event_status_action,
+        name="event-status-action",
+    ),
+    path(
+        "events/<int:event_id>/media/poster/",
+        diocesan_event_poster,
+        name="event-poster",
+    ),
+    path(
+        "events/<int:event_id>/media/<int:image_id>/",
+        diocesan_event_image,
+        name="event-image",
+    ),
+    path(
+        "events/<int:event_id>/images/<int:image_id>/remove/",
+        diocesan_event_image_remove,
+        name="event-image-remove",
+    ),
     path(
         "applications/<int:application_id>/",
         membership_application_detail,

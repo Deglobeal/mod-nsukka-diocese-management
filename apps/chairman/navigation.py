@@ -4,7 +4,8 @@ from django.urls import reverse
 
 
 def get_chairman_navigation(
-    *, can_manage_cards, has_identity_assignment, active_section=None,
+    *, can_manage_cards, can_manage_events=False, has_identity_assignment,
+    active_section=None,
 ):
     """Keep category ordering and route definitions shared by workspace views."""
     def link(label, route, *, section=None, active_path=None, fragment=None):
@@ -58,12 +59,31 @@ def get_chairman_navigation(
         {"label": "Help & Support", "icon": "?", "items": []},
         {"label": "Complaints & Reports", "icon": "!", "items": []},
     ]
+    if can_manage_events:
+        notification_index = next(
+            index
+            for index, category in enumerate(categories)
+            if category["label"] == "Notification"
+        )
+        categories.insert(
+            notification_index,
+            {
+                "label": "Events Management",
+                "icon": "◷",
+                "items": [
+                    link("Events Dashboard", "chairman:event-dashboard", section="events"),
+                    link("Create New Event", "chairman:event-create"),
+                    link("All Events", "chairman:event-list", section="events"),
+                ],
+            },
+        )
+    category_by_label = {category["label"]: category for category in categories}
     if has_identity_assignment:
-        categories[5]["items"].append(
+        category_by_label["Card Management"]["items"].append(
             link("Membership Identity Records", "identity_cards_web:membership-identities")
         )
     if active_section == "overview":
-        categories[3]["items"].extend([
+        category_by_label["Organization Management"]["items"].extend([
             link("Create Deanery", "chairman:deanery-create"),
             link("Create Parish", "chairman:parish-create"),
             link("Create Station", "chairman:station-create"),
@@ -74,17 +94,22 @@ def get_chairman_navigation(
 def chairman_navigation_context(shell_data, *, active_section=None, active_path=None):
     categories = get_chairman_navigation(
         can_manage_cards=shell_data["can_manage_membership_cards"],
+        can_manage_events=shell_data.get("can_manage_diocesan_events", False),
         has_identity_assignment=shell_data["has_single_diocese_assignment"],
         active_section=active_section,
     )
-    report_items = categories[4]["items"]
+    category_by_label = {category["label"]: category for category in categories}
+    report_items = category_by_label["Report Analysis"]["items"]
     return {
         "chairman_navigation": categories,
         "chairman_topnav": {
-            "membership": categories[1]["items"] + categories[2]["items"],
-            "reports": report_items + categories[9]["items"],
+            "membership": (
+                category_by_label["Management System"]["items"]
+                + category_by_label["Verification & Review"]["items"]
+            ),
+            "reports": report_items + category_by_label["Audit Logs"]["items"],
             "downloads": report_items[1],
-            "tools": categories[3]["items"],
+            "tools": category_by_label["Organization Management"]["items"],
         },
         "active_path": active_path,
     }

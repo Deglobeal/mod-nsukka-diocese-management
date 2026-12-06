@@ -1,7 +1,10 @@
 from django.shortcuts import render
 from django.urls import reverse
 from django.views import View
-from apps.members.models import Rank
+from apps.core.services.institutional_branding import INSTITUTIONAL_BRANDING
+from apps.chairman.selectors.diocesan_events import homepage_event_slides
+from apps.members.models import Member, Rank
+from apps.organizations.models import Deanery, Parish, Station
 
 from frontend.cards.models.types import CardVariant
 from frontend.cards.pages.home.models import (
@@ -40,28 +43,28 @@ class HomeView(View):
         hierarchy = (
             HierarchyCard(
                 title="Diocese",
-                description="The diocesan level of the movement.",
+                description="The diocesan level connects the movement across local communities.",
                 level_number="01",
                 level_label="DIOCESAN LEVEL",
                 symbol="✦",
             ),
             HierarchyCard(
                 title="Deaneries",
-                description="Groups of parishes within the structure.",
+                description="Deaneries bring together parishes within the diocesan structure.",
                 level_number="02",
                 level_label="REGIONAL LEVEL",
                 symbol="◇",
             ),
             HierarchyCard(
                 title="Parishes",
-                description="Local communities within a deanery.",
+                description="Parishes provide local communities for membership and service.",
                 level_number="03",
                 level_label="LOCAL CHURCH LEVEL",
                 symbol="⌂",
             ),
             HierarchyCard(
                 title="Stations",
-                description="Stations associated with their respective parishes.",
+                description="Stations are associated with their respective parishes.",
                 level_number="04",
                 level_label="COMMUNITY LEVEL",
                 symbol="⌖",
@@ -104,6 +107,45 @@ class HomeView(View):
             "hierarchy": hierarchy,
             "membership_categories": membership_categories,
             "ranks": Rank.objects.all(),
+            "public_statistics": (
+                {
+                    "label": "Active members",
+                    "value": Member.objects.filter(
+                        status=Member.Status.ACTIVE
+                    ).count(),
+                },
+                {
+                    "label": "Deaneries",
+                    "value": Deanery.objects.filter(
+                        is_active=True,
+                        diocese__code="036",
+                    ).count(),
+                },
+                {
+                    "label": "Parishes",
+                    "value": Parish.objects.filter(
+                        is_active=True,
+                        deanery__is_active=True,
+                        deanery__diocese__code="036",
+                    ).count(),
+                },
+                {
+                    "label": "Stations",
+                    "value": Station.objects.filter(
+                        is_active=True,
+                        parish__is_active=True,
+                        parish__deanery__is_active=True,
+                        parish__deanery__diocese__code="036",
+                    ).count(),
+                },
+            ),
+            "homepage_event_slides": homepage_event_slides(),
+            "public_contact": {
+                "email": INSTITUTIONAL_BRANDING["email"],
+                "telegram": INSTITUTIONAL_BRANDING["telegram"],
+                "telegram_url": INSTITUTIONAL_BRANDING["telegram_url"],
+                "headquarters": INSTITUTIONAL_BRANDING["headquarters"],
+            },
         }
 
         return render(request, self.template_name, context)

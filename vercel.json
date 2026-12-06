@@ -5,6 +5,10 @@
     {
       "path": "/notifications/cron/email-outbox/",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/cron/diocesan-events/",
+      "schedule": "* * * * *"
     }
   ]
 }

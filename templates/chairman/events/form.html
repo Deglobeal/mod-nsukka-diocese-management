@@ -1,0 +1,111 @@
+{% extends "chairman/layout.html" %}
+{% load static %}
+
+{% block dashboard_content %}
+<section class="chairman-panel event-management-panel" aria-labelledby="event-form-heading">
+    <header class="chairman-panel__heading">
+        <div>
+            <p class="chairman-panel__eyebrow">OFFICIAL EVENT RECORD</p>
+            <h2 id="event-form-heading">{% if is_new_event %}Create New Event{% else %}Edit Event{% endif %}</h2>
+            <p>Use the formatting buttons when writing announcements. Formatting will appear on the public event page.</p>
+        </div>
+        {% if event %}<span class="event-status event-status--{{ event.status }}">{{ event.get_status_display }}</span>{% endif %}
+    </header>
+
+    <form class="event-form" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if event_form.non_field_errors %}<div class="event-form-errors" role="alert">{{ event_form.non_field_errors }}</div>{% endif %}
+
+        <fieldset>
+            <legend>Basic information</legend>
+            {% for field in event_form %}
+                {% if field.name == "starts_at" %}
+                    </fieldset><fieldset><legend>Date and time</legend>
+                {% elif field.name == "venue_name" %}
+                    </fieldset><fieldset><legend>Venue</legend>
+                {% elif field.name == "poster" %}
+                    </fieldset><fieldset><legend>Event media</legend>
+                {% elif field.name == "registration_required" %}
+                    </fieldset><fieldset><legend>Registration and official contact</legend>
+                {% endif %}
+                {% if field.name == "poster" and poster_url %}
+                    {% if poster_url %}
+                        <figure class="event-current-poster">
+                            <img src="{{ poster_url }}" alt="Current event poster for {{ event.title }}" loading="lazy">
+                            <figcaption>Current private poster</figcaption>
+                        </figure>
+                    {% endif %}
+                {% endif %}
+                {% if field.name != "clear_poster" %}
+                <div class="event-form-field{% if field.errors %} has-errors{% endif %}">
+                    {{ field.label_tag }}
+                    {% if field.name == "description" %}
+                        <div class="event-description-toolbar" role="toolbar" aria-label="Description formatting" data-description-format-toolbar>
+                            <button type="button" data-format="heading" title="Format selected lines as a heading">Heading</button>
+                            <button type="button" data-format="bold" title="Make selected text bold"><strong>B</strong></button>
+                            <button type="button" data-format="italic" title="Make selected text italic"><em>I</em></button>
+                            <button type="button" data-format="bulleted-list" title="Create a bulleted list">Bulleted list</button>
+                            <button type="button" data-format="numbered-list" title="Create a numbered list">Numbered list</button>
+                        </div>
+                    {% endif %}
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {% for error in field.errors %}<p class="event-form-error">{{ error }}</p>{% endfor %}
+                </div>
+                {% endif %}
+                {% if field.name == "poster" and poster_url %}
+                    <div class="event-form-field{% if event_form.clear_poster.errors %} has-errors{% endif %}">
+                        {{ event_form.clear_poster.label_tag }}
+                        {{ event_form.clear_poster }}
+                        {% for error in event_form.clear_poster.errors %}<p class="event-form-error">{{ error }}</p>{% endfor %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </fieldset>
+
+        <fieldset>
+            <legend>Additional photographs</legend>
+            <div class="event-form-field{% if images_form.images.errors %} has-errors{% endif %}">
+                {{ images_form.images.label_tag }}
+                {{ images_form.images }}
+                {% if images_form.images.help_text %}<small>{{ images_form.images.help_text }}</small>{% endif %}
+                {% for error in images_form.images.errors %}<p class="event-form-error">{{ error }}</p>{% endfor %}
+            </div>
+        </fieldset>
+
+        <div class="event-form-actions">
+            {% if is_new_event or event.status == "draft" %}
+                <button type="submit" name="intent" value="draft">Save draft</button>
+            {% else %}
+                <button type="submit" name="intent" value="save">Save changes</button>
+            {% endif %}
+            {% if not event or event.status != "cancelled" and event.status != "completed" %}
+                <button type="submit" name="intent" value="schedule" class="event-form-actions__secondary">Schedule publication</button>
+                {% if not event or event.status != "published" %}
+                    <button type="submit" name="intent" value="publish" class="event-form-actions__publish">Publish now</button>
+                {% endif %}
+            {% endif %}
+            <a href="{% if event %}{% url 'chairman:event-detail' event.pk %}{% else %}{% url 'chairman:event-dashboard' %}{% endif %}">Cancel</a>
+        </div>
+    </form>
+
+    {% if event_gallery %}
+        <section class="event-gallery-management" aria-labelledby="event-gallery-heading">
+            <h3 id="event-gallery-heading">Current event photographs</h3>
+            <div class="event-gallery-management__grid">
+                {% for image in event_gallery %}
+                    <figure>
+                        <img src="{% url 'chairman:event-image' event.pk image.pk %}" alt="{{ image.caption|default:event.title }}" loading="lazy">
+                        {% if image.caption %}<figcaption>{{ image.caption }}</figcaption>{% endif %}
+                        <form method="post" action="{% url 'chairman:event-image-remove' event.pk image.pk %}">
+                            {% csrf_token %}
+                            <button type="submit">Remove photograph</button>
+                        </form>
+                    </figure>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+</section>
+<script src="{% static 'js/pages/event-description-editor.js' %}?v=20261206-2" defer></script>
+{% endblock %}

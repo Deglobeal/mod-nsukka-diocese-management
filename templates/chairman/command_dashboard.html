@@ -83,6 +83,7 @@
         <a href="#membership-applications"><span aria-hidden="true">✓</span><strong>Review applications</strong></a>
         <a href="{% url 'chairman:audit-history' %}"><span aria-hidden="true">▥</span><strong>View activity</strong></a>
         <a href="#download-centre"><span aria-hidden="true">↓</span><strong>Forms and documents</strong></a>
+        {% if can_manage_diocesan_events %}<a href="{% url 'chairman:event-dashboard' %}"><span aria-hidden="true">◷</span><strong>Manage events</strong></a>{% endif %}
         {% if can_manage_membership_cards %}<a href="{% url 'identity_cards_web:dashboard' %}"><span aria-hidden="true">▣</span><strong>Manage ID cards</strong></a>{% endif %}
         <a href="{% url 'accounts:username-change' %}"><span aria-hidden="true">⚙</span><strong>Account security</strong></a>
     </nav>
