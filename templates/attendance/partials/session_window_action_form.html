@@ -1,0 +1,5 @@
+<form method="post" action="{% url 'attendance:session-window-action' event.pk session.pk window action %}" class="attendance-window-action-form">
+    {% csrf_token %}
+    <label>Reason <input name="reason" maxlength="500" required></label>
+    <button class="attendance-button attendance-button-secondary">{{ label }}</button>
+</form>

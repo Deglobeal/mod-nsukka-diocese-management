@@ -39,6 +39,8 @@ def membership_card_lifecycle(request, card_id):
                 "activate": MembershipCard.Status.ACTIVE,
                 "suspend": MembershipCard.Status.SUSPENDED,
                 "mark_lost": MembershipCard.Status.LOST,
+                "mark_stolen": MembershipCard.Status.STOLEN,
+                "mark_expired": MembershipCard.Status.EXPIRED,
                 "revoke": MembershipCard.Status.REVOKED,
             }
             if action not in status_by_action:

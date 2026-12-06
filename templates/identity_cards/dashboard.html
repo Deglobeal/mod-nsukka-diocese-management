@@ -169,7 +169,7 @@
                                     {% if card.replaces_card_id %}<small>Replacement of card {{ card.replaces_card_id }}</small>{% endif %}
                                 </td>
                                 <td data-label="Card and QR actions">
-                                    {% if card.status == "active" and card.member.status == "active" %}
+                                    {% if card.is_valid_credential and card.member.status == "active" %}
                                     <a class="table-link"
                                        href="{% url 'identity_cards_web:card-preview' card.pk %}">
                                         View / Print full ID card
@@ -179,14 +179,14 @@
                                         Download full ID card PDF
                                     </a>
                                     {% endif %}
-                                    {% if card.status == "active" %}<a class="table-link"
+                                    {% if card.is_valid_credential %}<a class="table-link"
                                        href="{% url 'api:identity_cards:download-membership-qr' card.pk %}">
                                         Download verification QR only
                                     </a>{% endif %}
                                     <form method="post" action="{% url 'identity_cards_web:card-lifecycle' card.pk %}">
                                         {% csrf_token %}
                                         <label class="visually-hidden" for="card-reason-{{ card.pk }}">Reason for card status change</label>
-                                        <input id="card-reason-{{ card.pk }}" name="reason" type="text" maxlength="2000" placeholder="Reason (required for revoke, replace, or reprint)" {% if card.status == "active" %}required{% endif %}>
+                                        <input id="card-reason-{{ card.pk }}" name="reason" type="text" maxlength="2000" placeholder="Reason (required for revoke, replace, stolen or expired)" {% if card.status == "active" %}required{% endif %}>
                                         <label class="visually-hidden" for="card-action-{{ card.pk }}">Card action</label>
                                         <select id="card-action-{{ card.pk }}" name="action">
                                             {% if not card.has_replacement and not card.has_other_active_card and card.status != "revoked" or card.identity_changed and not card.has_replacement and not card.has_other_active_card %}
@@ -197,6 +197,8 @@
                                             <option disabled>A newer active card exists</option>
                                             {% endif %}
                                             <option value="mark_lost">Mark lost</option>
+                                            <option value="mark_stolen">Mark stolen</option>
+                                            <option value="mark_expired">Mark expired</option>
                                             <option value="suspend">Suspend</option>
                                             <option value="activate">Reactivate</option>
                                             <option value="revoke">Revoke permanently</option>

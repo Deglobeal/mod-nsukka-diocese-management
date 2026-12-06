@@ -115,7 +115,7 @@ class MembershipQRDownloadAPIView(APIView):
                 ).order_by("-issued_at", "-pk").first()
             )
             if linked_card is not None:
-                if linked_card.status != MembershipCard.Status.ACTIVE:
+                if not linked_card.is_valid_credential:
                     return Response(
                         {"detail": "This membership card is not active."},
                         status=status.HTTP_410_GONE,

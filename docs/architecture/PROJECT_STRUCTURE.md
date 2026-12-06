@@ -26,6 +26,9 @@ Django backend for the Man of Order and Discipline Movement of Nigeria — Nsukk
 - `transfers`: membership transfer workflow and history.
 - `audit`: audit events.
 - `notifications`: email/SMS and other delivery records.
+- `attendance`: scoped event attendance, session officers, check-in, reports,
+  and camping accountability. See `docs/workflows/ATTENDANCE.md` and
+  `docs/workflows/CAMPING.md`.
 
 ## Initial implementation sequence
 1. Agree the domain model and identifiers before writing models.

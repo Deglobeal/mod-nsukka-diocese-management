@@ -37,7 +37,7 @@
 {% endif %}
 
 {% with nav=admin_navigation %}
-{% if nav.organizations or nav.parish_review or nav.deanery_review or nav.diocese_review or nav.chairman_dashboard or nav.membership_identities or nav.membership_cards %}
+{% if nav.organizations or nav.parish_review or nav.deanery_review or nav.diocese_review or nav.chairman_dashboard or nav.membership_identities or nav.membership_cards or nav.attendance_management %}
 <section class="admin-workflows" aria-label="Management workflows">
   <h1>Management Workflows</h1>
   <div class="admin-workflows__grid">
@@ -69,6 +69,16 @@
       <p>Access diocesan membership, notifications, audit history, ranks, and chaplain tools.</p>
       <div class="admin-workflows__links">
         <a class="button" href="{% url 'chairman:dashboard' %}">Open Chairman command dashboard</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if nav.attendance_management %}
+    <div class="module admin-workflows__section">
+      <h2>Attendance and Camping</h2>
+      <p>Create attendance records in your assigned organizational scope. Event officers only see events and sessions assigned to them.</p>
+      <div class="admin-workflows__links">
+        <a class="button" href="{% url 'attendance:dashboard' %}">Open Attendance Management</a>
       </div>
     </div>
     {% endif %}

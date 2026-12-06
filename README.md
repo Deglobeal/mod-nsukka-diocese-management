@@ -51,6 +51,14 @@ test-role and pre-provisioned-database options.
 Every app uses `models/`, `views/`, `services/`, `selectors/`, and `tests/`
 packages. See [`docs/architecture/PROJECT_STRUCTURE.md`](docs/architecture/PROJECT_STRUCTURE.md).
 
+## Attendance and camping
+
+Scoped staff can manage event attendance at `/attendance/`. Members can view
+their own attendance history at `/attendance/my-history/`. See the
+[attendance workflow](docs/workflows/ATTENDANCE.md) and
+[camping workflow](docs/workflows/CAMPING.md) for roles, check-in and
+accountability procedures.
+
 ## Security baseline
 
 - `.env` is ignored by Git; `.env.example` contains placeholders only.

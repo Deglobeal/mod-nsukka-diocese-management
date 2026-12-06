@@ -41,6 +41,10 @@ def get_chairman_navigation(
             link("Membership Status Summary", "chairman:dashboard", section="overview", fragment="membership-status-heading"),
             link("Downloads and Forms", "chairman:dashboard", section="overview", fragment="download-centre"),
         ]},
+        {"label": "Attendance Management", "icon": "◉", "items": [
+            link("Attendance Dashboard", "attendance:dashboard"),
+            link("Create Attendance Record", "attendance:event-create"),
+        ]},
         {"label": "Card Management", "icon": "▣", "items": (
             [link("Membership Cards", "identity_cards_web:dashboard", active_path="membership-cards")]
             if can_manage_cards else []

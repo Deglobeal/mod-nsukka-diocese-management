@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Attendance Management | M.O.D. Nsukka Diocese{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}">{% endblock %}
+{% block content %}
+<section class="attendance-shell">
+    <header class="attendance-heading">
+        <div><p class="attendance-eyebrow">M.O.D. NSUKKA DIOCESE</p><h1>Attendance Management</h1><p>Manage meetings, ceremonies, training and camping within your assigned organizational scope.</p></div>
+        <div class="attendance-actions"><a class="attendance-button" href="{% url 'attendance:event-create' %}">Create Attendance Record</a><a class="attendance-button attendance-button-secondary" href="{% url 'attendance:event-type-create' %}">Add custom event type</a></div>
+    </header>
+    <nav class="attendance-links"><a href="{% url 'attendance:member-history' %}">My attendance history</a></nav>
+    {% if messages %}<ul class="attendance-messages">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}
+    <form method="get" class="attendance-filters">
+        <label>Search <input name="q" value="{{ filters.q }}" placeholder="Event name"></label>
+        <label>Type <select name="type"><option value="">All types</option>{% for type in event_types %}<option value="{{ type.slug }}" {% if filters.type == type.slug %}selected{% endif %}>{{ type.name }}</option>{% endfor %}</select></label>
+        <label>Status <select name="status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label>From <input type="date" name="from" value="{{ filters.from }}"></label><label>To <input type="date" name="to" value="{{ filters.to }}"></label>
+        <button class="attendance-button attendance-button-secondary">Filter</button>
+    </form>
+    <div class="attendance-events">
+        {% for row in event_rows %}
+        <article class="attendance-event-card">
+            <div class="attendance-event-card-top"><span class="attendance-pill">{{ row.event.event_type.name }}</span><span class="attendance-pill status-{{ row.event.status }}">{{ row.event.get_status_display }}</span>{% if row.camp %}<span class="attendance-pill">Camping</span>{% endif %}</div>
+            <h2><a href="{% url 'attendance:event-detail' row.event.pk %}">{{ row.event.name }}</a></h2>
+            <p>{{ row.event.starts_at|date:"D, j M Y · H:i" }} · {{ row.event.get_scope_label }}</p>
+            {% if row.assigned_sessions %}<ul>{% for session in row.assigned_sessions %}<li><a href="{% url 'attendance:session-scanner' row.event.pk session.pk %}">{{ session.name }} scanner</a></li>{% endfor %}</ul>{% endif %}
+            <div class="attendance-stats"><span><b>{{ row.checked_in }}</b> checked in</span><span><b>{{ row.present }}</b> present</span><span><b>{{ row.registered }}</b> registered</span>{% if row.camp %}<span><b>{{ row.overdue_returns }}</b> overdue returns</span>{% endif %}</div>
+        </article>
+        {% empty %}<div class="attendance-empty"><h2>No attendance events found</h2><p>Create a record or adjust the filters. Your account only sees events in its assigned scope and events you operate.</p><a class="attendance-button" href="{% url 'attendance:event-create' %}">Create Attendance Record</a></div>{% endfor %}
+    </div>
+</section>
+{% endblock %}

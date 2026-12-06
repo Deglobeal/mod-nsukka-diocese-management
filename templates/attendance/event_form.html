@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ heading }} | Attendance Management{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}">{% endblock %}
+{% block content %}
+<section class="attendance-shell attendance-form-shell">
+    <a class="attendance-back" href="{% if event %}{% url 'attendance:event-detail' event.pk %}{% else %}{% url 'attendance:dashboard' %}{% endif %}">← Back to Attendance Management</a>
+    <header class="attendance-heading"><div><p class="attendance-eyebrow">ATTENDANCE MANAGEMENT</p><h1>{{ heading }}</h1><p>Choose the event type and organizational scope. Attendance permissions remain separate from the diocesan events manager.</p></div></header>
+    <form method="post" class="attendance-form">{% csrf_token %}
+        {% if form.non_field_errors %}<div class="attendance-errors">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}<div class="attendance-field{% if field.errors %} has-error{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="attendance-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+        <div class="attendance-form-actions"><button class="attendance-button">Save attendance event</button><a class="attendance-button attendance-button-secondary" href="{% url 'attendance:dashboard' %}">Cancel</a></div>
+    </form>
+</section>
+{% endblock %}

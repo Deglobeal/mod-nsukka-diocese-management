@@ -711,7 +711,7 @@ class ChairmanCommandDashboardTests(TestCase):
             [item["label"] for item in response.context["chairman_navigation"]],
             [
                 "Dashboard", "Management System", "Verification & Review",
-                "Organization Management", "Report Analysis", "Card Management",
+                "Organization Management", "Report Analysis", "Attendance Management", "Card Management",
                 "Notification", "Finance & Dues", "Settings", "Audit Logs",
                 "Help & Support", "Complaints & Reports",
             ],
@@ -864,7 +864,7 @@ class ChairmanCommandDashboardTests(TestCase):
         self.client.force_login(self.chairman)
         expected = [
             "Dashboard", "Management System", "Verification & Review",
-            "Organization Management", "Report Analysis", "Card Management",
+            "Organization Management", "Report Analysis", "Attendance Management", "Card Management",
             "Events Management",
             "Notification", "Finance & Dues", "Settings", "Audit Logs",
             "Help & Support", "Complaints & Reports",

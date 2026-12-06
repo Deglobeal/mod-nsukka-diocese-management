@@ -16,6 +16,7 @@ def admin_navigation(request):
         return {"admin_navigation": {}}
 
     assignments = OfficeAssignment.objects.filter(user=user, is_active=True)
+    has_attendance_assignment = assignments.exists()
     has_parish_review = assignments.filter(
         role=OfficeAssignment.Role.PARISH_ADMIN,
     ).exists()
@@ -46,5 +47,6 @@ def admin_navigation(request):
             "chairman_dashboard": has_diocese_assignment,
             "membership_identities": has_single_diocese_assignment,
             "membership_cards": has_single_diocese_assignment,
+            "attendance_management": has_attendance_assignment,
         }
     }
