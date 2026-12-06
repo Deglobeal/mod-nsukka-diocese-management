@@ -18,12 +18,15 @@ Run due event publication and completion locally or from a scheduler with:
 python manage.py publish_due_diocesan_events
 ```
 
-The Vercel cron endpoint is `/cron/diocesan-events/`. It requires the existing
-`CRON_SECRET` environment variable and runs once per minute as configured in
-`vercel.json`. The hosting plan must support a per-minute cron frequency for
-scheduled events to publish close to their configured time. If it does not,
-use a scheduler that can call the authenticated endpoint at least once per
-minute.
+The authenticated endpoint is `/cron/diocesan-events/`. Vercel Hobby cron jobs
+are limited to daily schedules, so event publication runs through the GitHub
+Actions workflow `.github/workflows/diocesan-event-cron.yml` every five minutes.
+Add a repository Actions secret named `CRON_SECRET` with the same value as the
+Vercel environment variable. GitHub scheduled runs execute from the default
+branch and may be delayed during periods of high Actions load. The endpoint can
+also be run manually from the Actions tab.
+
+The existing daily email outbox job remains configured in `vercel.json`.
 
 The homepage showcase and public events pages currently use published event
 records. The application does not have a public announcement publishing
