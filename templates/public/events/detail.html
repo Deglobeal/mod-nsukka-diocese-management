@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static event_markdown %}
+
+{% block title %}{{ event.title }} | M.O.D. Nsukka Diocese{% endblock %}
+{% block meta_description %}{{ event.short_description }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-events.css' %}?v=20261206-3">{% endblock %}
+{% block content %}
+<header class="public-events-header">
+    <a href="{% url 'public_home' %}">M.O.D. Nsukka Diocese</a>
+    <nav aria-label="Public events navigation"><a href="{% url 'public_home' %}">Home</a><a href="{% url 'public_events:event-list' %}">Events</a></nav>
+</header>
+<main class="public-events-main public-event-detail">
+    <p class="public-event-card__category">{{ event.get_category_display }} · {{ event.get_status_display }}</p>
+    <h1>{{ event.title }}</h1>
+    <p class="public-event-detail__summary">{{ event.short_description }}</p>
+    {% if event.poster %}<button class="public-event-image-trigger public-event-image-trigger--poster" type="button" data-image-lightbox-src="{% url 'public_events:event-poster' event.slug %}" data-image-lightbox-alt="Event poster for {{ event.title }}" aria-label="View event poster full size"><img class="public-event-detail__poster" src="{% url 'public_events:event-poster' event.slug %}" alt="Event poster for {{ event.title }}"></button>{% endif %}
+    <dl class="public-event-facts">
+        <div><dt>Starts</dt><dd><time datetime="{{ event.starts_at|date:'c' }}">{{ event.starts_at|date:"l, F j, Y · H:i" }}</time></dd></div>
+        <div><dt>Ends</dt><dd><time datetime="{{ event.ends_at|date:'c' }}">{{ event.ends_at|date:"l, F j, Y · H:i" }}</time></dd></div>
+        {% if event.venue_name %}<div><dt>Venue</dt><dd>{{ event.venue_name }}</dd></div>{% endif %}
+        {% if event.venue_address %}<div><dt>Location</dt><dd>{{ event.venue_address }}</dd></div>{% endif %}
+        {% if event.registration_required and event.registration_url %}<div><dt>Registration deadline</dt><dd>{% if event.registration_deadline %}{{ event.registration_deadline|date:"M j, Y · H:i" }}{% else %}See registration information{% endif %}</dd></div>{% endif %}
+        {% if event.contact_email or event.contact_phone %}<div><dt>Official contact</dt><dd>{% if event.contact_email %}<a href="mailto:{{ event.contact_email }}">{{ event.contact_email }}</a>{% endif %}{% if event.contact_phone %} · <a href="tel:{{ event.contact_phone }}">{{ event.contact_phone }}</a>{% endif %}</dd></div>{% endif %}
+    </dl>
+    <section class="public-event-description" aria-labelledby="public-event-description-heading">
+        <h2 id="public-event-description-heading">About this event</h2>
+        {{ event.description|event_markdown }}
+    </section>
+    {% if event.directions %}<section><h2>Directions</h2>{{ event.directions|linebreaksbr }}</section>{% endif %}
+    {% if event.registration_required and event.registration_url %}
+        <a class="public-event-register" href="{{ event.registration_url }}" rel="noopener noreferrer">Registration information <span aria-hidden="true">↗</span></a>
+    {% endif %}
+    {% if event_gallery %}
+        <section class="public-event-gallery" aria-labelledby="public-event-gallery-heading">
+            <h2 id="public-event-gallery-heading">Event photographs</h2>
+            <div>{% for image in event_gallery %}<button class="public-event-image-trigger" type="button" data-image-lightbox-src="{% url 'public_events:event-image' event.slug image.pk %}" data-image-lightbox-alt="{{ image.caption|default:event.title }}" aria-label="View photograph full size"><img src="{% url 'public_events:event-image' event.slug image.pk %}" alt="{{ image.caption|default:event.title }}" loading="lazy"></button>{% endfor %}</div>
+        </section>
+    {% endif %}
+    <p><a href="{% url 'public_events:event-list' %}">← Back to events</a></p>
+</main>
+<dialog class="public-event-lightbox" data-event-lightbox aria-label="Full size event image">
+    <button class="public-event-lightbox__close" type="button" data-lightbox-close aria-label="Close full size image">×</button>
+    <img data-lightbox-image alt="">
+</dialog>
+<script src="{% static 'js/pages/event-image-lightbox.js' %}?v=20261206-2" defer></script>
+{% endblock %}

@@ -11,19 +11,9 @@ from apps.organizations.models import Diocese
 from apps.verification.models import MembershipApplication
 
 
-@require_GET
-def public_membership_profile(request, verification_token):
-    card = MembershipCard.objects.select_related(
-            "member__parish__deanery__diocese",
-            "member__deanery__diocese",
-            "member__station",
-        ).filter(verification_token=verification_token).first()
-    if card is None:
-        return render(request, "identity_cards/public_membership_unavailable.html", {
-            "title": "Member not verified",
-            "message": "This membership identity could not be verified. Contact the Diocese if you believe this is an error.",
-        }, status=404)
-    member = card.member
+def build_public_membership_profile_context(
+    *, member, card=None, verification_token=None
+):
     application = (
         MembershipApplication.objects.filter(member=member)
         .order_by("-submitted_at", "-pk")
@@ -32,7 +22,8 @@ def public_membership_profile(request, verification_token):
     identity = MembershipIdentity.objects.filter(member=member).first()
     active_identity = resolve_active_official_identity(member)
     card_matches_current_identity = bool(
-        active_identity
+        card
+        and active_identity
         and card.official_membership_id == active_identity.official_membership_id
     )
     approved = bool(
@@ -47,13 +38,19 @@ def public_membership_profile(request, verification_token):
         status_key, status_label, status_symbol = "rejected", "NOT APPROVED", "!"
     elif not approved or member.status == Member.Status.PENDING_REVIEW:
         status_key, status_label, status_symbol = "pending", "PENDING APPROVAL", "◷"
-    elif card.status == MembershipCard.Status.SUSPENDED:
+    elif card and card.status == MembershipCard.Status.SUSPENDED:
         status_key, status_label, status_symbol = "suspended", "MEMBERSHIP CARD SUSPENDED", "×"
     elif (
-        card.status != MembershipCard.Status.ACTIVE
-        or member.status != Member.Status.ACTIVE
+        member.status != Member.Status.ACTIVE
         or identity is None
-        or not card_matches_current_identity
+        or active_identity is None
+        or (
+            card is not None
+            and (
+                card.status != MembershipCard.Status.ACTIVE
+                or not card_matches_current_identity
+            )
+        )
     ):
         status_key, status_label, status_symbol = "revoked", "REVOKED MEMBERSHIP", "!"
     else:
@@ -72,35 +69,64 @@ def public_membership_profile(request, verification_token):
         else member.deanery.name if member.deanery_id
         else ""
     )
+    show_photo = bool(
+        card
+        and verification_token
+        and card.status == MembershipCard.Status.ACTIVE
+        and member.status == Member.Status.ACTIVE
+        and approved
+        and application.passport_photo
+    )
 
+    return {
+        "member_name": member.full_name,
+        "parish_name": parish_name,
+        "deanery_name": deanery_name,
+        "membership_id": identity.official_membership_id if identity else "",
+        "uniform_id": identity.uniform_id if identity else "",
+        "membership_category": (
+            application.get_category_display()
+            if application and application.category
+            else ""
+        ),
+        "rank": application.current_rank if application else "",
+        "photo_url": (
+            reverse(
+                "identity_cards_web:public-membership-photo",
+                kwargs={"verification_token": verification_token},
+            )
+            if show_photo
+            else ""
+        ),
+        "diocese_name": diocese_name or "Nsukka Diocese",
+        "status_key": status_key,
+        "status_label": status_label,
+        "status_symbol": status_symbol,
+        "verified_at": timezone.localtime(),
+        "is_approved": approved,
+    }
+
+
+@require_GET
+def public_membership_profile(request, verification_token):
+    card = MembershipCard.objects.select_related(
+            "member__parish__deanery__diocese",
+            "member__deanery__diocese",
+            "member__station",
+        ).filter(verification_token=verification_token).first()
+    if card is None:
+        return render(request, "identity_cards/public_membership_unavailable.html", {
+            "title": "Member not verified",
+            "message": "This membership identity could not be verified. Contact the Diocese if you believe this is an error.",
+        }, status=404)
     return render(
         request,
         "identity_cards/public_membership_profile.html",
-        {
-            "member_name": member.full_name,
-            "parish_name": parish_name,
-            "deanery_name": deanery_name,
-            "membership_id": (
-                identity.official_membership_id if identity else ""
-            ),
-            "uniform_id": identity.uniform_id if identity else "",
-            "membership_category": (
-                application.get_category_display()
-                if application and application.category
-                else ""
-            ),
-            "rank": application.current_rank if application else "",
-            "photo_url": (
-                reverse("identity_cards_web:public-membership-photo", kwargs={"verification_token": verification_token})
-                if application and application.passport_photo else ""
-            ),
-            "diocese_name": diocese_name or "Nsukka Diocese",
-            "status_key": status_key,
-            "status_label": status_label,
-            "status_symbol": status_symbol,
-            "verified_at": timezone.localtime(),
-            "is_approved": approved,
-        },
+        build_public_membership_profile_context(
+            member=card.member,
+            card=card,
+            verification_token=verification_token,
+        ),
         status=200,
     )
 

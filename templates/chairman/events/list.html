@@ -1,0 +1,67 @@
+{% extends "chairman/layout.html" %}
+
+{% block dashboard_content %}
+<section class="chairman-panel event-management-panel" aria-labelledby="all-events-heading">
+    <header class="chairman-panel__heading">
+        <div>
+            <p class="chairman-panel__eyebrow">EVENT REGISTER</p>
+            <h2 id="all-events-heading">All Events</h2>
+            <p>Search and filter official diocesan event records.</p>
+        </div>
+        <a class="event-action-link" href="{% url 'chairman:event-create' %}">Create new event</a>
+    </header>
+
+    <form class="event-filter-form" method="get" role="search">
+        <label>
+            <span>Search events</span>
+            <input type="search" name="q" value="{{ search_query }}" maxlength="100" placeholder="Title, venue or department">
+        </label>
+        <label>
+            <span>Status</span>
+            <select name="status">
+                <option value="">All statuses</option>
+                {% for value, label in event_statuses %}
+                    <option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button type="submit">Apply filters</button>
+    </form>
+
+    <div class="event-table-wrap">
+        <table class="event-management-table">
+            <thead>
+                <tr><th scope="col">Event</th><th scope="col">Date</th><th scope="col">Venue</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody>
+                {% for event in events_page %}
+                    <tr>
+                        <th scope="row">
+                            <a href="{% url 'chairman:event-detail' event.pk %}">{{ event.title }}</a>
+                            <small>{{ event.get_category_display }}</small>
+                        </th>
+                        <td>{{ event.starts_at|date:"M j, Y · H:i" }}</td>
+                        <td>{{ event.venue_name|default:"Not specified" }}</td>
+                        <td><span class="event-status event-status--{{ event.status }}">{{ event.get_status_display }}</span></td>
+                        <td><a href="{% url 'chairman:event-edit' event.pk %}">Edit</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5">No events match these filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if events_page.paginator.num_pages > 1 %}
+        <nav class="event-pagination" aria-label="Event pages">
+            {% if events_page.has_previous %}
+                <a href="?q={{ search_query|urlencode }}&status={{ status_filter|urlencode }}&page={{ events_page.previous_page_number }}">Previous</a>
+            {% endif %}
+            <span>Page {{ events_page.number }} of {{ events_page.paginator.num_pages }}</span>
+            {% if events_page.has_next %}
+                <a href="?q={{ search_query|urlencode }}&status={{ status_filter|urlencode }}&page={{ events_page.next_page_number }}">Next</a>
+            {% endif %}
+        </nav>
+    {% endif %}
+</section>
+{% endblock %}

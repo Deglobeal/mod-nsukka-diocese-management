@@ -112,6 +112,7 @@ class MembershipVerificationAPITests(TestCase):
         )
 
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.url = "/api/identity-cards/verify/"
 
@@ -146,12 +147,127 @@ class MembershipVerificationAPITests(TestCase):
             response.data["uniform_id"],
             self.card.uniform_id,
         )
+        self.assertEqual(
+            response.data["official_membership_id"],
+            self.member_identity.official_membership_id,
+        )
+
+    def test_browser_verification_by_membership_and_uniform_id_renders_same_profile(self):
+        application = self.member.membership_applications.get()
+        application.passport_photo = "member-photos/verification-test.jpg"
+        application.save(update_fields=("passport_photo",))
+
+        for identifier in (
+            self.member_identity.official_membership_id,
+            self.member_identity.uniform_id.lower(),
+            str(self.card.verification_token),
+        ):
+            with self.subTest(identifier=identifier):
+                response = self.client.get(
+                    self.url,
+                    {"identifier": identifier},
+                    HTTP_ACCEPT="text/html",
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response["Content-Type"].startswith("text/html"))
+                self.assertTemplateUsed(
+                    response,
+                    "identity_cards/public_membership_profile.html",
+                )
+                self.assertContains(response, "Ada Ngozi Okafor")
+                self.assertContains(
+                    response,
+                    self.member_identity.official_membership_id,
+                )
+                photo_url = reverse(
+                    "identity_cards_web:public-membership-photo",
+                    kwargs={"verification_token": self.card.verification_token},
+                )
+                if identifier == str(self.card.verification_token):
+                    self.assertContains(response, photo_url)
+                else:
+                    self.assertNotContains(response, photo_url)
+
+    def test_browser_verification_resolves_chairman_office_id_to_personal_profile(self):
+        personal_id = "MOD036/CHAIR/P001/000001"
+        reserved_office_id = ReservedOffice.objects.get(
+            diocese=self.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        ).official_identifier
+        identity = MembershipIdentity.objects.create(
+            member=self.current_chairman,
+            official_membership_id=personal_id,
+            uniform_id="CH123456",
+        )
+        MembershipApplication.objects.create(
+            member=self.current_chairman,
+            stage=MembershipApplication.Stage.APPROVED,
+            final_decision_at=timezone.now(),
+        )
+        card = MembershipCard.objects.create(
+            member=self.current_chairman,
+            official_membership_id=reserved_office_id,
+            uniform_id=identity.uniform_id,
+            issued_by=self.issuer,
+        )
+
+        response = self.client.get(
+            self.url,
+            {"identifier": reserved_office_id},
+            HTTP_ACCEPT="text/html",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "identity_cards/public_membership_profile.html")
+        self.assertContains(response, "Current Chairman")
+        self.assertContains(response, personal_id)
+        self.assertNotContains(response, reserved_office_id)
+        uniform_response = self.client.get(
+            self.url,
+            {"identifier": card.uniform_id},
+            HTTP_ACCEPT="text/html",
+        )
+        self.assertEqual(uniform_response.status_code, 200)
+        self.assertContains(uniform_response, personal_id)
+
+    def test_browser_verification_displays_invalid_and_missing_identifier_results(self):
+        missing_response = self.client.get(
+            self.url,
+            HTTP_ACCEPT="text/html",
+        )
+        self.assertEqual(missing_response.status_code, 400)
+        self.assertTemplateUsed(
+            missing_response,
+            "identity_cards/public_membership_unavailable.html",
+        )
+        self.assertContains(
+            missing_response,
+            "Membership identifier required",
+            status_code=400,
+        )
+
+        invalid_response = self.client.get(
+            self.url,
+            {"identifier": "NOT-A-MEMBERSHIP"},
+            HTTP_ACCEPT="text/html",
+        )
+        self.assertEqual(invalid_response.status_code, 404)
+        self.assertTemplateUsed(
+            invalid_response,
+            "identity_cards/public_membership_unavailable.html",
+        )
+        self.assertContains(
+            invalid_response,
+            "Member not verified",
+            status_code=404,
+        )
 
     def test_front_card_qr_opens_rendered_public_profile_using_permanent_id(self):
         application = self.member.membership_applications.get()
         application.email = "private-applicant@example.test"
         application.phone_number = "+2348000000000"
         application.public_reference = "INTERNAL-APPLICATION-REFERENCE"
+        application.residential_address = "12 Private Street, Nsukka"
         application.blood_group = "O+"
         application.genotype = "AA"
         application.allergies_medications = "Application-only medical detail"
@@ -159,6 +275,7 @@ class MembershipVerificationAPITests(TestCase):
             "email",
             "phone_number",
             "public_reference",
+            "residential_address",
             "blood_group",
             "genotype",
             "allergies_medications",
@@ -191,11 +308,39 @@ class MembershipVerificationAPITests(TestCase):
             "private-applicant@example.test",
             "+2348000000000",
             "INTERNAL-APPLICATION-REFERENCE",
+            "12 Private Street, Nsukka",
             "Application-only medical detail",
             "+2348111111111",
         ):
             with self.subTest(private_value=private_value):
                 self.assertNotContains(response, private_value)
+
+        for identifier in (
+            self.member_identity.official_membership_id,
+            self.member_identity.uniform_id,
+        ):
+            with self.subTest(public_identifier=identifier):
+                public_response = self.client.get(
+                    self.url,
+                    {"identifier": identifier},
+                    HTTP_ACCEPT="text/html",
+                )
+                self.assertEqual(public_response.status_code, 200)
+                self.assertContains(
+                    public_response,
+                    self.member_identity.official_membership_id,
+                )
+                for private_value in (
+                    "private-applicant@example.test",
+                    "+2348000000000",
+                    "INTERNAL-APPLICATION-REFERENCE",
+                    "12 Private Street, Nsukka",
+                    "Application-only medical detail",
+                    "+2348111111111",
+                    "Private allergy",
+                ):
+                    with self.subTest(private_value=private_value):
+                        self.assertNotContains(public_response, private_value)
 
     def test_public_profile_never_uses_reserved_office_id_as_personal_id(self):
         personal_id = "MOD036/CHAIR/P001/000001"
@@ -235,13 +380,37 @@ class MembershipVerificationAPITests(TestCase):
         self.member.status = Member.Status.SUSPENDED
         self.member.save(update_fields=("status",))
         self.assertContains(self.client.get(profile_url), "SUSPENDED MEMBER")
+        self.assertContains(
+            self.client.get(
+                self.url,
+                {"identifier": self.member_identity.official_membership_id},
+                HTTP_ACCEPT="text/html",
+            ),
+            "SUSPENDED MEMBER",
+        )
         self.member.status = Member.Status.PENDING_REVIEW
         self.member.save(update_fields=("status",))
         self.assertContains(self.client.get(profile_url), "PENDING APPROVAL")
+        self.assertContains(
+            self.client.get(
+                self.url,
+                {"identifier": self.member_identity.uniform_id},
+                HTTP_ACCEPT="text/html",
+            ),
+            "PENDING APPROVAL",
+        )
         application = self.member.membership_applications.first()
         application.stage = MembershipApplication.Stage.REJECTED
         application.save(update_fields=("stage",))
         self.assertContains(self.client.get(profile_url), "NOT APPROVED")
+        self.assertContains(
+            self.client.get(
+                self.url,
+                {"identifier": self.member_identity.official_membership_id},
+                HTTP_ACCEPT="text/html",
+            ),
+            "NOT APPROVED",
+        )
         application.stage = MembershipApplication.Stage.APPROVED
         application.save(update_fields=("stage",))
         self.member.status = Member.Status.ACTIVE
@@ -252,9 +421,41 @@ class MembershipVerificationAPITests(TestCase):
             self.client.get(profile_url),
             "MEMBERSHIP CARD SUSPENDED",
         )
+        self.assertContains(
+            self.client.get(
+                self.url,
+                {"identifier": str(self.card.verification_token)},
+                HTTP_ACCEPT="text/html",
+            ),
+            "MEMBERSHIP CARD SUSPENDED",
+        )
+        self.assertContains(
+            self.client.get(
+                self.url,
+                {"identifier": self.card.uniform_id},
+                HTTP_ACCEPT="text/html",
+            ),
+            "MEMBERSHIP CARD SUSPENDED",
+        )
         self.card.status = MembershipCard.Status.REVOKED
         self.card.save(update_fields=("status",))
         self.assertContains(self.client.get(profile_url), "REVOKED MEMBERSHIP")
+        self.assertContains(
+            self.client.get(
+                self.url,
+                {"identifier": str(self.card.verification_token)},
+                HTTP_ACCEPT="text/html",
+            ),
+            "REVOKED MEMBERSHIP",
+        )
+        self.assertContains(
+            self.client.get(
+                self.url,
+                {"identifier": self.member_identity.official_membership_id},
+                HTTP_ACCEPT="text/html",
+            ),
+            "REVOKED MEMBERSHIP",
+        )
 
     def test_unknown_front_token_renders_not_verified_page(self):
         import uuid

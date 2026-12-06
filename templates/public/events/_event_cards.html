@@ -1,0 +1,19 @@
+{% for event in displayed_events %}
+    <article class="public-event-card">
+        {% if event.poster %}
+            <a href="{% url 'public_events:event-detail' event.slug %}" tabindex="-1" aria-hidden="true">
+                <img src="{% url 'public_events:event-poster' event.slug %}" alt="" loading="lazy">
+            </a>
+        {% endif %}
+        <div>
+            <p class="public-event-card__category">{{ event.get_category_display }}</p>
+            <h3><a href="{% url 'public_events:event-detail' event.slug %}">{{ event.title }}</a></h3>
+            <p>{{ event.short_description }}</p>
+            <p class="public-event-card__date">{{ event.starts_at|date:"M j, Y · H:i" }}</p>
+            {% if event.venue_name %}<p>{{ event.venue_name }}</p>{% endif %}
+            <a class="public-event-link" href="{% url 'public_events:event-detail' event.slug %}">Event details <span aria-hidden="true">→</span></a>
+        </div>
+    </article>
+{% empty %}
+    <p class="public-events-empty">There are no events in this section.</p>
+{% endfor %}

@@ -2,6 +2,9 @@ from django.core.paginator import Paginator
 from django.db.models import Count, OuterRef, Q, Subquery
 
 from apps.chairman.selectors.activity import get_recent_audit_activity
+from apps.chairman.services.diocesan_event_authorization import (
+    get_active_diocesan_chairman_appointment,
+)
 from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import (
     MembershipCard,
@@ -60,6 +63,11 @@ def get_chairman_shell_data(*, diocese_ids, user=None):
     )
     has_identity_assignment = False
     can_manage_membership_cards = False
+    can_manage_diocesan_events = False
+    if user is not None:
+        can_manage_diocesan_events = (
+            get_active_diocesan_chairman_appointment(user) is not None
+        )
     if user is not None:
         assignments = OfficeAssignment.objects.filter(
             user=user,
@@ -93,6 +101,7 @@ def get_chairman_shell_data(*, diocese_ids, user=None):
     return {
         "has_single_diocese_assignment": has_identity_assignment,
         "can_manage_membership_cards": can_manage_membership_cards,
+        "can_manage_diocesan_events": can_manage_diocesan_events,
         "dashboard_scopes": list(
             Diocese.objects.filter(pk__in=diocese_ids)
             .order_by("name")

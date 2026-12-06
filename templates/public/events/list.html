@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Public Events | M.O.D. Nsukka Diocese{% endblock %}
+{% block meta_description %}Official upcoming, ongoing and past M.O.D. events in the Catholic Diocese of Nsukka.{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-events.css' %}">{% endblock %}
+{% block content %}
+<header class="public-events-header">
+    <a href="{% url 'public_home' %}">M.O.D. Nsukka Diocese</a>
+    <nav aria-label="Public events navigation"><a href="{% url 'public_home' %}">Home</a><a href="{% url 'public_events:event-list' %}" aria-current="page">Events</a></nav>
+</header>
+<main class="public-events-main">
+    <section class="public-events-intro">
+        <p>OFFICIAL DIOCESAN ACTIVITIES</p>
+        <h1>Events</h1>
+        <p>Public events and activities organized by the Man of Order and Discipline Movement of Nigeria, Nsukka Diocese.</p>
+    </section>
+    {% for section_title, section_key, events in event_sections %}
+        {% if not selected_section or selected_section == section_key %}
+        <section class="public-event-section" aria-labelledby="events-{{ section_key }}">
+            <header><h2 id="events-{{ section_key }}">{{ section_title }}</h2></header>
+            <div class="public-event-grid">
+                {% if selected_section == section_key %}
+                    {% with displayed_events=event_page %}
+                        {% include "public/events/_event_cards.html" %}
+                    {% endwith %}
+                {% else %}
+                    {% with displayed_events=events %}
+                        {% include "public/events/_event_cards.html" %}
+                    {% endwith %}
+                {% endif %}
+            </div>
+            {% if not selected_section %}
+                <a class="public-event-link public-event-section__all" href="?section={{ section_key }}">View all {{ section_title|lower }} <span aria-hidden="true">→</span></a>
+            {% elif selected_section == section_key and event_page.paginator.num_pages > 1 %}
+                <nav class="event-pagination" aria-label="{{ section_title }} pages">
+                    {% if event_page.has_previous %}<a href="?section={{ section_key }}&page={{ event_page.previous_page_number }}">Previous</a>{% endif %}
+                    <span>Page {{ event_page.number }} of {{ event_page.paginator.num_pages }}</span>
+                    {% if event_page.has_next %}<a href="?section={{ section_key }}&page={{ event_page.next_page_number }}">Next</a>{% endif %}
+                </nav>
+            {% endif %}
+            {% if selected_section == section_key %}<p><a href="{% url 'public_events:event-list' %}">Back to events overview</a></p>{% endif %}
+        </section>
+        {% endif %}
+    {% endfor %}
+</main>
+{% endblock %}

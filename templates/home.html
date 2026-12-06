@@ -2,16 +2,18 @@
 {% load static %}
 
 {% block title %}M.O.D. Nsukka Diocese | Man of Order and Discipline{% endblock %}
+{% block meta_description %}Learn about M.O.D. Nsukka Diocese, explore its membership categories and organizational structure, contact the Diocese, or verify a membership identity through the public service.{% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/home.css' %}?v=20261203">
-
+<link rel="stylesheet" href="{% static 'css/pages/home.css' %}?v=20261206-audit1">
+<link rel="stylesheet" href="{% static 'css/components/public-home-hero.css' %}?v=20261206">
 {% endblock %}
 
 {% block content %}
+<a class="home-skip-link" href="#about">Skip to page content</a>
 <header class="home-header">
     <a class="home-brand" href="{% url 'public_home' %}" aria-label="M.O.D. Nsukka Diocese home">
-        <span class="home-brand-mark" aria-hidden="true">M</span>
+        <img class="home-brand-logo" src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="44" height="44">
         <span class="home-brand-copy">
             <strong>M.O.D.</strong>
             <span>NSUKKA DIOCESE</span>
@@ -22,32 +24,46 @@
         <a href="#about">About</a>
         <a href="#structure">Structure</a>
         <a href="#membership">Membership</a>
-        <a href="{% url 'members:communication_settings' %}">Communication settings</a>
+        <a href="#verification">Verify membership</a>
+        <a href="{% url 'public_events:event-list' %}">Events</a>
+        <a href="#updates">Updates</a>
+        <a href="#contact">Contact</a>
         <a class="home-nav-login" href="{% url 'accounts:login' %}">Staff sign in</a>
         <a class="home-nav-register" href="{% url 'members:register' %}">Join the movement <span aria-hidden="true">↗</span></a>
     </nav>
 </header>
 
-{% url 'members:register' as membership_url %}
-{% url 'accounts:login' as staff_login_url %}
-{% include "components/hero.html" with eyebrow="MAN OF ORDER AND DISCIPLINE MOVEMENT OF NIGERIA" title_line_one="Order in our lives." title_line_two="Discipline in our service." description="Welcome to M.O.D. Nsukka Diocese — a community committed to order, discipline, service and responsible membership within the Catholic diocesan structure." primary_url=membership_url primary_label="Apply for membership" secondary_url="#about" secondary_label="Discover M.O.D." note="Membership applications are reviewed through the appropriate diocesan structure." show_emblem=True bottom_left="FAITHFUL SERVICE" bottom_right="RESPONSIBLE MEMBERSHIP" %}
+{% include "public/partials/_hero.html" %}
+
+<section class="home-statistics" aria-labelledby="home-statistics-title">
+    <h2 class="visually-hidden" id="home-statistics-title">Current membership and organization figures</h2>
+    <div class="home-statistics-grid">
+        {% for statistic in public_statistics %}
+        <div class="home-statistic">
+            <span class="home-statistic-value">{{ statistic.value }}</span>
+            <span class="home-statistic-label">{{ statistic.label }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="home-statistics-note">Figures reflect currently active membership and organization records.</p>
+</section>
 
 <section class="home-about home-section" id="about">
     <div class="home-section-label"><span>01</span> ABOUT THE MOVEMENT</div>
     <div class="home-about-grid">
         <div>
-            <h2>A community built on <span>order and discipline.</span></h2>
+            <h2>Faithful service, formed by <span>order and discipline.</span></h2>
         </div>
         <div class="home-about-copy">
             <p>
-                The Man of Order and Discipline Movement of Nigeria brings
-                members together around a shared commitment to discipline,
-                responsibility and service.
+                M.O.D. brings members together around a shared commitment to
+                discipline, responsibility, and service in the life of the
+                Catholic community.
             </p>
             <p>
-                This diocesan platform supports membership applications,
-                organizational coordination and access to relevant
-                membership information through an accountable process.
+                This diocesan platform supports membership applications and
+                organizational coordination through a structured,
+                accountable process.
             </p>
             <a class="home-text-link" href="{% url 'members:register' %}">
                 Begin your membership application <span aria-hidden="true">→</span>
@@ -66,30 +82,32 @@
 </section>
 
 <section class="home-structure home-section" id="structure">
-    <div class="home-section-label home-section-label-light"><span>02</span> HOW WE ARE ORGANIZED</div>
-    <div class="home-structure-heading">
-        <h2>A clear structure.<br><span>A connected community.</span></h2>
-        <p>
-            The diocesan structure connects local communities to the wider
-            diocese, with each level serving a distinct organizational role.
-        </p>
-    </div>
+    <div class="home-structure-inner">
+        <div class="home-section-label home-section-label-light"><span>02</span> HOW WE ARE ORGANIZED</div>
+        <div class="home-structure-heading">
+            <h2>A clear structure.<br><span>A connected community.</span></h2>
+            <p>
+                The diocesan structure connects local communities to the wider
+                diocese, with each level serving a distinct organizational role.
+            </p>
+        </div>
 
-    <div class="home-hierarchy" aria-label="Organization hierarchy">
-        {% for card in hierarchy %}
-        <article class="home-hierarchy-card{% if forloop.first %} home-hierarchy-diocese{% endif %}">
-            <span class="home-hierarchy-index">{{ card.level_number }}</span>
-            <span class="home-hierarchy-symbol" aria-hidden="true">{{ card.symbol }}</span>
-            <div>
-                <span class="home-hierarchy-level">{{ card.level_label }}</span>
-                <h3>{{ card.title }}</h3>
-                <p>{{ card.description }}</p>
-            </div>
-        </article>
-        {% if not forloop.last %}
-        <div class="home-hierarchy-connector" aria-hidden="true">↓</div>
-        {% endif %}
-        {% endfor %}
+        <div class="home-hierarchy" aria-label="Organization hierarchy">
+            {% for card in hierarchy %}
+            <article class="home-hierarchy-card{% if forloop.first %} home-hierarchy-diocese{% endif %}">
+                <span class="home-hierarchy-index">{{ card.level_number }}</span>
+                <span class="home-hierarchy-symbol" aria-hidden="true">{{ card.symbol }}</span>
+                <div>
+                    <span class="home-hierarchy-level">{{ card.level_label }}</span>
+                    <h3>{{ card.title }}</h3>
+                    <p>{{ card.description }}</p>
+                </div>
+            </article>
+            {% if not forloop.last %}
+            <div class="home-hierarchy-connector" aria-hidden="true">↓</div>
+            {% endif %}
+            {% endfor %}
+        </div>
     </div>
 </section>
 
@@ -111,7 +129,6 @@
         </article>
         {% endfor %}
     </div>
-
     <div class="home-ranks">
         <div>
             <span class="home-ranks-eyebrow">MEMBERSHIP RANKS</span>
@@ -121,6 +138,105 @@
             {% for rank in ranks %}<span>{{ rank.name }}</span>{% empty %}<span>No ranks have been added yet.</span>{% endfor %}
         </div>
         <p>Ranks are distinct from office assignments and leadership positions.</p>
+    </div>
+</section>
+
+<section class="home-verification home-section" id="verification" aria-labelledby="home-verification-title">
+    <div class="home-verification-copy">
+        <div class="home-section-label"><span>04</span> MEMBERSHIP VERIFICATION</div>
+        <h2 id="home-verification-title">Check a membership identity.</h2>
+        <p>
+            Search by official Membership ID or 8-character Uniform ID.
+            A card QR verification reference is also accepted.
+        </p>
+        <p class="home-privacy-note">
+            Public verification shows limited identity information only.
+            Medical information, private contact details, residential
+            addresses, complaints, and investigation records are not included.
+        </p>
+    </div>
+    <form class="home-verification-form"
+          action="{% url 'api:identity_cards:verify-membership' %}"
+          method="get"
+          target="_blank"
+          rel="noopener">
+        <label for="home-membership-identifier">Membership ID or Uniform ID</label>
+        <input id="home-membership-identifier"
+               name="identifier"
+               type="text"
+               maxlength="80"
+               autocomplete="off"
+               spellcheck="false"
+               placeholder="e.g. MOD036/001/001/000001 or MCZAWH35"
+               aria-describedby="home-verification-help"
+               required>
+        <span class="home-verification-help" id="home-verification-help">
+            You can also enter the reference from a membership card QR code.
+        </span>
+        <button class="home-button home-button-primary" type="submit">
+            Verify identity <span aria-hidden="true">↗</span>
+        </button>
+    </form>
+</section>
+
+<section class="home-updates home-section" id="updates">
+    <div class="home-section-label"><span>05</span> NEWS AND ACTIVITIES</div>
+    <div class="home-updates-heading">
+        <h2>Stay connected to <span>diocesan life.</span></h2>
+        <p>Public notices and upcoming activities will be shared here when they are published.</p>
+    </div>
+    <div class="home-updates-grid">
+        <article class="home-update-card" aria-labelledby="home-news-title">
+            <span class="home-update-kicker">NEWS &amp; ANNOUNCEMENTS</span>
+            <h3 id="home-news-title">No public announcements yet</h3>
+            <p>There are no current public announcements to display.</p>
+        </article>
+        <article class="home-update-card" id="activities" aria-labelledby="home-activities-title">
+            <span class="home-update-kicker">EVENTS &amp; ACTIVITIES</span>
+            {% if homepage_event_slides %}
+                <h3 id="home-activities-title">Upcoming Diocesan events</h3>
+                <ul class="home-activities-list">
+                    {% for event in homepage_event_slides %}
+                        <li>
+                            <a href="{% url 'public_events:event-detail' event.slug %}">
+                                <strong>{{ event.title }}</strong>
+                                <span>{{ event.starts_at|date:"D, M j, Y · H:i" }}</span>
+                                <span>{{ event.short_description }}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <a class="home-activities-all" href="{% url 'public_events:event-list' %}">View all events <span aria-hidden="true">→</span></a>
+            {% else %}
+                <h3 id="home-activities-title">No activities listed yet</h3>
+                <p>Upcoming activities will appear here after they are confirmed for public sharing.</p>
+            {% endif %}
+        </article>
+    </div>
+</section>
+
+<section class="home-contact home-section" id="contact">
+    <div class="home-contact-copy">
+        <div class="home-section-label"><span>06</span> CONTACT</div>
+        <h2>Connect with the <span>Diocese.</span></h2>
+        <p>For general enquiries, use the official diocesan contact channels below.</p>
+    </div>
+    <div class="home-contact-details">
+        <a class="home-contact-link" href="mailto:{{ public_contact.email }}">
+            <span>Email</span>
+            <strong>{{ public_contact.email }}</strong>
+        </a>
+        <a class="home-contact-link"
+           href="{{ public_contact.telegram_url }}"
+           target="_blank"
+           rel="noopener noreferrer">
+            <span>Telegram</span>
+            <strong>{{ public_contact.telegram }}</strong>
+        </a>
+        <address class="home-contact-address">
+            <span>Headquarters</span>
+            {% for line in public_contact.headquarters %}<strong>{{ line }}</strong>{% endfor %}
+        </address>
     </div>
 </section>
 
@@ -137,19 +253,28 @@
 
 <footer class="home-footer">
     <a class="home-brand home-brand-footer" href="{% url 'public_home' %}">
-        <span class="home-brand-mark" aria-hidden="true">M</span>
+        <img class="home-brand-logo" src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="40" height="40">
         <span class="home-brand-copy">
             <strong>M.O.D.</strong>
             <span>NSUKKA DIOCESE</span>
         </span>
     </a>
-    <p>Man of Order and Discipline Movement of Nigeria</p>
+    <p>Man of Order and Discipline Movement of Nigeria<br>Catholic Diocese of Nsukka</p>
     <div class="home-footer-links">
         <a href="#about">About</a>
         <a href="#structure">Structure</a>
-        <a href="{% url 'members:register' %}">Membership application</a>
+        <a href="#membership">Membership</a>
+        <a href="#verification">Verify membership</a>
+        <a href="#updates">Updates</a>
+        <a href="#contact">Contact</a>
+        <a href="{% url 'members:register' %}">Apply</a>
+        <a href="{% url 'members:communication_settings' %}">Member notification settings</a>
         <a href="{% url 'accounts:login' %}">Staff sign in</a>
     </div>
-    <span class="home-footer-copy">M.O.D. Nsukka Diocese</span>
+    <span class="home-footer-copy">M.O.D. Nsukka Diocese · Order · Discipline · Service</span>
 </footer>
+{% endblock %}
+
+{% block page_js %}
+<script src="{% static 'js/pages/public-home-hero.js' %}" defer></script>
 {% endblock %}
