@@ -86,6 +86,10 @@ SECTION_DETAILS = {
         "Audit History",
         "Immutable history of governance and membership activity in your authorized Diocese.",
     ),
+    "news": (
+        "News & Announcements",
+        "Create, schedule, publish, and review diocesan news and official notices.",
+    ),
     "events": (
         "Diocesan Events",
         "Create, schedule, publish, and review official public events.",

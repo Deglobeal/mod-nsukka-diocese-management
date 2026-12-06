@@ -1,0 +1,47 @@
+{% extends "chairman/layout.html" %}
+
+{% block dashboard_content %}
+<section class="chairman-panel event-management-panel news-management-panel" aria-labelledby="news-dashboard-heading">
+    <header class="chairman-panel__heading">
+        <div>
+            <p class="chairman-panel__eyebrow">DIOCESAN EDITORIAL REGISTER</p>
+            <h2 id="news-dashboard-heading">News &amp; Announcements</h2>
+            <p>Manage diocesan news and official notices. Published public events can also appear in the public updates feed.</p>
+        </div>
+        <a class="event-action-link" href="{% url 'chairman:news-create' %}">Create content</a>
+    </header>
+
+    <div class="news-count-grid">
+        <a href="{% url 'chairman:news-list' %}"><strong>{{ news_counts.draft|default:0 }}</strong><span>Drafts</span></a>
+        <a href="{% url 'chairman:news-list' %}?status=scheduled"><strong>{{ news_counts.scheduled|default:0 }}</strong><span>Scheduled</span></a>
+        <a href="{% url 'chairman:news-list' %}?status=published"><strong>{{ news_counts.published|default:0 }}</strong><span>Published</span></a>
+        <a href="{% url 'chairman:news-list' %}?status=unpublished"><strong>{{ news_counts.unpublished|default:0 }}</strong><span>Unpublished</span></a>
+        <a href="{% url 'chairman:news-list' %}?status=archived"><strong>{{ news_counts.archived|default:0 }}</strong><span>Archived</span></a>
+    </div>
+
+    <div class="news-management-actions">
+        <a class="event-action-link" href="{% url 'chairman:news-list' %}">Manage all content</a>
+        <a href="{% url 'public_news:list' %}">View public archive</a>
+        <a href="{% url 'chairman:event-dashboard' %}">Manage events separately</a>
+    </div>
+
+    <h3>Recently updated</h3>
+    <div class="event-table-wrap">
+        <table class="event-management-table">
+            <thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Updated</th></tr></thead>
+            <tbody>
+                {% for item in recent_news_items %}
+                <tr>
+                    <th scope="row"><a href="{% url 'chairman:news-detail' item.pk %}">{{ item.title }}</a><small>{{ item.get_category_display }}</small></th>
+                    <td>{{ item.get_content_type_display }}</td>
+                    <td><span class="event-status event-status--{{ item.status }}">{{ item.get_status_display }}</span></td>
+                    <td>{{ item.updated_at|date:"M j, Y · H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4">No news or announcements have been created yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -72,6 +72,10 @@ class DiocesanEvent(models.Model):
         max_length=255,
     )
 
+    show_in_news_feed = models.BooleanField(
+        default=True,
+        help_text="Include this public event in the News & Announcements feed.",
+    )
     registration_required = models.BooleanField(default=False)
     registration_url = models.URLField(max_length=500, blank=True)
     registration_deadline = models.DateTimeField(null=True, blank=True)

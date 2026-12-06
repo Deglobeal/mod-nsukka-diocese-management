@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.views import View
 from apps.core.services.institutional_branding import INSTITUTIONAL_BRANDING
 from apps.chairman.selectors.diocesan_events import homepage_event_slides
+from apps.chairman.selectors.diocesan_news import homepage_news_feed
 from apps.members.models import Member, Rank
 from apps.organizations.models import Deanery, Parish, Station
 
@@ -140,6 +141,7 @@ class HomeView(View):
                 },
             ),
             "homepage_event_slides": homepage_event_slides(),
+            "homepage_news_feed": homepage_news_feed(),
             "public_contact": {
                 "email": INSTITUTIONAL_BRANDING["email"],
                 "telegram": INSTITUTIONAL_BRANDING["telegram"],

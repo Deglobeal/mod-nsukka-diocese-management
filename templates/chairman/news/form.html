@@ -1,0 +1,69 @@
+{% extends "chairman/layout.html" %}
+
+{% block dashboard_content %}
+<section class="chairman-panel event-management-panel news-management-panel" aria-labelledby="news-form-heading">
+    <header class="chairman-panel__heading">
+        <div>
+            <p class="chairman-panel__eyebrow">DIOCESAN NEWS &amp; OFFICIAL NOTICES</p>
+            <h2 id="news-form-heading">{% if is_new_news_item %}Create News or Announcement{% else %}Edit News or Announcement{% endif %}</h2>
+            <p>Use plain text and the supported Markdown subset. HTML and scripts are escaped when displayed.</p>
+        </div>
+        {% if news_item %}<span class="event-status event-status--{{ news_item.status }}">{{ news_item.get_status_display }}</span>{% endif %}
+    </header>
+    {% if news_form.non_field_errors %}<div class="event-form-errors" role="alert">{{ news_form.non_field_errors }}</div>{% endif %}
+    <form class="event-form" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% for field in news_form %}
+            {% if field.name == "content_type" %}<fieldset><legend>Basic information</legend>{% endif %}
+            {% if field.name == "scheduled_publish_at" %}</fieldset><fieldset><legend>Publication settings</legend>{% endif %}
+            {% if field.name == "cover_image" %}</fieldset><fieldset><legend>Media</legend>{% endif %}
+            {% if field.name == "linked_event" %}</fieldset><fieldset><legend>Related event</legend>{% endif %}
+            {% if field.name == "cover_image" and cover_url %}
+            <figure class="event-current-poster"><img src="{{ cover_url }}" alt="Current cover image for {{ news_item.title }}"><figcaption>Current cover image</figcaption></figure>
+            {% endif %}
+            {% if field.name != "clear_cover_image" and field.name != "images" %}
+            <div class="event-form-field{% if field.errors %} has-errors{% endif %}">
+                {{ field.label_tag }}{{ field }}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {% for error in field.errors %}<p class="event-form-error">{{ error }}</p>{% endfor %}
+            </div>
+            {% endif %}
+        {% endfor %}
+        </fieldset>
+        {% if news_item and cover_url %}
+        <div class="event-form-field{% if news_form.clear_cover_image.errors %} has-errors{% endif %}">{{ news_form.clear_cover_image.label_tag }}{{ news_form.clear_cover_image }}{% for error in news_form.clear_cover_image.errors %}<p class="event-form-error">{{ error }}</p>{% endfor %}</div>
+        {% endif %}
+        <fieldset><legend>Additional photographs</legend>
+            <div class="event-form-field{% if images_form.images.errors %} has-errors{% endif %}">
+                {{ images_form.images.label_tag }}{{ images_form.images }}
+                {% if images_form.images.help_text %}<small>{{ images_form.images.help_text }}</small>{% endif %}
+                {% for error in images_form.images.errors %}<p class="event-form-error">{{ error }}</p>{% endfor %}
+            </div>
+        </fieldset>
+        {% if news_item and news_item.status == "archived" %}
+        <p>This item is archived and cannot be edited.</p>
+        {% else %}
+        <div class="event-form-actions">
+            {% if is_new_news_item or news_item.status == "draft" %}<button type="submit" name="intent" value="draft">Save draft</button>{% endif %}
+            <button type="submit" name="intent" value="save" class="event-form-actions__secondary">Save changes</button>
+            <button type="submit" name="intent" value="schedule" class="event-form-actions__secondary">Schedule publication</button>
+            {% if not news_item or news_item.status != "published" %}<button type="submit" name="intent" value="publish" class="event-form-actions__publish">Publish now</button>{% endif %}
+            <a href="{% if news_item %}{% url 'chairman:news-detail' news_item.pk %}{% else %}{% url 'chairman:news-dashboard' %}{% endif %}">Cancel</a>
+        </div>
+        {% endif %}
+    </form>
+    {% if news_gallery %}
+    <section class="event-gallery-management" aria-labelledby="news-gallery-heading">
+        <h3 id="news-gallery-heading">Current photographs</h3>
+        <div class="event-gallery-management__grid">
+        {% for image in news_gallery %}
+            <figure><img src="{% url 'chairman:news-image' news_item.pk image.pk %}" alt="{{ image.caption|default:news_item.title }}" loading="lazy">
+                {% if image.caption %}<figcaption>{{ image.caption }}</figcaption>{% endif %}
+                <form method="post" action="{% url 'chairman:news-image-remove' news_item.pk image.pk %}">{% csrf_token %}<button type="submit">Remove photograph</button></form>
+            </figure>
+        {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "chairman/layout.html" %}
+{% load event_markdown %}
+
+{% block dashboard_content %}
+<section class="chairman-panel event-management-panel news-management-panel" aria-labelledby="news-detail-heading">
+    <header class="chairman-panel__heading">
+        <div><p class="chairman-panel__eyebrow">{{ news_item.get_content_type_display|upper }} · {{ news_item.get_category_display|upper }}</p><h2 id="news-detail-heading">{{ news_item.title }}</h2><p>{{ news_item.summary }}</p></div>
+        <span class="event-status event-status--{{ news_item.status }}">{{ news_item.get_status_display }}</span>
+    </header>
+    <dl class="news-record">
+        <div><dt>Visibility</dt><dd>{{ news_item.get_visibility_display }}</dd></div>
+        <div><dt>Featured</dt><dd>{{ news_item.is_featured|yesno:"Yes,No" }}</dd></div>
+        <div><dt>Urgent</dt><dd>{{ news_item.is_urgent|yesno:"Yes,No" }}</dd></div>
+        {% if news_item.scheduled_publish_at %}<div><dt>Scheduled publication</dt><dd>{{ news_item.scheduled_publish_at|date:"M j, Y · H:i" }}</dd></div>{% endif %}
+        {% if news_item.expires_at %}<div><dt>Expires</dt><dd>{{ news_item.expires_at|date:"M j, Y · H:i" }}</dd></div>{% endif %}
+        {% if news_item.published_at %}<div><dt>Published</dt><dd>{{ news_item.published_at|date:"M j, Y · H:i" }}{% if news_item.published_by %} by {{ news_item.published_by.get_full_name|default:news_item.published_by.get_username }}{% endif %}</dd></div>{% endif %}
+        {% if news_item.linked_event %}<div><dt>Linked event</dt><dd>{{ news_item.linked_event.title }}{% if linked_event_url %} — <a href="{{ linked_event_url }}">Public event page</a>{% endif %}</dd></div>{% endif %}
+    </dl>
+    {% if cover_url %}<figure class="news-detail-cover"><img src="{{ cover_url }}" alt="Cover for {{ news_item.title }}"></figure>{% endif %}
+    <article class="news-detail-body">{{ news_item.body|event_markdown }}</article>
+    <div class="event-management-actions">
+        {% if news_item.status != "archived" %}<a class="event-action-link" href="{% url 'chairman:news-edit' news_item.pk %}">Edit content</a>{% endif %}
+        {% if news_item.status == "published" or news_item.status == "scheduled" %}
+        <form method="post" action="{% url 'chairman:news-status-action' news_item.pk 'unpublish' %}">{% csrf_token %}<button type="submit" class="event-button-secondary">Unpublish</button></form>
+        {% endif %}
+        {% if news_item.status != "published" and news_item.status != "archived" %}
+        <form method="post" action="{% url 'chairman:news-status-action' news_item.pk 'publish' %}">{% csrf_token %}<button type="submit">Publish now</button></form>
+        {% endif %}
+        {% if news_item.status != "archived" %}
+        <form method="post" action="{% url 'chairman:news-status-action' news_item.pk 'archive' %}">{% csrf_token %}<button type="submit" class="event-button-danger">Archive</button></form>
+        {% endif %}
+        {% if news_item.status == "published" and news_item.visibility == "public" %}<a href="{% url 'public_news:detail' news_item.slug %}">View public page</a>{% endif %}
+        <a href="{% url 'chairman:news-list' %}">All content</a>
+    </div>
+    {% if news_gallery %}
+    <section class="event-gallery-management"><h3>Photographs</h3><div class="event-gallery-management__grid">{% for image in news_gallery %}<figure><img src="{% url 'chairman:news-image' news_item.pk image.pk %}" alt="{{ image.caption|default:news_item.title }}">{% if image.caption %}<figcaption>{{ image.caption }}</figcaption>{% endif %}</figure>{% endfor %}</div></section>
+    {% endif %}
+    <section class="event-history" aria-labelledby="news-history-heading">
+        <h3 id="news-history-heading">Publication and change history</h3>
+        <ol>{% for item in news_history %}<li><strong>{{ item.get_action_display }}</strong><time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"M j, Y · H:i" }}</time><span>{{ item.actor_name_snapshot|default:"System" }}</span>{% if item.metadata.changed_fields %}<small>Updated: {{ item.metadata.changed_fields|join:", " }}</small>{% endif %}</li>{% empty %}<li>No history recorded.</li>{% endfor %}</ol>
+    </section>
+</section>
+{% endblock %}

@@ -70,6 +70,14 @@ class AuditEvent(models.Model):
         DIOCESAN_EVENT_UNPUBLISHED = ("event.unpublished", "Diocesan event unpublished")
         DIOCESAN_EVENT_CANCELLED = ("event.cancelled", "Diocesan event cancelled")
         DIOCESAN_EVENT_COMPLETED = ("event.completed", "Diocesan event completed")
+        DIOCESAN_NEWS_CREATED = ("news.created", "Diocesan news or announcement created")
+        DIOCESAN_NEWS_UPDATED = ("news.updated", "Diocesan news or announcement updated")
+        DIOCESAN_NEWS_SCHEDULED = ("news.scheduled", "Diocesan news or announcement scheduled")
+        DIOCESAN_NEWS_PUBLISHED = ("news.published", "Diocesan news or announcement published")
+        DIOCESAN_NEWS_UNPUBLISHED = ("news.unpublished", "Diocesan news or announcement unpublished")
+        DIOCESAN_NEWS_ARCHIVED = ("news.archived", "Diocesan news or announcement archived")
+        DIOCESAN_NEWS_EVENT_LINKED = ("news.event_linked", "Event linked to diocesan news or announcement")
+        DIOCESAN_NEWS_MEDIA_UPDATED = ("news.media_updated", "Diocesan news media updated")
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,

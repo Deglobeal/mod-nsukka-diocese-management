@@ -26,6 +26,7 @@ urlpatterns = [
         name="diocesan-event-publish-cron",
     ),
     path("events/", include("apps.chairman.public_urls")),
+    path("news/", include("apps.chairman.public_news_urls")),
     path("organizations/", include("apps.organizations.urls")),
     path("accounts/", include("apps.accounts.urls")),
     path("chairman/", include("apps.chairman.urls")),

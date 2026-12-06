@@ -159,6 +159,10 @@ class PublicHomepageContentTests(SimpleTestCase):
                 "apps.core.views.home_view.homepage_event_slides",
                 return_value=[],
             ),
+            patch(
+                "apps.core.views.home_view.homepage_news_feed",
+                return_value=[],
+            ),
         ):
             return HomeView.as_view()(request)
 

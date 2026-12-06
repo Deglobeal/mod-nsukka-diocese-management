@@ -186,10 +186,30 @@
         <p>Public notices and upcoming activities will be shared here when they are published.</p>
     </div>
     <div class="home-updates-grid">
-        <article class="home-update-card" aria-labelledby="home-news-title">
+        <article class="home-update-card home-news-card" aria-labelledby="home-news-title">
             <span class="home-update-kicker">NEWS &amp; ANNOUNCEMENTS</span>
-            <h3 id="home-news-title">No public announcements yet</h3>
-            <p>There are no current public announcements to display.</p>
+            <h3 id="home-news-title">Latest diocesan updates</h3>
+            {% if homepage_news_feed %}
+                <ul class="home-news-list">
+                    {% for item in homepage_news_feed %}
+                    <li class="home-news-item home-news-item--{{ item.kind }}{% if item.is_urgent %} home-news-item--urgent{% endif %}">
+                        {% if item.image_url %}<a class="home-news-image" href="{{ item.url }}"><img src="{{ item.image_url }}" alt="" loading="lazy"></a>{% endif %}
+                        <div>
+                            <p class="home-news-labels"><span>{{ item.kind_label }}</span><span>{{ item.category }}</span>{% if item.is_urgent %}<strong>Urgent</strong>{% endif %}</p>
+                            <h4><a href="{{ item.url }}">{{ item.title }}</a></h4>
+                            <time datetime="{{ item.published_at|date:'c' }}">{{ item.published_at|date:"M j, Y" }}</time>
+                            <p>{{ item.summary }}</p>
+                            {% if item.starts_at %}<p class="home-news-fact"><strong>Date:</strong> {{ item.starts_at|date:"D, M j, Y · H:i" }}</p>{% endif %}
+                            {% if item.venue %}<p class="home-news-fact"><strong>Venue:</strong> {{ item.venue }}</p>{% endif %}
+                            {% if item.linked_event_url %}<a class="home-news-read-more" href="{{ item.linked_event_url }}">View related event →</a>{% else %}<a class="home-news-read-more" href="{{ item.url }}">Read more →</a>{% endif %}
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>No public announcements yet. New public updates will appear here when published.</p>
+            {% endif %}
+            <a class="home-news-archive" href="{% url 'public_news:list' %}">View all News &amp; Announcements <span aria-hidden="true">→</span></a>
         </article>
         <article class="home-update-card" id="activities" aria-labelledby="home-activities-title">
             <span class="home-update-kicker">EVENTS &amp; ACTIVITIES</span>

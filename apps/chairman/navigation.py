@@ -68,6 +68,18 @@ def get_chairman_navigation(
         categories.insert(
             notification_index,
             {
+                "label": "News & Announcements",
+                "icon": "▤",
+                "items": [
+                    link("News Dashboard", "chairman:news-dashboard", section="news"),
+                    link("Create News or Notice", "chairman:news-create"),
+                    link("All News & Notices", "chairman:news-list", section="news"),
+                ],
+            },
+        )
+        categories.insert(
+            notification_index + 1,
+            {
                 "label": "Events Management",
                 "icon": "◷",
                 "items": [

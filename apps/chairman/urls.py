@@ -23,6 +23,16 @@ from apps.chairman.views.parish_leadership_view import manage_parish_chairmen
 from apps.verification.views.membership_application_detail_view import (
     membership_application_detail,
 )
+from apps.chairman.views.diocesan_news_view import (
+    diocesan_news_cover,
+    diocesan_news_dashboard,
+    diocesan_news_detail,
+    diocesan_news_form,
+    diocesan_news_image,
+    diocesan_news_image_remove,
+    diocesan_news_list,
+    diocesan_news_status_action,
+)
 from apps.chairman.views.transition_view import complete_chairman_transition_task
 from apps.chairman.views.diocesan_event_view import (
     diocesan_event_dashboard,
@@ -45,6 +55,27 @@ urlpatterns = [
     path("deanery-leadership/", manage_deanery_chairmen, name="deanery-leadership"),
     path("parish-leadership/", manage_parish_chairmen, name="parish-leadership"),
     path("events/", diocesan_event_dashboard, name="event-dashboard"),
+    path("news/", diocesan_news_dashboard, name="news-dashboard"),
+    path("news/all/", diocesan_news_list, name="news-list"),
+    path("news/create/", diocesan_news_form, name="news-create"),
+    path("news/<int:item_id>/", diocesan_news_detail, name="news-detail"),
+    path("news/<int:item_id>/edit/", diocesan_news_form, name="news-edit"),
+    path(
+        "news/<int:item_id>/status/<str:action>/",
+        diocesan_news_status_action,
+        name="news-status-action",
+    ),
+    path("news/<int:item_id>/media/cover/", diocesan_news_cover, name="news-cover"),
+    path(
+        "news/<int:item_id>/media/<int:image_id>/",
+        diocesan_news_image,
+        name="news-image",
+    ),
+    path(
+        "news/<int:item_id>/images/<int:image_id>/remove/",
+        diocesan_news_image_remove,
+        name="news-image-remove",
+    ),
     path("events/all/", diocesan_event_list, name="event-list"),
     path("events/create/", diocesan_event_form, name="event-create"),
     path(

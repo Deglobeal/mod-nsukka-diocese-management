@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load static event_markdown %}
+
+{% block title %}{{ news_item.title }} | M.O.D. Nsukka Diocese{% endblock %}
+{% block meta_description %}{{ news_item.summary }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-events.css' %}"><link rel="stylesheet" href="{% static 'css/pages/public-news.css' %}">{% endblock %}
+{% block content %}
+<header class="public-events-header">
+    <a href="{% url 'public_home' %}">M.O.D. Nsukka Diocese</a>
+    <nav aria-label="Public site navigation"><a href="{% url 'public_home' %}">Home</a><a href="{% url 'public_news:list' %}">News &amp; Announcements</a><a href="{% url 'public_events:event-list' %}">Events</a></nav>
+</header>
+<main class="public-events-main public-news-main public-news-detail">
+    <p class="public-news-card__labels"><span>{{ news_item.get_content_type_display }}</span><span>{{ news_item.get_category_display }}</span>{% if news_item.is_urgent %}<strong>Urgent</strong>{% endif %}</p>
+    <h1>{{ news_item.title }}</h1>
+    <p class="public-news-detail__summary">{{ news_item.summary }}</p>
+    <p><time datetime="{{ news_item.published_at|date:'c' }}">{{ news_item.published_at|date:"l, F j, Y" }}</time>{% if news_item.organizing_department %} · {{ news_item.organizing_department }}{% endif %}</p>
+    {% if cover_url %}<figure class="public-news-detail__cover"><img src="{{ cover_url }}" alt="Cover image for {{ news_item.title }}"></figure>{% endif %}
+    <article class="public-news-body">{{ news_item.body|event_markdown }}</article>
+    {% if linked_event_url %}<p class="public-news-related-event"><a href="{{ linked_event_url }}">View the related event details →</a></p>{% endif %}
+    {% if news_gallery %}
+    <section class="public-news-gallery"><h2>Photographs</h2><div>{% for image in news_gallery %}<figure><img src="{% url 'public_news:image' news_item.slug image.pk %}" alt="{{ image.caption|default:news_item.title }}" loading="lazy">{% if image.caption %}<figcaption>{{ image.caption }}</figcaption>{% endif %}</figure>{% endfor %}</div></section>
+    {% endif %}
+    <p><a href="{% url 'public_news:list' %}">← Back to news and announcements</a></p>
+</main>
+{% endblock %}

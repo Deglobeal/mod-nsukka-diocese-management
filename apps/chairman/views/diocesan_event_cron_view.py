@@ -4,6 +4,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from apps.chairman.services.diocesan_news import publish_due_diocesan_news
 from apps.chairman.services.diocesan_events import (
     complete_ended_diocesan_events,
     publish_due_diocesan_events,
@@ -24,10 +25,12 @@ def publish_due_diocesan_events_cron(request):
 
     publication = publish_due_diocesan_events()
     completed_count = complete_ended_diocesan_events()
+    news_publication = publish_due_diocesan_news()
 
     return JsonResponse(
         {
             **publication,
             "completed": completed_count,
+            "news": news_publication,
         }
     )

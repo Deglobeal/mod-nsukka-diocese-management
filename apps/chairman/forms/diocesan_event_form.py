@@ -38,6 +38,7 @@ class DiocesanEventForm(forms.ModelForm):
             "description",
             "organizing_department",
             "visibility",
+            "show_in_news_feed",
             "starts_at",
             "ends_at",
             "scheduled_publish_at",

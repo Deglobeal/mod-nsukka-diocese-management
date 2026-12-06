@@ -865,7 +865,7 @@ class ChairmanCommandDashboardTests(TestCase):
         expected = [
             "Dashboard", "Management System", "Verification & Review",
             "Organization Management", "Report Analysis", "Card Management",
-            "Events Management",
+            "News & Announcements", "Events Management",
             "Notification", "Finance & Dues", "Settings", "Audit Logs",
             "Help & Support", "Complaints & Reports",
         ]

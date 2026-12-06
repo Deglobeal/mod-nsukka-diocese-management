@@ -98,3 +98,12 @@ class EventImageValidator:
 
 
 validate_event_image = EventImageValidator()
+
+
+
+def news_cover_upload_path(instance, filename):
+    return _event_image_upload_path("news/covers", filename)
+
+
+def news_image_upload_path(instance, filename):
+    return _event_image_upload_path("news/photos", filename)

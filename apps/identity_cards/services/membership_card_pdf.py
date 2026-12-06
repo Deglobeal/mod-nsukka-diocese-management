@@ -289,7 +289,9 @@ def render_membership_card_pdf(
     qr = ImageReader(BytesIO(generate_card_verification_qr_png(
         verification_token=card.verification_token,
     )))
-    qr_size = 38
+    # Keep the printed code large enough for reliable camera scanning at card
+    # size, especially for the longer tokenized public-profile URL.
+    qr_size = 42
     qr_x, qr_y = photo_x + (photo_w - qr_size) / 2, 42
     pdf.setFillColor(colors.white)
     pdf.setStrokeColor(GOLD)

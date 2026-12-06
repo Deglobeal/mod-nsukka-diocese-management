@@ -1,0 +1,43 @@
+{% extends "chairman/layout.html" %}
+
+{% block dashboard_content %}
+<section class="chairman-panel event-management-panel news-management-panel" aria-labelledby="news-list-heading">
+    <header class="chairman-panel__heading">
+        <div><p class="chairman-panel__eyebrow">NEWS REGISTER</p><h2 id="news-list-heading">All News &amp; Announcements</h2></div>
+        <a class="event-action-link" href="{% url 'chairman:news-create' %}">Create content</a>
+    </header>
+    <form class="event-filter-form" method="get" role="search">
+        <label><span>Search</span><input type="search" name="q" value="{{ search_query }}" maxlength="100" placeholder="Title or summary"></label>
+        <label><span>Type</span><select name="type"><option value="">All types</option>{% for value,label in content_types %}<option value="{{ value }}"{% if type_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label><span>Category</span><select name="category"><option value="">All categories</option>{% for value,label in news_categories %}<option value="{{ value }}"{% if category_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label><span>Status</span><select name="status"><option value="">All statuses</option>{% for value,label in news_statuses %}<option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <button type="submit">Apply filters</button>
+    </form>
+    <div class="event-table-wrap">
+        <table class="event-management-table">
+            <thead><tr><th>Content</th><th>Type</th><th>Visibility</th><th>Status</th><th>Published</th><th></th></tr></thead>
+            <tbody>
+            {% for item in news_page %}
+                <tr>
+                    <th scope="row"><a href="{% url 'chairman:news-detail' item.pk %}">{{ item.title }}</a><small>{{ item.get_category_display }}{% if item.is_urgent %} · Urgent{% endif %}{% if item.is_featured %} · Featured{% endif %}</small></th>
+                    <td>{{ item.get_content_type_display }}</td>
+                    <td>{{ item.get_visibility_display }}</td>
+                    <td><span class="event-status event-status--{{ item.status }}">{{ item.get_status_display }}</span></td>
+                    <td>{% if item.published_at %}{{ item.published_at|date:"M j, Y · H:i" }}{% else %}—{% endif %}</td>
+                    <td><a href="{% url 'chairman:news-edit' item.pk %}">Edit</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">No content matches these filters.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if news_page.paginator.num_pages > 1 %}
+    <nav class="event-pagination" aria-label="News pages">
+        {% if news_page.has_previous %}<a href="?q={{ search_query|urlencode }}&type={{ type_filter|urlencode }}&category={{ category_filter|urlencode }}&status={{ status_filter|urlencode }}&page={{ news_page.previous_page_number }}">Previous</a>{% endif %}
+        <span>Page {{ news_page.number }} of {{ news_page.paginator.num_pages }}</span>
+        {% if news_page.has_next %}<a href="?q={{ search_query|urlencode }}&type={{ type_filter|urlencode }}&category={{ category_filter|urlencode }}&status={{ status_filter|urlencode }}&page={{ news_page.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}
