@@ -89,9 +89,7 @@ def membership_review_dashboard(request, dashboard_level, return_url=None):
         })
 
     if dashboard_level == "diocese" and request.method == "GET":
-        return redirect(
-            f"{reverse('chairman:dashboard')}#membership-applications"
-        )
+        return redirect(reverse("chairman:dashboard"))
 
     review_return_url = return_url or request.path
 
@@ -247,12 +245,8 @@ def diocese_chairman_dashboard(request):
         return membership_review_dashboard(
             request,
             "diocese",
-            return_url=(
-                f"{reverse('chairman:dashboard')}#membership-applications"
-            ),
+            return_url=reverse("chairman:dashboard"),
         )
 
     authorize_diocese_chairman(user=request.user)
-    return HttpResponseRedirect(
-        f"{reverse('chairman:dashboard')}#membership-applications"
-    )
+    return HttpResponseRedirect(reverse("chairman:dashboard"))

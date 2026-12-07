@@ -746,7 +746,6 @@ class ChairmanCommandDashboardTests(TestCase):
         for label in (
             "Management System",
             "Global Membership Register",
-            "Verification &amp; Review",
             "Organization Management",
             "Report Analysis",
             "Card Management",
