@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Chairman Account Setup | M.O.D. Nsukka Diocese{% endblock %}
+{% block title %}Commander Account Setup | M.O.D. Nsukka Diocese{% endblock %}
 
 {% block content %}
 <main class="auth-page">
@@ -9,7 +9,7 @@
             <h1 id="setup-title">Setup link unavailable</h1>
             <p>This account setup link is invalid, expired, or no longer current. Contact the Diocese for a new appointment link.</p>
         {% else %}
-            <h1 id="setup-title">Set up your {% if setup.assignment.role == "deanery_admin" %}Deanery{% else %}Parish{% endif %} Chairman account</h1>
+            <h1 id="setup-title">Set up your {{ office_title }} account</h1>
             <p>You are setting up the account for {{ setup.assignment.user.member_account.member.full_name }} at {% if setup.assignment.parish_id %}{{ setup.assignment.parish.name }}{% else %}{{ setup.assignment.deanery.name }}{% endif %}.</p>
             <p>This one-time link expires {{ setup.expires_at|date:"j M Y, H:i" }}.</p>
             <form method="post">

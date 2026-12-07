@@ -25,7 +25,7 @@ def _authorized_parish_ids(user):
 
     if not parish_ids:
         raise PermissionDenied(
-            "An active parish chairman assignment is required."
+            "An active parish commander assignment is required."
         )
 
     return parish_ids

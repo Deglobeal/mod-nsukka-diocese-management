@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -88,7 +89,7 @@ class ChairmanLeadershipDashboardTests(TestCase):
         )
         cls.chairman_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         )
         OfficeAppointment.objects.create(
             reserved_office=cls.chairman_office,
@@ -154,7 +155,7 @@ class ChairmanLeadershipDashboardTests(TestCase):
 
     def test_deanery_appointment_provisions_inactive_account_with_setup_link(self):
         member = Member.objects.create(
-            first_name="New", last_name="Deanery Chairman", parish=self.parish,
+            first_name="New", last_name="Deanery Commander", parish=self.parish,
             status=Member.Status.ACTIVE,
         )
         MembershipApplication.objects.create(
@@ -176,7 +177,7 @@ class ChairmanLeadershipDashboardTests(TestCase):
 
     def test_deanery_setup_cannot_activate_after_assignment_is_superseded(self):
         member = Member.objects.create(
-            first_name="New", last_name="Deanery Chairman", parish=self.parish,
+            first_name="New", last_name="Deanery Commander", parish=self.parish,
             status=Member.Status.ACTIVE,
         )
         MembershipApplication.objects.create(
@@ -193,7 +194,7 @@ class ChairmanLeadershipDashboardTests(TestCase):
 
     def test_deanery_chairman_sets_own_credentials_and_setup_is_single_use(self):
         member = Member.objects.create(
-            first_name="New", last_name="Deanery Chairman", parish=self.parish,
+            first_name="New", last_name="Deanery Commander", parish=self.parish,
             status=Member.Status.ACTIVE,
         )
         MembershipApplication.objects.create(
@@ -225,6 +226,51 @@ class ChairmanLeadershipDashboardTests(TestCase):
                 password="Chairman-own-Strong-Pass-901!",
             )
 
+    def test_deanery_account_setup_page_and_confirmation_use_correct_office(self):
+        member = Member.objects.create(
+            first_name="New", last_name="Deanery Setup", parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        MembershipApplication.objects.create(
+            member=member, stage=MembershipApplication.Stage.APPROVED,
+            email="deanery-setup@example.test",
+        )
+        assignment = appoint_deanery_chairman(
+            actor=self.chairman_user, deanery_id=self.deanery.pk,
+            member_id=member.pk, reason="Approved Deanery appointment",
+        )
+        setup = ParishChairmanAccountSetup.objects.get(user=assignment.user)
+        from apps.chairman.services.parish_chairman_appointment import (
+            parish_chairman_setup_token,
+        )
+
+        setup_url = reverse(
+            "accounts:parish-chairman-account-setup",
+            args=(parish_chairman_setup_token(setup),),
+        )
+        self.client.logout()
+        response = self.client.get(setup_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Set up your Deanery Commander account")
+        self.assertContains(response, "I accept the Deanery Commander appointment.")
+
+        response = self.client.post(setup_url, {
+            "username": "deanery-setup-choice",
+            "password1": "Deanery-Commander-Setup-Password-901!",
+            "password2": "Deanery-Commander-Setup-Password-901!",
+            "accept_appointment": "on",
+        })
+        self.assertRedirects(
+            response, reverse("accounts:login"), fetch_redirect_response=False
+        )
+        self.assertTrue(any(
+            "Your Deanery Commander appointment is accepted" in str(message)
+            for message in get_messages(response.wsgi_request)
+        ))
+        assignment.user.refresh_from_db()
+        self.assertTrue(assignment.user.is_active)
+        self.assertTrue(assignment.user.member_account.is_active)
+
     def test_non_chairman_cannot_open_leadership_dashboard(self):
         other_user = User.objects.create_user(
             username="not-the-chairman",
@@ -232,3 +278,11 @@ class ChairmanLeadershipDashboardTests(TestCase):
         )
         self.client.force_login(other_user)
         self.assertEqual(self.client.get(self.url).status_code, 403)
+        account_count = User.objects.count()
+        response = self.client.post(self.url, {
+            "deanery": self.deanery.pk,
+            "member": self.deanery_candidate.pk,
+            "reason": "Unauthorized account and appointment attempt",
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(User.objects.count(), account_count)

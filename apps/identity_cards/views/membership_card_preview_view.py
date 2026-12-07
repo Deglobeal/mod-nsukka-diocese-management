@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.identity_cards.models import (
@@ -17,7 +18,7 @@ from apps.identity_cards.services.membership_card_pdf import (
     render_membership_card_pdf,
 )
 from apps.identity_cards.services.official_identity import (
-    resolve_active_official_identity,
+    resolve_card_identity,
 )
 from apps.members.models import Member
 from apps.organizations.models import Diocese
@@ -48,8 +49,8 @@ def membership_card_preview_pdf(request, card_id):
         return HttpResponse("Membership card not found.", status=404)
     if not card.is_valid_credential or card.member.status != Member.Status.ACTIVE:
         return HttpResponse("Only an active member with an active card can receive a printable preview.", status=409)
-    active_identity = resolve_active_official_identity(card.member)
-    if active_identity is None or card.official_membership_id != active_identity.official_membership_id:
+    card_identity = resolve_card_identity(card)
+    if not card_identity.identity_is_current:
         return HttpResponse("This card does not match the member's current official identity. Issue an authorized replacement card.", status=409)
 
     applications = MembershipApplication.objects.filter(
@@ -63,10 +64,15 @@ def membership_card_preview_pdf(request, card_id):
     chairman_appointment = (
         OfficeAppointment.objects.filter(
             reserved_office__diocese=diocese,
-            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
             reserved_office__is_active=True,
+            appointed_at__lte=timezone.now(),
             ended_at__isnull=True,
             member__status=Member.Status.ACTIVE,
+        )
+        .filter(
+            Q(expires_at__isnull=True)
+            | Q(expires_at__gt=timezone.now())
         )
         .select_related("member", "reserved_office")
         .order_by("-appointed_at", "-pk")
@@ -74,7 +80,7 @@ def membership_card_preview_pdf(request, card_id):
     )
     if chairman_appointment is None:
         return HttpResponse(
-            "No current active Diocesan Chairman is appointed. Card printing is unavailable until the appointment is resolved.",
+            "No current active Diocesan Commander is appointed. Card printing is unavailable until the appointment is resolved.",
             status=409,
         )
     chairman = chairman_appointment.member
@@ -85,7 +91,7 @@ def membership_card_preview_pdf(request, card_id):
     ).order_by("-final_decision_at", "-pk").first()
     if chairman_application is None or not chairman_application.signature_image:
         return HttpResponse(
-            "The current Chairman's approved signature is unavailable. Resolve the appointment record before card printing.",
+            "The current Commander's approved signature is unavailable. Resolve the appointment record before card printing.",
             status=409,
         )
     if not application.passport_photo:

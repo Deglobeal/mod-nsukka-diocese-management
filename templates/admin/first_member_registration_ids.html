@@ -19,7 +19,7 @@
 <section class="module">
   <h2>Generate an ID</h2>
   {% if members_exist %}
-  <p class="errornote">A member record already exists, so the first-member registration ID cannot be generated. Use an approved ACTIVE Member for the first Diocesan Chairman appointment.</p>
+  <p class="errornote">A member record already exists, so the first-member registration ID cannot be generated. Use an approved ACTIVE Member for the first Diocesan Commander appointment.</p>
   {% else %}
   <p>Each ID expires after 7 days. The full ID is shown only once after generation.</p>
   <form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate"><button class="button default" type="submit">Generate new ID</button></form>

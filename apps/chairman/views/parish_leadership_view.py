@@ -1,13 +1,16 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.models import OfficeAssignment
+from apps.accounts.services.office_authorization import (
+    get_active_diocesan_commander_appointments,
+)
 from apps.chairman.services.parish_chairman_appointment import (
     appoint_parish_chairman,
 )
@@ -17,7 +20,6 @@ from apps.chairman.services.parish_leadership_establishment import (
 )
 from apps.chairman.selectors.command_dashboard import get_chairman_shell_data
 from apps.chairman.navigation import chairman_navigation_context
-from apps.identity_cards.models import OfficeAppointment, ReservedOffice
 from apps.members.models import Member
 from apps.notifications.models import EmailNotification, SponsorVerification
 from apps.organizations.models import Parish
@@ -31,19 +33,13 @@ from apps.verification.models import (
 @login_required
 @require_http_methods(["GET", "POST"])
 def manage_parish_chairmen(request):
-    current_chairman = OfficeAppointment.objects.filter(
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-        reserved_office__is_active=True,
-        ended_at__isnull=True,
-        member__status=Member.Status.ACTIVE,
-        member__account_link__user=request.user,
-        member__account_link__is_active=True,
-    ).filter(
-        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
-    ).select_related("reserved_office")
+    current_chairman = (
+        get_active_diocesan_commander_appointments(user=request.user)
+        .select_related("reserved_office")
+    )
     if not current_chairman.exists():
         raise PermissionDenied(
-            "Only the currently appointed Diocesan Chairman can manage Parish Chairmen."
+            "Only the currently appointed Diocesan Commander can manage Parish Commanders."
         )
 
     diocese_ids = tuple(
@@ -82,7 +78,7 @@ def manage_parish_chairmen(request):
                     request,
                     "The application was advanced to Diocese final review. "
                     "Parish and Deanery review were bypassed only for this "
-                    "first-Chairman consideration.",
+                    "first-Commander consideration.",
                 )
                 return redirect(
                     f"{reverse('chairman:parish-leadership')}?parish={selected_parish.pk}"
@@ -112,26 +108,26 @@ def manage_parish_chairmen(request):
             if notification and notification.status == EmailNotification.Status.FAILED:
                 messages.warning(
                     request,
-                    f"{appointee} was appointed Parish Chairman for "
+                    f"{appointee} was appointed Parish Commander for "
                     f"{selected_parish.name}, but the appointment email failed: "
                     f"{notification.last_error}",
                 )
             elif notification:
                 messages.success(
                     request,
-                    f"{appointee} was appointed Parish Chairman for "
+                    f"{appointee} was appointed Parish Commander for "
                     f"{selected_parish.name}. The appointment email is "
                     f"{notification.get_status_display().lower()}.",
                 )
             elif account_created:
                 messages.success(
                     request,
-                    f"The Parish Chairman account for {selected_parish.name} is ready.",
+                    f"The Parish Commander account for {selected_parish.name} is ready.",
                 )
             else:
                 messages.success(
                     request,
-                    f"{appointee} was appointed Parish Chairman for "
+                    f"{appointee} was appointed Parish Commander for "
                     f"{selected_parish.name}.",
                 )
             return redirect(
@@ -217,7 +213,7 @@ def manage_parish_chairmen(request):
         ),
         "active_section": "leadership",
         "active_path": "parish-chairmen",
-        "page_title": "Parish Chairman Appointments",
+        "page_title": "Parish Commander Appointments",
         "page_description": "Appoint an active member to lead a Parish and use the Gmail email outbox for secure account setup and appointment notices.",
         "parishes": parishes,
         "selected_parish": selected_parish,

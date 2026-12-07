@@ -4,7 +4,7 @@
 {% block title %}Membership Cards | M.O.D. Nsukka Diocese{% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/identity-card-dashboard.css' %}?v=20261128">
+<link rel="stylesheet" href="{% static 'css/pages/identity-card-dashboard.css' %}?v=card-history-lifecycle-2">
 {% endblock %}
 
 {% block content %}
@@ -34,7 +34,7 @@
 
     {% if not chairman_is_available %}
         <div class="dashboard-message dashboard-message-warning" role="alert">
-            No current active Diocesan Chairman is appointed. Membership card printing is unavailable until the appointment is resolved.
+            No current active Diocesan Commander is appointed. Membership card printing is unavailable until the appointment is resolved.
         </div>
     {% endif %}
 
@@ -45,9 +45,14 @@
             <span class="stat-note">Approved and awaiting card issuance</span>
         </article>
         <article class="stat-card">
-            <span class="stat-label">Issued identities</span>
+            <span class="stat-label">Card records</span>
             <strong class="stat-value">{{ issued_card_count }}</strong>
-            <span class="stat-note">Cards recorded in this Diocese</span>
+            <span class="stat-note">Physical cards, including replacement history</span>
+        </article>
+        <article class="stat-card">
+            <span class="stat-label">Members with cards</span>
+            <strong class="stat-value">{{ member_record_count }}</strong>
+            <span class="stat-note">Distinct registered members</span>
         </article>
     </div>
 
@@ -55,7 +60,7 @@
         <div class="panel-heading">
             <p class="panel-eyebrow">ISSUANCE</p>
             <h2 id="issue-card-heading">Issue a membership ID card</h2>
-            <p>Select an eligible member, confirm their permanent membership ID, and record the issuance reason.</p>
+            <p>Select an eligible member. The system resolves their permanent identity and any current reserved office identity for the card.</p>
         </div>
 
         <form method="post" class="issuance-form">
@@ -86,11 +91,7 @@
                     Official membership ID
                 </label>
                 {{ form.official_membership_id }}
-                <p class="field-help">
-                    Use the official number assigned under the approved
-                    membership-numbering rules. For a member with an allocated
-                    identity, enter that permanent ID exactly.
-                </p>
+                <p class="field-help">The resolved ID must match the member's permanent identity or current reserved office identity.</p>
                 {% for error in form.official_membership_id.errors %}
                     <p class="field-error">{{ error }}</p>
                 {% endfor %}
@@ -106,14 +107,16 @@
         <div class="panel-heading">
             <p class="panel-eyebrow">FINAL APPROVAL COMPLETE</p>
             <h2 id="eligible-members-heading">Members awaiting ID cards</h2>
-            <p>Review the approved application and permanent identity before issuing a card.</p>
+            <p>Review each approved member and their permanent and current office identities before issuing a card.</p>
         </div>
         {% if eligible_members %}
         <div class="table-wrapper"><table class="membership-table">
-            <thead><tr><th>Member</th><th>Permanent ID</th><th>Category</th><th>Parish</th><th>Deanery</th><th>Approved record</th></tr></thead>
+            <thead><tr><th>Member</th><th>Permanent ID</th><th>Current office ID</th><th>Office</th><th>Category</th><th>Parish</th><th>Deanery</th><th>Approved record</th></tr></thead>
             <tbody>{% for member in eligible_members %}<tr>
                 <td>{{ member.full_name }}</td>
+                <td>{{ member.membership_identity.official_membership_id }}</td>
                 <td>{{ member.active_official_membership_id }}</td>
+                <td>{{ member.active_office_title|default:"—" }}</td>
                 <td>{{ member.latest_application_category_label }}</td>
                 <td>{{ member.parish.name|default:"—" }}</td>
                 <td>{% if member.parish_id %}{{ member.parish.deanery.name }}{% else %}{{ member.deanery.name|default:"—" }}{% endif %}</td>
@@ -126,17 +129,25 @@
     <section class="dashboard-panel" aria-labelledby="issued-cards-heading">
         <div class="panel-heading">
             <p class="panel-eyebrow">MEMBERSHIP REGISTER</p>
-            <h2 id="issued-cards-heading">Issued identities</h2>
-            <p>Membership identities issued within your authorized Diocese.</p>
+            <h2 id="issued-cards-heading">Physical card history</h2>
+            <p>Each member appears once, with all physical cards grouped below. Replacement and former office cards remain as history.</p>
         </div>
 
-        {% if cards %}
-            <div class="table-wrapper">
-                <table class="membership-table">
+        {% if registered_members %}
+            <div class="table-wrapper card-history-table-wrapper">
+                <table class="membership-table card-history-table">
+                    <colgroup>
+                        <col class="card-col-identity">
+                        <col class="card-col-number">
+                        <col class="card-col-uniform">
+                        <col class="card-col-parish">
+                        <col class="card-col-date">
+                        <col class="card-col-status">
+                        <col class="card-col-actions">
+                    </colgroup>
                     <thead>
                         <tr>
-                            <th scope="col">Member</th>
-                            <th scope="col">Official ID</th>
+                            <th scope="col">Card identity</th>
                             <th scope="col">Card number</th>
                             <th scope="col">Uniform ID</th>
                             <th scope="col">Parish</th>
@@ -145,16 +156,22 @@
                             <th scope="col">Card and QR actions</th>
                         </tr>
                     </thead>
+                    {% for member in registered_members %}
                     <tbody>
-                        {% for card in cards %}
+                        <tr class="member-history-group">
+                            <th colspan="7" scope="rowgroup">
+                                {{ member.full_name }}
+                                <small>Permanent ID: {{ member.permanent_identity.official_membership_id|default:"Not allocated" }}</small>
+                                {% if member.current_office_identity %}<small>Current office: {{ member.current_office_identity.office_title }} · {{ member.current_office_identity.official_membership_id }}</small>{% endif %}
+                            </th>
+                        </tr>
+                        {% for card in member.card_history %}
                             <tr>
-                                <td data-label="Member">
-                                    <strong>{{ card.member.full_name }}</strong>
+                                <td data-label="Card identity">
+                                    {{ card.identity_resolution.display_official_id }}
+                                    {% if card.identity_resolution.is_office_credential %}<small>Office credential: {{ card.identity_resolution.office_title }}</small>{% else %}<small>Permanent membership identity</small>{% endif %}
                                 </td>
-                                <td data-label="Official ID">
-                                    {{ card.official_membership_id }}
-                                </td>
-                                <td data-label="Card number">{{ card.card_number|upper }}</td>
+                                <td data-label="Card number"><span class="card-number">{{ card.card_number|upper }}</span></td>
                                 <td data-label="Uniform ID">
                                     <span class="uniform-id">{{ card.uniform_id }}</span>
                                 </td>
@@ -165,10 +182,10 @@
                                     {{ card.issued_at|date:"j M Y" }}
                                 </td>
                                 <td data-label="Card status">
-                                    {{ card.get_status_display }}
+                                    {{ card.identity_resolution.card_status|title }}
                                     {% if card.replaces_card_id %}<small>Replacement of card {{ card.replaces_card_id }}</small>{% endif %}
                                 </td>
-                                <td data-label="Card and QR actions">
+                                <td data-label="Card and QR actions" class="card-history-actions">
                                     {% if card.is_valid_credential and card.member.status == "active" %}
                                     <a class="table-link"
                                        href="{% url 'identity_cards_web:card-preview' card.pk %}">
@@ -183,38 +200,50 @@
                                        href="{% url 'api:identity_cards:download-membership-qr' card.pk %}">
                                         Download verification QR only
                                     </a>{% endif %}
-                                    <form method="post" action="{% url 'identity_cards_web:card-lifecycle' card.pk %}">
-                                        {% csrf_token %}
-                                        <label class="visually-hidden" for="card-reason-{{ card.pk }}">Reason for card status change</label>
-                                        <input id="card-reason-{{ card.pk }}" name="reason" type="text" maxlength="2000" placeholder="Reason (required for revoke, replace, stolen or expired)" {% if card.status == "active" %}required{% endif %}>
-                                        <label class="visually-hidden" for="card-action-{{ card.pk }}">Card action</label>
-                                        <select id="card-action-{{ card.pk }}" name="action">
-                                            {% if not card.has_replacement and not card.has_other_active_card and card.status != "revoked" or card.identity_changed and not card.has_replacement and not card.has_other_active_card %}
-                                            <option value="replace">Reprint and replace card</option>
-                                            {% elif card.has_replacement %}
-                                            <option disabled>Superseded card — use the latest card record</option>
-                                            {% elif card.has_other_active_card %}
-                                            <option disabled>A newer active card exists</option>
+                                    {% if card.identity_resolution.card_status == "active" or card.identity_resolution.card_status == "suspended" %}
+                                        {% if not card.has_replacement and not card.has_other_active_card %}
+                                        <form method="post" action="{% url 'identity_cards_web:card-lifecycle' card.pk %}">
+                                            {% csrf_token %}
+                                            <label class="visually-hidden" for="card-reason-{{ card.pk }}">Reason for card status change</label>
+                                            <input id="card-reason-{{ card.pk }}" name="reason" type="text" maxlength="2000" placeholder="Reason for card action" required>
+                                            <label class="visually-hidden" for="card-action-{{ card.pk }}">Card action</label>
+                                            <select id="card-action-{{ card.pk }}" name="action">
+                                                {% if not card.has_replacement and not card.has_other_active_card %}<option value="replace">Replace with new card</option>{% endif %}
+                                                {% if card.status == "suspended" %}<option value="activate">Reactivate</option>{% endif %}
+                                                <option value="mark_lost">Mark lost</option>
+                                                <option value="mark_stolen">Mark stolen</option>
+                                                <option value="suspend">Suspend</option>
+                                                <option value="revoke">Revoke permanently</option>
+                                            </select>
+                                            <button class="table-link" type="submit">Apply card action</button>
+                                        </form>
+                                        {% else %}<small>Historical record — no actions available</small>{% endif %}
+                                    {% elif card.identity_resolution.card_status == "lost" or card.identity_resolution.card_status == "stolen" or card.identity_resolution.card_status == "revoked" or card.identity_resolution.card_status == "expired" %}
+                                        {% if not card.has_replacement and not card.has_other_active_card %}
+                                        <form method="post" action="{% url 'identity_cards_web:card-lifecycle' card.pk %}">
+                                            {% csrf_token %}
+                                            <label class="visually-hidden" for="card-reason-{{ card.pk }}">Reason for replacement card</label>
+                                            <input id="card-reason-{{ card.pk }}" name="reason" type="text" maxlength="2000" placeholder="Reason for replacement" required>
+                                            {% if card.identity_resolution.card_status == "expired" or card.expiry_date_passed %}
+                                            <label for="card-expiry-{{ card.pk }}">New card expiry</label>
+                                            <input id="card-expiry-{{ card.pk }}" name="expires_at" type="datetime-local" required>
                                             {% endif %}
-                                            <option value="mark_lost">Mark lost</option>
-                                            <option value="mark_stolen">Mark stolen</option>
-                                            <option value="mark_expired">Mark expired</option>
-                                            <option value="suspend">Suspend</option>
-                                            <option value="activate">Reactivate</option>
-                                            <option value="revoke">Revoke permanently</option>
-                                        </select>
-                                        <button class="table-link" type="submit">Update card</button>
-                                    </form>
+                                            <input type="hidden" name="action" value="replace">
+                                            <button class="table-link" type="submit">Issue new replacement card</button>
+                                        </form>
+                                        {% else %}<small>Historical record — no actions available</small>{% endif %}
+                                    {% else %}<small>Historical record — no actions available</small>{% endif %}
                                 </td>
                             </tr>
                         {% endfor %}
                     </tbody>
+                    {% endfor %}
                 </table>
             </div>
         {% else %}
             <div class="empty-state">
-                <h3>No membership identities issued yet</h3>
-                <p>Issued identities will appear here after the first successful issuance.</p>
+                <h3>No physical cards issued yet</h3>
+                <p>Card records will appear here after the first successful issuance.</p>
             </div>
         {% endif %}
     </section>
@@ -227,7 +256,7 @@
         </div>
         {% if card_history %}
         <div class="table-wrapper"><table class="membership-table">
-            <thead><tr><th>Date</th><th>Member</th><th>Card ID</th><th>Previous card</th><th>Action</th><th>Chairman</th><th>Actor</th><th>Reason</th></tr></thead>
+            <thead><tr><th>Date</th><th>Member</th><th>Card ID</th><th>Previous card</th><th>Action</th><th>Commander</th><th>Actor</th><th>Reason</th></tr></thead>
             <tbody>{% for event in card_history %}<tr>
                 <td>{{ event.created_at|date:"j M Y H:i" }}</td>
                 <td>{{ event.card.member.full_name }}</td>
@@ -244,7 +273,7 @@
 
     <footer class="dashboard-footer">
         <p>
-            Access is restricted to the currently active Diocesan Chairman.
+            Access is restricted to the currently active Diocesan Commander.
             QR downloads require a valid public HTTPS base URL
             in the application configuration.
         </p>

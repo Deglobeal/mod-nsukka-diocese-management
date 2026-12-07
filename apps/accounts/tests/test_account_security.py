@@ -121,7 +121,7 @@ class AccountSecurityTests(TestCase):
         chair_member = Member.objects.create(first_name="Diocesan", last_name="Chair", parish=self.parish, status=Member.Status.ACTIVE)
         MemberAccount.objects.create(member=chair_member, user=actor, linked_by=actor, is_active=True)
         MembershipIdentity.objects.create(member=chair_member, official_membership_id="MOD036/TEST/TEST/990001", uniform_id="SEC90001")
-        office = ReservedOffice.objects.get(diocese=self.diocese, office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN)
+        office = ReservedOffice.objects.get(diocese=self.diocese, office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER)
         OfficeAppointment.objects.create(reserved_office=office, member=chair_member, appointed_by=actor)
 
         with self.assertRaises(PermissionDenied):

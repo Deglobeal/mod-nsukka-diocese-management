@@ -16,6 +16,7 @@ from apps.identity_cards.services.membership_qr import (
 
 from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import MembershipCard, MembershipIdentity
+from apps.identity_cards.services.official_identity import resolve_card_identity
 from apps.identity_cards.views.membership_card_dashboard_view import (
     _get_active_chairman_assignment,
 )
@@ -106,24 +107,23 @@ class MembershipQRDownloadAPIView(APIView):
             )
 
         try:
-            linked_card = (
-                record
-                if card_id is not None
-                else MembershipCard.objects.filter(
-                    member=record.member,
-                    status=MembershipCard.Status.ACTIVE,
-                ).order_by("-issued_at", "-pk").first()
-            )
-            if linked_card is not None:
-                if not linked_card.is_valid_credential:
+            if card_id is not None:
+                card_identity = resolve_card_identity(record)
+                if (
+                    not record.is_valid_credential
+                    or record.member.status != "active"
+                    or not card_identity.identity_is_current
+                ):
                     return Response(
                         {"detail": "This membership card is not active."},
                         status=status.HTTP_410_GONE,
                     )
                 png = generate_card_verification_qr_png(
-                    verification_token=linked_card.verification_token,
+                    verification_token=record.verification_token,
                 )
             else:
+                # Identity records represent permanent member IDs. Their QR
+                # must not silently switch to an office card during an appointment.
                 png = generate_membership_qr_png(uniform_id=record.uniform_id)
         except ValueError:
             return Response(

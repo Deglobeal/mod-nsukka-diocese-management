@@ -5,7 +5,7 @@ from django.db import models
 class ReservedOffice(models.Model):
     class OfficeType(models.TextChoices):
         CHIEF_CHAPLAIN = "chief_chaplain", "Diocesan Chief Chaplain"
-        DIOCESAN_CHAIRMAN = "diocesan_chairman", "Diocesan Chairman"
+        DIOCESAN_COMMANDER = "diocesan_commander", "Diocesan Commander"
         CHIEF_PATRON = "chief_patron", "Chief Patron"
 
     diocese = models.ForeignKey(

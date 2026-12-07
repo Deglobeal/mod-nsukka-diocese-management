@@ -1,7 +1,10 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import MembershipIdentity, OfficeAppointment, ReservedOffice
@@ -55,7 +58,7 @@ class ReservedOfficeAppointmentServiceTests(TestCase):
 
         cls.chairman_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         )
         cls.chaplain_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
@@ -145,12 +148,12 @@ class ReservedOfficeAppointmentServiceTests(TestCase):
             actor=self.chairman_user,
             reserved_office_id=self.chaplain_office.pk,
             member_id=self.second_member.pk,
-            notes="Approved by the Diocesan Chairman.",
+            notes="Approved by the Diocesan Commander.",
         )
 
         self.assertEqual(appointment.member, self.second_member)
         self.assertEqual(appointment.appointed_by, self.chairman_user)
-        self.assertEqual(appointment.notes, "Approved by the Diocesan Chairman.")
+        self.assertEqual(appointment.notes, "Approved by the Diocesan Commander.")
 
     def test_current_chairman_can_appoint_chief_patron(self):
         self.appoint_first_chairman()
@@ -163,6 +166,21 @@ class ReservedOfficeAppointmentServiceTests(TestCase):
         )
 
         self.assertEqual(appointment.reserved_office, self.patron_office)
+
+    def test_expired_commander_cannot_appoint_reserved_offices(self):
+        appointment = self.appoint_first_chairman()
+        self.link_current_chairman_account()
+        now = timezone.now()
+        appointment.appointed_at = now - timedelta(days=2)
+        appointment.expires_at = now - timedelta(days=1)
+        appointment.save(update_fields=("appointed_at", "expires_at"))
+
+        with self.assertRaises(PermissionDenied):
+            appoint_reserved_office(
+                actor=self.chairman_user,
+                reserved_office_id=self.chaplain_office.pk,
+                member_id=self.second_member.pk,
+            )
 
     def test_unrelated_user_cannot_appoint(self):
         self.appoint_first_chairman()

@@ -79,7 +79,7 @@
                 {% endif %}
             {% endwith %}
 
-            <form method="post" action="{% url 'chairman:dashboard' %}#membership-applications" class="review-form">
+            <form method="post" action="{% url 'chairman:dashboard' %}" class="review-form">
                 {% csrf_token %}
                 <input type="hidden" name="application_id" value="{{ application.pk }}">
 

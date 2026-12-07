@@ -21,6 +21,7 @@ def _office_appointment_dioceses(user):
         member__account_link__is_active=True,
         member__status="active",
         reserved_office__is_active=True,
+        appointed_at__lte=now,
         ended_at__isnull=True,
     ).filter(
         models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=now)
@@ -65,8 +66,9 @@ def is_diocesan_leader(user, diocese_id):
         member__account_link__is_active=True,
         member__status="active",
         reserved_office__diocese_id=diocese_id,
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         reserved_office__is_active=True,
+        appointed_at__lte=timezone.now(),
         ended_at__isnull=True,
     ).filter(models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now())).exists()
 

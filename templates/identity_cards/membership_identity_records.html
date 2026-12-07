@@ -24,14 +24,14 @@
 
     <p>
         <a href="{% url 'chairman:dashboard' %}">
-            Return to Diocese Chairman Dashboard
+            Return to Diocesan Commander Dashboard
         </a>
     </p>
 
     <section class="review-panel" aria-labelledby="identity-records-heading">
         <div class="review-panel__heading">
-            <h2 id="identity-records-heading">Allocated identities</h2>
-            <p>This page is read-only. Use the Membership Card Dashboard for printable cards and card lifecycle management.</p>
+            <h2 id="identity-records-heading">Permanent member identities</h2>
+            <p>Each row is one registered member's permanent identity. Current reserved office identities and historical transitions are shown separately.</p>
         </div>
 
         {% for identity in identities %}
@@ -40,8 +40,7 @@
                     <div>
                         <h3>{{ identity.member.full_name }}</h3>
                         <p>Permanent personal ID: <strong>{{ identity.official_membership_id }}</strong></p>
-                        <p>Active official ID: <strong>{{ identity.member.active_official_membership_id|default:"Not allocated" }}</strong></p>
-                        {% if identity.member.active_office_title %}<p>Current office: {{ identity.member.active_office_title }}</p>{% endif %}
+                        {% if identity.member.active_office_title %}<p>Current reserved office ID: <strong>{{ identity.member.active_official_membership_id }}</strong></p><p>Current appointment: {{ identity.member.active_office_title }}</p>{% else %}<p>Current reserved office ID: <strong>None</strong></p>{% endif %}
                     </div>
                     <span class="review-stage">Allocated</span>
                 </header>
@@ -76,6 +75,29 @@
                 <p>Records will appear here after final Diocese approval.</p>
             </div>
         {% endfor %}
+    </section>
+
+    <section class="review-panel" aria-labelledby="identity-history-heading">
+        <div class="review-panel__heading">
+            <h2 id="identity-history-heading">Historical identity transitions</h2>
+            <p>Appointment identity activations and restorations remain in the audit history and do not create extra member records.</p>
+        </div>
+        {% for event in identity_history %}
+            <article class="review-application">
+                <header class="review-application__header">
+                    <div>
+                        <h3>{{ event.get_action_display }}</h3>
+                        <p>{{ event.created_at|date:"j M Y, H:i" }} · {{ event.actor_name_snapshot|default:"System" }}</p>
+                    </div>
+                </header>
+                <dl class="review-application__details">
+                    <div><dt>Permanent membership ID</dt><dd>{{ event.metadata.permanent_membership_id|default:"—" }}</dd></div>
+                    <div><dt>Previous effective identity</dt><dd>{{ event.metadata.previous_active_identity|default:"—" }}</dd></div>
+                    <div><dt>New effective identity</dt><dd>{{ event.metadata.new_active_identity|default:"—" }}</dd></div>
+                    <div><dt>Reserved office</dt><dd>{{ event.metadata.reserved_office_id|default:"—" }}</dd></div>
+                </dl>
+            </article>
+        {% empty %}<div class="review-empty"><p>No identity transitions recorded.</p></div>{% endfor %}
     </section>
 </main>
 {% endblock %}

@@ -150,7 +150,7 @@ class FirstMemberRegistrationIdTests(TestCase):
                 review_level=level,
                 decision=MembershipReview.Decision.APPROVED,
             )
-        with self.assertRaisesMessage(ValidationError, "awaiting a final decision"):
+        with self.assertRaises(PermissionDenied):
             record_membership_review(
                 application_id=ordinary_app.pk,
                 reviewer=reviewer,
@@ -389,7 +389,7 @@ class FirstMemberRegistrationIdTests(TestCase):
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=self.diocese,
         )
-        with self.assertRaisesMessage(ValidationError, "only be created through an approved bootstrap application"):
+        with self.assertRaises(PermissionDenied):
             record_membership_review(
                 application_id=ordinary.pk,
                 reviewer=diocesan_reviewer,

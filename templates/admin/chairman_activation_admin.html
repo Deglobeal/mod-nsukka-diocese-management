@@ -4,7 +4,7 @@
 <div id="content-main">
   {% if messages %}{% for message in messages %}<p class="messagelist"><span class="{{ message.tags }}">{{ message }}</span></p>{% endfor %}{% endif %}
   <div class="module">
-    <h2>Appointed Chairman</h2>
+    <h2>Appointed Commander</h2>
     {% if appointment %}
       <p><strong>Name:</strong> {{ appointment.member.full_name }}</p>
       <p><strong>Personal Membership ID:</strong> {{ appointment.member.membership_identity.official_membership_id|default:"Not allocated" }}</p>
@@ -19,7 +19,7 @@
           {% else %}Account exists but is inactive{% endif %}
         </p>
         <p><strong>Activation:</strong>
-          {% if latest_activation.accepted_at %}Chairman account successfully activated
+          {% if latest_activation.accepted_at %}Commander account successfully activated
           {% elif latest_activation.revoked_at %}Activation link revoked or superseded
           {% elif latest_activation.is_expired %}Activation link expired
           {% elif latest_activation.notification_sent_at %}Activation link issued; expires {{ latest_activation.expires_at }}
@@ -38,9 +38,9 @@
         </p>
         <p><strong>Link expiry:</strong> {{ latest_activation.expires_at|default:"Starts after Gmail accepts the email" }}</p>
         <p><strong>Appointment accepted:</strong> {{ latest_activation.accepted_at|default:"Not yet accepted" }}</p>
-        <p><strong>First Chairman Dashboard login:</strong> {{ latest_activation.first_dashboard_login_at|default:"Not yet recorded" }}</p>
+        <p><strong>First Commander Dashboard login:</strong> {{ latest_activation.first_dashboard_login_at|default:"Not yet recorded" }}</p>
         <p><strong>72-hour transition:</strong>
-          {% if latest_activation.transition_ends_at %}Started {{ latest_activation.first_dashboard_login_at }}; ends {{ latest_activation.transition_ends_at }}{% else %}Begins after the first successful Chairman Dashboard login{% endif %}
+          {% if latest_activation.transition_ends_at %}Started {{ latest_activation.first_dashboard_login_at }}; ends {{ latest_activation.transition_ends_at }}{% else %}Begins after the first successful Commander Dashboard login{% endif %}
         </p>
       {% else %}
         <p>No activation account exists and no activation link has been issued.</p>
@@ -63,7 +63,7 @@
       {% if error_message %}<ul class="errorlist"><li>{{ error_message }}</li></ul>{% endif %}
       <p>Failed emails can be retried without creating another account or activation token. Raw activation links and passwords are never shown on this page.</p>
     {% else %}
-      <p>No current ACTIVE first Diocesan Chairman appointment was found for MODCHAIRMAN/036/00002.</p>
+      <p>No current ACTIVE first Diocesan Commander appointment was found for MODCOMMANDER/036/000001.</p>
     {% endif %}
   </div>
 

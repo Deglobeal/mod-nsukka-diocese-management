@@ -46,8 +46,8 @@ class FirstChairmanAppointmentAdminTests(TestCase):
         )
         cls.chairman_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-            official_identifier="MODCHAIRMAN/036/00002",
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+            official_identifier="MODCOMMANDER/036/000001",
         )
 
     def setUp(self):
@@ -70,8 +70,8 @@ class FirstChairmanAppointmentAdminTests(TestCase):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No first Diocesan Chairman has been appointed")
-        self.assertContains(response, "MODCHAIRMAN/036/00002")
+        self.assertContains(response, "No first Diocesan Commander has been appointed")
+        self.assertContains(response, "MODCOMMANDER/036/000001")
 
     def test_non_superuser_cannot_access_appointment_page(self):
         self.client.force_login(self.staff_user)
@@ -108,7 +108,7 @@ class FirstChairmanAppointmentAdminTests(TestCase):
         self.assertRedirects(response, self.url)
         appointment = OfficeAppointment.objects.get()
         self.assertEqual(appointment.reserved_office, self.chairman_office)
-        self.assertEqual(appointment.reserved_office.official_identifier, "MODCHAIRMAN/036/00002")
+        self.assertEqual(appointment.reserved_office.official_identifier, "MODCOMMANDER/036/000001")
         self.assertEqual(appointment.member, self.active_member)
         self.assertEqual(appointment.appointed_by, self.superuser)
         self.assertEqual(appointment.notes, "Initial appointment")
@@ -151,8 +151,8 @@ class FirstChairmanAppointmentAdminTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIsNotNone(response.context["form"])
-        self.assertContains(response, "No Chairman is currently appointed")
-        self.assertContains(response, "Appoint successor Chairman")
+        self.assertContains(response, "No Commander is currently appointed")
+        self.assertContains(response, "Appoint successor Commander")
 
     def test_inactive_member_post_is_rejected_and_does_not_create_appointment(self):
         self.client.force_login(self.superuser)

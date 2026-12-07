@@ -1,5 +1,5 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Create Event Type | Attendance Management{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}?v=responsive98-1">{% endblock %}
 {% block content %}<section class="attendance-shell attendance-form-shell"><a class="attendance-back" href="{% url 'attendance:dashboard' %}">← Attendance Management</a><header class="attendance-heading"><div><p class="attendance-eyebrow">REUSABLE CONFIGURATION</p><h1>Create a custom event type</h1><p>Custom types belong to your assigned Diocese. Enable camping to add accommodation, roll calls and camp movement tools.</p></div></header><form method="post" class="attendance-form">{% csrf_token %}{% if form.non_field_errors %}<div class="attendance-errors">{{ form.non_field_errors }}</div>{% endif %}{% for field in form %}<div class="attendance-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small class="attendance-error">{{ error }}</small>{% endfor %}</div>{% endfor %}<button class="attendance-button">Save event type</button></form></section>{% endblock %}

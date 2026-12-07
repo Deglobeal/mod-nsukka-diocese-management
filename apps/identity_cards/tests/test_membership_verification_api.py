@@ -60,7 +60,7 @@ class MembershipVerificationAPITests(TestCase):
         OfficeAppointment.objects.create(
             reserved_office=ReservedOffice.objects.get(
                 diocese=cls.diocese,
-                office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
             ),
             member=cls.current_chairman,
             appointed_by=cls.issuer,
@@ -188,11 +188,11 @@ class MembershipVerificationAPITests(TestCase):
                 else:
                     self.assertNotContains(response, photo_url)
 
-    def test_browser_verification_resolves_chairman_office_id_to_personal_profile(self):
+    def test_browser_office_card_hides_permanent_id_and_uniform_lookup_stays_personal(self):
         personal_id = "MOD036/CHAIR/P001/000001"
         reserved_office_id = ReservedOffice.objects.get(
             diocese=self.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         ).official_identifier
         identity = MembershipIdentity.objects.create(
             member=self.current_chairman,
@@ -219,9 +219,11 @@ class MembershipVerificationAPITests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "identity_cards/public_membership_profile.html")
-        self.assertContains(response, "Current Chairman")
-        self.assertContains(response, personal_id)
-        self.assertNotContains(response, reserved_office_id)
+        self.assertContains(response, "Official membership record")
+        self.assertNotContains(response, personal_id)
+        self.assertNotContains(response, identity.uniform_id)
+        self.assertContains(response, reserved_office_id)
+        self.assertContains(response, "Diocesan Commander")
         uniform_response = self.client.get(
             self.url,
             {"identifier": card.uniform_id},
@@ -229,6 +231,7 @@ class MembershipVerificationAPITests(TestCase):
         )
         self.assertEqual(uniform_response.status_code, 200)
         self.assertContains(uniform_response, personal_id)
+        self.assertNotContains(uniform_response, reserved_office_id)
 
     def test_browser_verification_displays_invalid_and_missing_identifier_results(self):
         missing_response = self.client.get(
@@ -342,11 +345,11 @@ class MembershipVerificationAPITests(TestCase):
                     with self.subTest(private_value=private_value):
                         self.assertNotContains(public_response, private_value)
 
-    def test_public_profile_never_uses_reserved_office_id_as_personal_id(self):
+    def test_public_profile_separates_permanent_and_current_commander_ids(self):
         personal_id = "MOD036/CHAIR/P001/000001"
         reserved_office_id = ReservedOffice.objects.get(
             diocese=self.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         ).official_identifier
         identity = MembershipIdentity.objects.create(
             member=self.current_chairman,
@@ -369,8 +372,24 @@ class MembershipVerificationAPITests(TestCase):
             kwargs={"verification_token": card.verification_token},
         ))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, personal_id)
-        self.assertNotContains(response, reserved_office_id)
+        self.assertNotContains(response, personal_id)
+        self.assertNotContains(response, identity.uniform_id)
+        self.assertContains(response, reserved_office_id)
+        self.assertContains(response, "Diocesan Commander")
+        self.assertContains(response, "ACTIVE MEMBER")
+        self.assertContains(response, "Membership status")
+        self.assertContains(response, "Card status")
+        api_response = self.client.get(
+            self.url,
+            {"identifier": str(card.verification_token)},
+        )
+        self.assertEqual(api_response.status_code, 200)
+        self.assertTrue(api_response.data["membership_active"])
+        self.assertTrue(api_response.data["card_active"])
+        self.assertNotIn("permanent_membership_id", api_response.data)
+        self.assertNotIn("uniform_id", api_response.data)
+        self.assertEqual(api_response.data["effective_official_membership_id"], reserved_office_id)
+        self.assertEqual(api_response.data["current_office_title"], "Diocesan Commander")
 
     def test_public_profile_reports_suspended_pending_rejected_and_revoked_cards(self):
         profile_url = reverse(
@@ -415,11 +434,19 @@ class MembershipVerificationAPITests(TestCase):
         application.save(update_fields=("stage",))
         self.member.status = Member.Status.ACTIVE
         self.member.save(update_fields=("status",))
-        self.card.status = MembershipCard.Status.SUSPENDED
-        self.card.save(update_fields=("status",))
+        update_membership_card_status(
+            card_id=self.card.pk,
+            issuer=self.issuer,
+            status=MembershipCard.Status.SUSPENDED,
+            reason="Temporary card hold",
+        )
         self.assertContains(
             self.client.get(profile_url),
-            "MEMBERSHIP CARD SUSPENDED",
+            "SUSPENDED CARD — NOT VALID",
+        )
+        self.assertContains(
+            self.client.get(profile_url),
+            "Suspended",
         )
         self.assertContains(
             self.client.get(
@@ -427,7 +454,7 @@ class MembershipVerificationAPITests(TestCase):
                 {"identifier": str(self.card.verification_token)},
                 HTTP_ACCEPT="text/html",
             ),
-            "MEMBERSHIP CARD SUSPENDED",
+            "SUSPENDED CARD — NOT VALID",
         )
         self.assertContains(
             self.client.get(
@@ -435,18 +462,31 @@ class MembershipVerificationAPITests(TestCase):
                 {"identifier": self.card.uniform_id},
                 HTTP_ACCEPT="text/html",
             ),
-            "MEMBERSHIP CARD SUSPENDED",
+            "Permanent Membership ID",
         )
-        self.card.status = MembershipCard.Status.REVOKED
-        self.card.save(update_fields=("status",))
-        self.assertContains(self.client.get(profile_url), "REVOKED MEMBERSHIP")
+        update_membership_card_status(
+            card_id=self.card.pk,
+            issuer=self.issuer,
+            status=MembershipCard.Status.REVOKED,
+            reason="Card permanently revoked",
+        )
+        self.assertContains(self.client.get(profile_url), "REVOKED CARD — NOT VALID")
+        self.assertContains(self.client.get(profile_url), "Revoked")
         self.assertContains(
             self.client.get(
                 self.url,
                 {"identifier": str(self.card.verification_token)},
                 HTTP_ACCEPT="text/html",
             ),
-            "REVOKED MEMBERSHIP",
+            "REVOKED CARD — NOT VALID",
+        )
+        self.assertContains(
+            self.client.get(
+                self.url,
+                {"identifier": str(self.card.verification_token)},
+                HTTP_ACCEPT="text/html",
+            ),
+            "Revoked",
         )
         self.assertContains(
             self.client.get(
@@ -454,7 +494,7 @@ class MembershipVerificationAPITests(TestCase):
                 {"identifier": self.member_identity.official_membership_id},
                 HTTP_ACCEPT="text/html",
             ),
-            "REVOKED MEMBERSHIP",
+            "ACTIVE MEMBER",
         )
 
     def test_unknown_front_token_renders_not_verified_page(self):
@@ -466,11 +506,11 @@ class MembershipVerificationAPITests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertContains(response, "Member not verified", status_code=404)
 
-    def test_chairman_qr_returns_permanent_personal_id_not_reserved_office_id(self):
+    def test_commander_qr_returns_only_reserved_office_identity_publicly(self):
         personal_id = "MOD036/CHAIR/P001/000001"
         reserved_office_id = ReservedOffice.objects.get(
             diocese=self.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         ).official_identifier
         identity = MembershipIdentity.objects.create(
             member=self.current_chairman,
@@ -491,13 +531,14 @@ class MembershipVerificationAPITests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data["active"])
-        self.assertEqual(response.data["official_membership_id"], personal_id)
-        self.assertEqual(response.data["uniform_id"], identity.uniform_id)
-        self.assertNotIn(reserved_office_id, response.content.decode())
-        self.assertNotIn("office_title", response.data)
+        self.assertEqual(response.data["official_membership_id"], reserved_office_id)
+        self.assertNotIn("permanent_membership_id", response.data)
+        self.assertNotIn("uniform_id", response.data)
+        self.assertEqual(response.data["effective_official_membership_id"], reserved_office_id)
+        self.assertEqual(response.data["current_office_title"], "Diocesan Commander")
         self.assertEqual(identity.official_membership_id, personal_id)
 
-    def test_other_appointed_officeholders_receive_their_permanent_personal_ids(self):
+    def test_other_appointed_officeholders_receive_reserved_office_ids(self):
         patron = Member.objects.create(
             first_name="Chief",
             last_name="Patron",
@@ -553,13 +594,15 @@ class MembershipVerificationAPITests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(
                     response.data["official_membership_id"],
-                    identity.official_membership_id,
-                )
-                self.assertEqual(response.data["uniform_id"], identity.uniform_id)
-                self.assertNotIn(
                     office.official_identifier,
-                    response.content.decode(),
                 )
+                self.assertNotIn("permanent_membership_id", response.data)
+                self.assertNotIn("uniform_id", response.data)
+                self.assertEqual(
+                    response.data["effective_official_membership_id"],
+                    office.official_identifier,
+                )
+                self.assertEqual(response.data["current_office_title"], office.name)
 
     def test_office_card_qr_stops_verifying_after_appointment_ends(self):
         identity = self.direct_identity
@@ -586,7 +629,7 @@ class MembershipVerificationAPITests(TestCase):
         self.assertEqual(current_response.status_code, 200)
         self.assertEqual(
             current_response.data["official_membership_id"],
-            identity.official_membership_id,
+            office.official_identifier,
         )
 
         end_reserved_office_appointment(
@@ -599,7 +642,15 @@ class MembershipVerificationAPITests(TestCase):
             self.url,
             {"identifier": str(old_token)},
         )
-        self.assertEqual(old_response.status_code, 404)
+        self.assertEqual(old_response.status_code, 200)
+        self.assertTrue(old_response.data["membership_active"])
+        self.assertFalse(old_response.data["card_active"])
+        self.assertEqual(old_response.data["card_status"], "revoked")
+        photo_response = self.client.get(reverse(
+            "identity_cards_web:public-membership-photo",
+            kwargs={"verification_token": old_token},
+        ))
+        self.assertEqual(photo_response.status_code, 404)
         office_card.refresh_from_db()
         self.assertEqual(office_card.status, MembershipCard.Status.REVOKED)
 
@@ -631,7 +682,7 @@ class MembershipVerificationAPITests(TestCase):
         self.assertEqual(replaced.replaces_card_id, self.card.pk)
         self.assertEqual(
             MembershipCard.objects.get(pk=self.card.pk).status,
-            MembershipCard.Status.REVOKED,
+            MembershipCard.Status.SUPERSEDED,
         )
         medical_profile.refresh_from_db()
         self.assertNotEqual(medical_profile.secure_access_token, old_medical_token)
@@ -656,11 +707,106 @@ class MembershipVerificationAPITests(TestCase):
             self.url,
             {"identifier": str(replaced.verification_token)},
         )
-        self.assertEqual(old_qr_response.status_code, 404)
+        self.assertEqual(old_qr_response.status_code, 200)
+        self.assertTrue(old_qr_response.data["membership_active"])
+        self.assertFalse(old_qr_response.data["card_active"])
+        self.assertEqual(old_qr_response.data["card_status"], "superseded")
+        self.assertEqual(
+            old_qr_response.data["permanent_membership_id"],
+            self.member_identity.official_membership_id,
+        )
         self.assertEqual(legacy_uniform_qr_response.status_code, 200)
         self.assertTrue(legacy_uniform_qr_response.data["active"])
         self.assertEqual(new_qr_response.status_code, 200)
         self.assertTrue(new_qr_response.data["active"])
+
+    def test_lost_card_qr_remains_lost_after_replacement(self):
+        old_token = self.card.verification_token
+        update_membership_card_status(
+            card_id=self.card.pk,
+            issuer=self.issuer,
+            status=MembershipCard.Status.LOST,
+            reason="Lost before replacement test",
+        )
+        replacement = replace_membership_card(
+            card_id=self.card.pk,
+            issuer=self.issuer,
+            reason="Replace lost card",
+        )
+
+        old_response = self.client.get(
+            self.url,
+            {"identifier": str(old_token)},
+        )
+        new_response = self.client.get(
+            self.url,
+            {"identifier": str(replacement.verification_token)},
+        )
+        old_page = self.client.get(reverse(
+            "identity_cards_web:public-membership-profile",
+            kwargs={"verification_token": old_token},
+        ))
+
+        self.assertEqual(old_response.status_code, 200)
+        self.assertEqual(old_response.data["card_status"], MembershipCard.Status.LOST)
+        self.assertFalse(old_response.data["card_active"])
+        self.assertContains(old_page, "LOST CARD — NOT VALID")
+        self.assertEqual(new_response.status_code, 200)
+        self.assertTrue(new_response.data["card_active"])
+        self.assertEqual(new_response.data["card_status"], MembershipCard.Status.ACTIVE)
+
+    def test_lost_and_stolen_cards_rotate_medical_qr_access(self):
+        from apps.medical.models import MedicalAccessEvent
+
+        for index, (card_status, reason) in enumerate((
+            (MembershipCard.Status.LOST, "Card reported lost"),
+            (MembershipCard.Status.STOLEN, "Card reported stolen"),
+        )):
+            with self.subTest(card_status=card_status):
+                card = self.card if index == 0 else MembershipCard.objects.create(
+                    member=self.member,
+                    official_membership_id=self.member_identity.official_membership_id,
+                    uniform_id=self.member_identity.uniform_id,
+                    issued_by=self.issuer,
+                )
+                profile = MemberMedicalProfile.objects.create(member=self.member)
+                previous_token = profile.secure_access_token
+                update_membership_card_status(
+                    card_id=card.pk,
+                    issuer=self.issuer,
+                    status=card_status,
+                    reason=reason,
+                )
+                profile.refresh_from_db()
+                self.assertNotEqual(profile.secure_access_token, previous_token)
+                verification = self.client.get(
+                    self.url,
+                    {"identifier": str(card.verification_token)},
+                )
+                self.assertEqual(verification.status_code, 200)
+                self.assertTrue(verification.data["membership_active"])
+                self.assertFalse(verification.data["card_active"])
+                self.assertEqual(verification.data["card_status"], card_status)
+                public_page = self.client.get(reverse(
+                    "identity_cards_web:public-membership-profile",
+                    kwargs={"verification_token": card.verification_token},
+                ))
+                self.assertContains(
+                    public_page,
+                    f"{card_status.upper()} CARD — NOT VALID",
+                )
+                self.assertEqual(
+                    self.client.get(reverse(
+                        "medical:secure-member-access",
+                        kwargs={"access_token": previous_token},
+                    )).status_code,
+                    404,
+                )
+                self.assertTrue(MedicalAccessEvent.objects.filter(
+                    member=self.member,
+                    action=MedicalAccessEvent.Action.ACCESS_CODE_ROTATED,
+                ).exists())
+                profile.delete()
 
     def test_suspended_card_does_not_verify_as_active(self):
         update_membership_card_status(
@@ -677,6 +823,43 @@ class MembershipVerificationAPITests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.data["active"])
+
+    def test_revoked_card_qr_reports_card_status_without_revoking_membership(self):
+        old_token = self.card.verification_token
+        update_membership_card_status(
+            card_id=self.card.pk,
+            issuer=self.issuer,
+            status=MembershipCard.Status.REVOKED,
+            reason="Card decommissioned",
+        )
+
+        response = self.client.get(self.url, {"identifier": str(old_token)})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["membership_active"])
+        self.assertFalse(response.data["card_active"])
+        self.assertEqual(response.data["card_status"], "revoked")
+
+    def test_revoked_membership_is_distinct_from_active_card_status(self):
+        self.member.status = Member.Status.REVOKED
+        self.member.save(update_fields=("status", "updated_at"))
+
+        response = self.client.get(
+            self.url,
+            {"identifier": str(self.card.verification_token)},
+        )
+        page = self.client.get(reverse(
+            "identity_cards_web:public-membership-profile",
+            kwargs={"verification_token": self.card.verification_token},
+        ))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["membership_status"], Member.Status.REVOKED)
+        self.assertFalse(response.data["membership_active"])
+        self.assertFalse(response.data["card_active"])
+        self.assertContains(page, "REVOKED MEMBERSHIP")
+        self.assertContains(page, "Card status")
+        self.assertContains(page, "Active")
 
     def test_direct_diocese_identity_verifies_without_an_issued_card(self):
         for identifier in (
@@ -777,6 +960,16 @@ class MembershipVerificationAPITests(TestCase):
                 "status",
                 "status_label",
                 "active",
+                "permanent_membership_id",
+                "effective_official_membership_id",
+                "current_office_title",
+                "membership_status",
+                "membership_active",
+                "card_status",
+                "card_active",
+                "card_valid",
+                "office_credential",
+                "office_identity_is_current",
             },
         )
         forbidden_terms = {

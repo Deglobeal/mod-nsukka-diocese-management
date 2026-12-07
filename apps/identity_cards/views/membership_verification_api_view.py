@@ -1,16 +1,21 @@
 from uuid import UUID
 
-from django.db import models
 from django.shortcuts import render
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.identity_cards.models import MembershipCard, MembershipIdentity, OfficeAppointment
-from apps.identity_cards.services.official_identity import resolve_active_official_identity
+from apps.identity_cards.models import MembershipCard, MembershipIdentity
+from apps.identity_cards.services.official_identity import (
+    resolve_active_official_identity,
+    resolve_card_identity,
+    resolve_office_appointment,
+    resolve_reserved_office,
+    reserved_office_identifiers,
+)
+from apps.members.models import Member
 from apps.identity_cards.views.public_membership_profile_view import (
     build_public_membership_profile_context,
 )
@@ -68,70 +73,16 @@ class MembershipVerificationAPIView(APIView):
                 .first()
             )
             verified_by_card_token = card is not None
-            if card is not None and card.status == MembershipCard.Status.REVOKED:
-                if wants_html:
-                    return self._render_profile(request, card.member, card)
-                return Response(
-                    {"detail": "This card has been revoked or replaced."},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
-
-        if card is None:
-            card = (
-                MembershipCard.objects
-                .select_related(
-                    "member__parish__deanery__diocese",
-                    "member__deanery__diocese",
-                    "member__station",
-                )
-                .filter(
-                    official_membership_id=identifier,
-                    status=MembershipCard.Status.ACTIVE,
-                )
-                .first()
-            )
-
-        if card is None:
-            card = (
-                MembershipCard.objects
-                .select_related(
-                    "member__parish__deanery__diocese",
-                    "member__deanery__diocese",
-                    "member__station",
-                )
-                .filter(
-                    uniform_id=identifier.upper(),
-                    status=MembershipCard.Status.ACTIVE,
-                )
-                .first()
-            )
 
         identity = None
         office_member = None
+        office = None
         if card is None:
-            identity = (
-                MembershipIdentity.objects
-                .select_related(
-                    "member__parish__deanery__diocese",
-                    "member__deanery__diocese",
-                    "member__station",
-                )
-                .filter(official_membership_id=identifier)
-                .first()
-            )
-            if identity is None:
-                identity = (
-                    MembershipIdentity.objects
-                    .select_related(
-                        "member__parish__deanery__diocese",
-                        "member__deanery__diocese",
-                        "member__station",
-                    )
-                    .filter(uniform_id=identifier.upper())
-                    .first()
-                )
-
-            if identity is not None and wants_html:
+            office = resolve_reserved_office(identifier)
+            if office is not None:
+                office_appointment = resolve_office_appointment(office=office)
+                office_member = office_appointment.member if office_appointment else None
+            if office_member is not None:
                 card = (
                     MembershipCard.objects
                     .select_related(
@@ -140,47 +91,34 @@ class MembershipVerificationAPIView(APIView):
                         "member__station",
                     )
                     .filter(
-                        member=identity.member,
-                        official_membership_id=identifier,
+                        member=office_member,
+                        official_membership_id__in=reserved_office_identifiers(office),
                     )
-                    .exclude(status=MembershipCard.Status.ACTIVE)
                     .order_by("-issued_at", "-pk")
                     .first()
                 )
-                if card is None:
-                    card = (
-                        MembershipCard.objects
+            if office is None:
+                identity = (
+                    MembershipIdentity.objects
+                    .select_related(
+                        "member__parish__deanery__diocese",
+                        "member__deanery__diocese",
+                        "member__station",
+                    )
+                    .filter(official_membership_id=identifier)
+                    .first()
+                )
+                if identity is None:
+                    identity = (
+                        MembershipIdentity.objects
                         .select_related(
                             "member__parish__deanery__diocese",
                             "member__deanery__diocese",
                             "member__station",
                         )
-                        .filter(
-                            member=identity.member,
-                            uniform_id=identifier.upper(),
-                        )
-                        .exclude(status=MembershipCard.Status.ACTIVE)
-                        .order_by("-issued_at", "-pk")
+                        .filter(uniform_id=identifier.upper())
                         .first()
                     )
-
-            if identity is None:
-                office_appointment = (
-                    OfficeAppointment.objects.select_related("member")
-                    .filter(
-                        reserved_office__official_identifier=identifier,
-                        reserved_office__is_active=True,
-                        ended_at__isnull=True,
-                        member__status="active",
-                    )
-                    .filter(
-                        models.Q(expires_at__isnull=True)
-                        | models.Q(expires_at__gt=timezone.now())
-                    )
-                    .order_by("-appointed_at", "-pk")
-                    .first()
-                )
-                office_member = office_appointment.member if office_appointment else None
 
         if card is None and identity is None and office_member is None:
             if wants_html:
@@ -202,7 +140,7 @@ class MembershipVerificationAPIView(APIView):
             if identity is not None
             else MembershipIdentity.objects.filter(member=member).first()
         )
-        if permanent_identity is None:
+        if permanent_identity is None and office_member is None:
             if wants_html:
                 return self._render_unavailable(
                     request,
@@ -216,23 +154,12 @@ class MembershipVerificationAPIView(APIView):
             )
 
         active_identity = resolve_active_official_identity(member)
-        if active_identity is None and card is None:
+        card_identity = resolve_card_identity(card) if card else None
+        if active_identity is None and card is None and office_member is None:
             if wants_html:
                 return self._render_profile(request, member)
             return Response(
                 {"detail": "No current official membership identity was found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        if (
-            card is not None
-            and active_identity is not None
-            and card.official_membership_id
-            != active_identity.official_membership_id
-        ):
-            if wants_html:
-                return self._render_profile(request, member, card)
-            return Response(
-                {"detail": "This card is no longer the member's current official identity."},
                 status=status.HTTP_404_NOT_FOUND,
             )
         if wants_html:
@@ -240,11 +167,28 @@ class MembershipVerificationAPIView(APIView):
                 request,
                 member,
                 card,
+                office_identity=office is not None,
                 allow_photo=verified_by_card_token,
             )
 
-        official_id = permanent_identity.official_membership_id
-        uniform_id = permanent_identity.uniform_id
+        official_id = permanent_identity.official_membership_id if permanent_identity else ""
+        uniform_id = permanent_identity.uniform_id if permanent_identity else ""
+        card_matches_current_identity = bool(
+            card_identity and card_identity.identity_is_current
+        )
+        membership_active = bool(
+            member.status == Member.Status.ACTIVE
+            and permanent_identity is not None
+        )
+        card_status = None
+        card_active = None
+        if card is not None:
+            card_status = card_identity.card_status
+            card_active = bool(
+                card.is_valid_credential
+                and card_matches_current_identity
+                and membership_active
+            )
         if member.parish_id:
             diocese_name = member.parish.deanery.diocese.name
         elif member.deanery_id:
@@ -254,11 +198,34 @@ class MembershipVerificationAPIView(APIView):
                 "name", flat=True
             ).first()
 
-        return Response(
-            {
+        office_credential = bool(
+            (card_identity and card_identity.is_office_credential) or office is not None
+        )
+        response_data = {
                 "verified": True,
-                "official_membership_id": official_id,
-                "uniform_id": uniform_id,
+                "official_membership_id": (
+                    card_identity.display_official_id
+                    if office_credential and card_identity
+                    else office.official_identifier
+                    if office_credential and office
+                    else official_id
+                ),
+                "effective_official_membership_id": (
+                    card_identity.display_official_id
+                    if office_credential and card_identity
+                    else office.official_identifier
+                    if office_credential and office
+                    else active_identity.official_membership_id
+                    if active_identity
+                    else ""
+                ),
+                "current_office_title": (
+                    card_identity.office_title
+                    if office_credential and card_identity and card_identity.appointment
+                    else active_identity.office_title
+                    if active_identity and active_identity.appointment
+                    else ""
+                ),
                 "name": member.full_name,
                 "diocese": diocese_name,
                 "parish": member.parish.name if member.parish_id else None,
@@ -274,31 +241,65 @@ class MembershipVerificationAPIView(APIView):
                 ),
                 "status": member.status,
                 "status_label": member.get_status_display(),
-                "active": (
-                    member.status == member.Status.ACTIVE
-                    and (
-                        card is None
-                        or card.is_valid_credential
-                    )
+                "membership_status": member.status,
+                "membership_active": membership_active,
+                "card_status": card_status,
+                "card_active": card_active,
+                "card_valid": card_active,
+                "office_credential": office_credential,
+                "office_identity_is_current": (
+                    card_matches_current_identity if office_credential else None
                 ),
-            },
+                "active": bool(
+                    membership_active and (card is None or card_active)
+                ),
+            }
+        if office_credential:
+            response_data["office_title"] = (
+                card_identity.office_title if card_identity else
+                "Diocesan Commander" if office and "COMMANDER" in office.office_type.upper()
+                else office.name if office else ""
+            )
+        else:
+            response_data.update({
+                "permanent_membership_id": official_id,
+                "uniform_id": uniform_id,
+            })
+        return Response(
+            response_data,
             status=status.HTTP_200_OK,
         )
 
     @staticmethod
-    def _render_profile(request, member, card=None, *, allow_photo=False):
+    def _render_profile(
+        request, member, card=None, *, office_identity=False, allow_photo=False
+    ):
+        context = build_public_membership_profile_context(
+            member=member,
+            card=card,
+            verification_token=(
+                card.verification_token if allow_photo and card else None
+            ),
+        )
+        if office_identity and not card:
+            office_identity_result = resolve_active_official_identity(member)
+            context.update({
+                "office_card": True,
+                "effective_membership_id": (
+                    office_identity_result.official_membership_id
+                    if office_identity_result else ""
+                ),
+                "office_title": (
+                    office_identity_result.office_title
+                    if office_identity_result else ""
+                ),
+                "membership_id": "",
+                "uniform_id": "",
+            })
         return render(
             request,
             "identity_cards/public_membership_profile.html",
-            build_public_membership_profile_context(
-                member=member,
-                card=card,
-                verification_token=(
-                    card.verification_token
-                    if allow_photo and card
-                    else None
-                ),
-            ),
+            context,
         )
 
     @staticmethod

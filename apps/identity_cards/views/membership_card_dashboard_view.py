@@ -3,8 +3,17 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import redirect, render
+from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
+from apps.accounts.services.office_authorization import (
+    authorize_diocese_chairman,
+)
+from apps.identity_cards.services.official_identity import (
+    resolve_active_office_identity,
+    resolve_card_identity,
+    resolve_permanent_membership_identity,
+)
 from apps.identity_cards.forms.membership_card_issuance_form import (
     MembershipCardIssuanceForm,
 )
@@ -27,23 +36,27 @@ from apps.identity_cards.services.membership_card_issuance import (
 def _get_active_chairman_assignment(user):
     if user.is_superuser:
         raise PermissionDenied(
-            "Card issuance is reserved to the active Diocesan Chairman account."
+            "Card issuance is reserved to the active Diocesan Commander account."
         )
     appointments = list(
         OfficeAppointment.objects.filter(
-            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
             reserved_office__is_active=True,
+            appointed_at__lte=timezone.now(),
             ended_at__isnull=True,
             member__status=Member.Status.ACTIVE,
             member__account_link__user=user,
             member__account_link__is_active=True,
+        ).filter(
+            Q(expires_at__isnull=True)
+            | Q(expires_at__gt=timezone.now())
         )
         .select_related("reserved_office__diocese", "member")
         .order_by("-appointed_at", "-pk")[:2]
     )
     if len(appointments) != 1:
         raise PermissionDenied(
-            "Only the currently active Diocesan Chairman can manage membership cards."
+            "Only the currently active Diocesan Commander can manage membership cards."
         )
     appointment = appointments[0]
     assignments = list(
@@ -75,7 +88,8 @@ def _get_active_chairman_assignment(user):
 
 
 def _get_diocese_assignment(user):
-    """Read-only Diocese scope for legacy membership identity records."""
+    """Return an assigned Diocese scope covered by a current Commander appointment."""
+    authorized_dioceses = authorize_diocese_chairman(user=user)
     assignments = list(
         OfficeAssignment.objects.filter(
             user=user,
@@ -83,11 +97,13 @@ def _get_diocese_assignment(user):
             is_active=True,
             deanery__isnull=True,
             parish__isnull=True,
+            diocese_id__in=authorized_dioceses,
         ).select_related("diocese").order_by("diocese__name", "diocese_id")[:2]
     )
     if len(assignments) != 1:
         raise PermissionDenied(
-            "A single active Diocese Administrator assignment is required."
+            "A single active Diocese assignment covered by the Commander "
+            "appointment is required."
         )
     return assignments[0]
 
@@ -165,6 +181,26 @@ def membership_card_dashboard(request):
         )
         .order_by("-issued_at", "official_membership_id")
     )
+    card_rows = list(cards)
+    for card in card_rows:
+        card.identity_resolution = resolve_card_identity(card)
+
+    member_scope = Q(parish__deanery__diocese=diocese) | Q(deanery__diocese=diocese)
+    if diocese.code == "036":
+        member_scope |= Q(pk__in=unassigned_member_ids)
+    registered_members = list(
+        Member.objects.filter(member_scope, membership_cards__in=card_rows)
+        .distinct()
+        .select_related("membership_identity", "parish__deanery", "deanery")
+        .order_by("last_name", "first_name", "pk")
+    )
+    cards_by_member = {}
+    for card in card_rows:
+        cards_by_member.setdefault(card.member_id, []).append(card)
+    for member in registered_members:
+        member.permanent_identity = resolve_permanent_membership_identity(member)
+        member.current_office_identity = resolve_active_office_identity(member)
+        member.card_history = cards_by_member.get(member.pk, [])
 
     context = {
         "diocese": diocese,
@@ -173,16 +209,22 @@ def membership_card_dashboard(request):
             diocese=diocese
         ).count(),
         "eligible_members": eligible_members,
-        "cards": cards,
-        "issued_card_count": cards.count(),
+        "cards": card_rows,
+        "registered_members": registered_members,
+        "member_record_count": len(registered_members),
+        "issued_card_count": len(card_rows),
         "card_history": MembershipCardStatusEvent.objects.filter(card__in=cards)
         .select_related("card__member", "actor", "chairman_appointment__member")[:250],
         "chairman_is_available": OfficeAppointment.objects.filter(
             reserved_office__diocese=diocese,
-            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
             reserved_office__is_active=True,
+            appointed_at__lte=timezone.now(),
             ended_at__isnull=True,
             member__status="active",
+        ).filter(
+            Q(expires_at__isnull=True)
+            | Q(expires_at__gt=timezone.now())
         ).exists(),
     }
     return render(

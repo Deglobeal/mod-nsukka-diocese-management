@@ -1012,8 +1012,8 @@
 
 /* Premium member profile layout — scoped to the chairman application detail */
 .mod-member-profile {
-    width: min(1440px, 100%);
-    margin-inline: auto;
+    width: 100%;
+    margin-inline: 0;
     padding: clamp(var(--space-4), 2.6vw, var(--space-8));
     color: var(--color-text);
     isolation: isolate;

@@ -1,7 +1,6 @@
-import uuid
-
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
@@ -16,10 +15,44 @@ from apps.members.models import Member
 from apps.organizations.models import Diocese
 from apps.verification.models import MembershipApplication
 from apps.identity_cards.services.official_identity import (
-    resolve_active_official_identity,
+    resolve_identity_for_card_issuance,
+    resolve_permanent_membership_identity,
 )
 from apps.medical.models import MemberMedicalProfile
 from apps.medical.services.member_medical_profile import rotate_medical_access_code
+
+
+TERMINAL_CARD_STATUSES = {
+    MembershipCard.Status.LOST,
+    MembershipCard.Status.STOLEN,
+    MembershipCard.Status.REVOKED,
+    MembershipCard.Status.SUPERSEDED,
+}
+
+
+def _transition_card_status(card, new_status):
+    """Persist a lifecycle transition; callers must authorize and audit it."""
+    card.status = new_status
+    card._lifecycle_transition_authorized = True
+    try:
+        card.save(update_fields=("status",))
+    finally:
+        del card._lifecycle_transition_authorized
+
+
+def _record_card_status_event(
+    *, card, action, actor, appointment, reason,
+    previous_status="", new_status="",
+):
+    return MembershipCardStatusEvent.objects.create(
+        card=card,
+        action=action,
+        actor=actor,
+        chairman_appointment=appointment,
+        reason=reason,
+        previous_status=previous_status,
+        new_status=new_status,
+    )
 
 
 def _authorize_issuer(*, issuer, member):
@@ -65,12 +98,16 @@ def _authorize_issuer(*, issuer, member):
     chairman_appointment = (
         OfficeAppointment.objects.select_for_update().filter(
             reserved_office__diocese_id=diocese_id,
-            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
             reserved_office__is_active=True,
+            appointed_at__lte=timezone.now(),
             ended_at__isnull=True,
             member__status=Member.Status.ACTIVE,
             member__account_link__user=issuer,
             member__account_link__is_active=True,
+        ).filter(
+            Q(expires_at__isnull=True)
+            | Q(expires_at__gt=timezone.now())
         )
         .select_related("member", "reserved_office")
         .order_by("-appointed_at", "-pk")
@@ -78,7 +115,7 @@ def _authorize_issuer(*, issuer, member):
     )
     if issuer.is_superuser or chairman_appointment is None:
         raise PermissionDenied(
-            "Only the currently active Diocesan Chairman may authorize membership cards."
+            "Only the currently active Diocesan Commander may authorize membership cards."
         )
     return diocese_id, chairman_appointment
 
@@ -148,12 +185,12 @@ def issue_membership_card(*, member_id, issuer, official_membership_id, reason="
             "This member has card history already. Use the authorized replacement workflow."
         )
 
-    identity = MembershipIdentity.objects.filter(member=member).first()
-    if identity is None:
+    permanent_identity = resolve_permanent_membership_identity(member)
+    if permanent_identity is None:
         raise ValidationError(
             "A permanent membership identity must exist before card issuance."
         )
-    active_identity = resolve_active_official_identity(member)
+    active_identity = resolve_identity_for_card_issuance(member)
     if active_identity is None:
         raise ValidationError("A permanent or active office identity is required before card issuance.")
     if active_identity.official_membership_id != official_membership_id:
@@ -171,8 +208,6 @@ def issue_membership_card(*, member_id, issuer, official_membership_id, reason="
         raise ValidationError(
             "Reserved office identifiers can only be used by their active officeholder."
         )
-    if not is_reserved_office_identity and "/DIR/" in official_membership_id and not identity:
-        raise ValidationError("Direct Diocesan IDs must be allocated by the membership identity service.")
 
     if not is_reserved_office_identity and MembershipIdentity.objects.filter(
         official_membership_id=official_membership_id
@@ -184,7 +219,7 @@ def issue_membership_card(*, member_id, issuer, official_membership_id, reason="
             card = MembershipCard.objects.create(
                 member=member,
                 official_membership_id=active_identity.official_membership_id,
-                uniform_id=identity.uniform_id,
+                uniform_id=permanent_identity.uniform_id,
                 issued_by=issuer,
                 expires_at=expires_at,
             )
@@ -193,7 +228,9 @@ def issue_membership_card(*, member_id, issuer, official_membership_id, reason="
                 action=MembershipCardStatusEvent.Action.ISSUED,
                 actor=issuer,
                 chairman_appointment=chairman_appointment,
-                reason=(reason or "Initial card issuance").strip(),
+                reason=reason.strip(),
+                previous_status="",
+                new_status=MembershipCard.Status.ACTIVE,
             )
         return card
     except IntegrityError as error:
@@ -201,20 +238,23 @@ def issue_membership_card(*, member_id, issuer, official_membership_id, reason="
 
 
 @transaction.atomic
-def replace_membership_card(*, card_id, issuer, reason=""):
-    """Rotate a card's QR credential while preserving its permanent member ID."""
+def replace_membership_card(*, card_id, issuer, reason="", expires_at=None):
+    """Issue a fresh physical card while preserving the previous record."""
+    card_member_id = MembershipCard.objects.filter(pk=card_id).values_list(
+        "member_id", flat=True
+    ).first()
+    if card_member_id is None:
+        raise ValidationError("The membership card does not exist.")
+    member = Member.objects.select_for_update(of=("self",)).select_related(
+        "parish__deanery__diocese", "deanery__diocese", "membership_identity"
+    ).get(pk=card_member_id)
     card = (
         MembershipCard.objects.select_for_update(of=("self",))
         .select_related("member__parish__deanery__diocese", "member__deanery__diocese")
-        .filter(pk=card_id)
-        .first()
+        .get(pk=card_id, member_id=member.pk)
     )
-    if card is None:
-        raise ValidationError("The membership card does not exist.")
-
-    # Serialize card lifecycle operations for this member and prevent a
-    # superseded card from becoming the parent of another active replacement.
-    card.member = Member.objects.select_for_update().get(pk=card.member_id)
+    # The member row serializes initial issuance, replacement and reactivation.
+    card.member = member
     diocese_id, chairman_appointment = _authorize_issuer(issuer=issuer, member=card.member)
     if card.member.status != Member.Status.ACTIVE:
         raise ValidationError("Only an active member may receive a replacement card.")
@@ -222,23 +262,35 @@ def replace_membership_card(*, card_id, issuer, reason=""):
         raise ValidationError("A reason is required for card replacement or reprint.")
     if len(reason) > 2000:
         raise ValidationError("The reason must be 2,000 characters or fewer.")
-    if card.replacement_cards.exists():
+    now = timezone.now()
+    if expires_at is not None and expires_at <= now:
+        raise ValidationError("Replacement-card expiry must be in the future.")
+    if card.status == MembershipCard.Status.SUPERSEDED or card.replacement_cards.exists():
         raise ValidationError("This card has been superseded and cannot be replaced again.")
-    active_identity = resolve_active_official_identity(card.member)
-    active_official_id = (
-        active_identity.official_membership_id
-        if active_identity
-        else card.official_membership_id
-    )
-    identity_changed = card.official_membership_id != active_official_id
+    identity = resolve_permanent_membership_identity(card.member)
+    active_identity = resolve_identity_for_card_issuance(card.member)
+    if identity is None or active_identity is None:
+        raise ValidationError(
+            "A permanent membership identity and current official identity are required for replacement."
+        )
+    active_official_id = active_identity.official_membership_id
+    effective_status = card.effective_status
     if card.status not in {
         MembershipCard.Status.ACTIVE,
         MembershipCard.Status.SUSPENDED,
         MembershipCard.Status.LOST,
         MembershipCard.Status.STOLEN,
         MembershipCard.Status.EXPIRED,
-    } and not (card.status == MembershipCard.Status.REVOKED and identity_changed):
-        raise ValidationError("Only the current active, suspended, or lost card can be replaced.")
+        MembershipCard.Status.REVOKED,
+    }:
+        raise ValidationError("This card cannot be replaced through the lifecycle workflow.")
+    if effective_status == MembershipCard.Status.EXPIRED or card.expiry_date_passed:
+        if expires_at is None:
+            raise ValidationError(
+                "The expired card needs a new future expiry date for its replacement."
+            )
+    elif expires_at is None:
+        expires_at = card.expires_at
     if MembershipCard.objects.filter(
         member=card.member,
         status=MembershipCard.Status.ACTIVE,
@@ -249,28 +301,51 @@ def replace_membership_card(*, card_id, issuer, reason=""):
         # Keep the status change, replacement, and audit events atomic. The
         # partial unique constraint remains the final guard against races.
         with transaction.atomic():
-            card.status = MembershipCard.Status.REVOKED
-            card.save(update_fields=("status",))
+            previous_status = card.status
+            if effective_status == MembershipCard.Status.EXPIRED and card.status != MembershipCard.Status.EXPIRED:
+                _transition_card_status(card, MembershipCard.Status.EXPIRED)
+                _record_card_status_event(
+                    card=card,
+                    action=MembershipCardStatusEvent.Action.MARKED_EXPIRED,
+                    actor=issuer,
+                    appointment=chairman_appointment,
+                    reason="Configured card expiry date reached.",
+                    previous_status=previous_status,
+                    new_status=MembershipCard.Status.EXPIRED,
+                )
+                previous_status = MembershipCard.Status.EXPIRED
+            elif card.status in {MembershipCard.Status.ACTIVE, MembershipCard.Status.SUSPENDED}:
+                _transition_card_status(card, MembershipCard.Status.SUPERSEDED)
             replacement = MembershipCard.objects.create(
                 member=card.member,
                 official_membership_id=active_official_id,
-                uniform_id=card.uniform_id,
+                uniform_id=identity.uniform_id,
                 issued_by=issuer,
+                expires_at=expires_at,
                 replaces_card=card,
             )
-            MembershipCardStatusEvent.objects.create(
+            _record_card_status_event(
                 card=replacement,
                 action=MembershipCardStatusEvent.Action.REPLACED,
                 actor=issuer,
-                chairman_appointment=chairman_appointment,
+                appointment=chairman_appointment,
                 reason=reason.strip(),
+                new_status=MembershipCard.Status.ACTIVE,
             )
-            MembershipCardStatusEvent.objects.create(
+            if card.status == MembershipCard.Status.SUPERSEDED:
+                old_action = MembershipCardStatusEvent.Action.SUPERSEDED
+                old_new_status = MembershipCard.Status.SUPERSEDED
+            else:
+                old_action = MembershipCardStatusEvent.Action.REPLACED
+                old_new_status = previous_status
+            _record_card_status_event(
                 card=card,
-                action=MembershipCardStatusEvent.Action.REVOKED,
+                action=old_action,
                 actor=issuer,
-                chairman_appointment=chairman_appointment,
+                appointment=chairman_appointment,
                 reason=f"Replaced by card {replacement.pk}: {reason.strip()}",
+                previous_status=previous_status,
+                new_status=old_new_status,
             )
             medical_profile = MemberMedicalProfile.objects.filter(member=card.member).first()
             if medical_profile:
@@ -294,25 +369,68 @@ def update_membership_card_status(*, card_id, issuer, status, reason=""):
         MembershipCard.Status.REVOKED,
     }:
         raise ValidationError("Choose a valid membership-card status.")
+    card_member_id = MembershipCard.objects.filter(pk=card_id).values_list(
+        "member_id", flat=True
+    ).first()
+    if card_member_id is None:
+        raise ValidationError("The membership card does not exist.")
+    member = Member.objects.select_for_update().get(pk=card_member_id)
     card = (
         MembershipCard.objects.select_for_update(of=("self",))
         .select_related("member__parish__deanery__diocese", "member__deanery__diocese")
-        .filter(pk=card_id)
+        .filter(pk=card_id, member_id=member.pk)
         .first()
     )
     if card is None:
         raise ValidationError("The membership card does not exist.")
+    card.member = member
     _diocese_id, chairman_appointment = _authorize_issuer(issuer=issuer, member=card.member)
-    if card.status in {MembershipCard.Status.REVOKED, MembershipCard.Status.STOLEN, MembershipCard.Status.EXPIRED} and status == MembershipCard.Status.ACTIVE:
-        raise ValidationError("A revoked, stolen or expired card cannot be reactivated; issue a replacement.")
-    if status == MembershipCard.Status.EXPIRED and card.expires_at and card.expires_at > timezone.now():
-        raise ValidationError("This card's configured expiry date has not arrived.")
+    if card.status in TERMINAL_CARD_STATUSES and status != card.status:
+        raise ValidationError(
+            "A lost, stolen, revoked, or superseded card is terminal; issue a replacement."
+        )
+    if (
+        card.effective_status == MembershipCard.Status.EXPIRED
+        and status != MembershipCard.Status.EXPIRED
+    ):
+        raise ValidationError("An expired card cannot be reactivated or edited; issue a replacement.")
+    if status == MembershipCard.Status.SUPERSEDED:
+        raise ValidationError("A card can only be superseded by the replacement workflow.")
+    if status == card.status:
+        raise ValidationError("The card already has that status.")
+    if status == MembershipCard.Status.EXPIRED and (
+        not card.expires_at or card.expires_at > timezone.now()
+    ):
+        raise ValidationError("A card can only be marked expired after its configured expiry date.")
     if status == MembershipCard.Status.ACTIVE:
-        active_identity = resolve_active_official_identity(card.member)
+        if card.member.status != Member.Status.ACTIVE:
+            raise ValidationError(
+                "Only an active member may have an active membership card."
+            )
+        latest_application = (
+            MembershipApplication.objects.filter(member=card.member)
+            .order_by("-submitted_at", "-pk")
+            .first()
+        )
         if (
-            active_identity is not None
-            and card.official_membership_id != active_identity.official_membership_id
+            latest_application is None
+            or latest_application.stage != MembershipApplication.Stage.APPROVED
+            or latest_application.final_decision_at is None
         ):
+            raise ValidationError(
+                "A final approved membership application is required to reactivate a card."
+            )
+        identity = resolve_permanent_membership_identity(card.member)
+        active_identity = resolve_identity_for_card_issuance(card.member)
+        if identity is None or active_identity is None:
+            raise ValidationError(
+                "A permanent and current official identity are required to reactivate a card."
+            )
+        if card.expires_at and card.expires_at <= timezone.now():
+            raise ValidationError(
+                "An expired card cannot be reactivated; issue a replacement."
+            )
+        if card.official_membership_id != active_identity.official_membership_id:
             raise ValidationError(
                 "A card with an outdated official identity cannot be reactivated. Issue an authorized replacement."
             )
@@ -320,14 +438,11 @@ def update_membership_card_status(*, card_id, issuer, status, reason=""):
         raise ValidationError("Enter a valid reason.")
     if len(reason) > 2000:
         raise ValidationError("The reason must be 2,000 characters or fewer.")
-    if status in {MembershipCard.Status.REVOKED, MembershipCard.Status.STOLEN, MembershipCard.Status.EXPIRED} and not reason.strip():
-        raise ValidationError("A reason is required to revoke, report stolen or expire a membership card.")
+    if not reason.strip():
+        raise ValidationError("A reason is required for every card status transition.")
     previous_status = card.status
-    card.status = status
-    if status == MembershipCard.Status.REVOKED:
-        card.verification_token = uuid.uuid4()
     try:
-        card.save(update_fields=("status", "verification_token"))
+        _transition_card_status(card, status)
     except IntegrityError as error:
         raise ValidationError("Another active card already exists for this member.") from error
     event_action = {
@@ -338,14 +453,20 @@ def update_membership_card_status(*, card_id, issuer, status, reason=""):
         MembershipCard.Status.EXPIRED: MembershipCardStatusEvent.Action.MARKED_EXPIRED,
         MembershipCard.Status.REVOKED: MembershipCardStatusEvent.Action.REVOKED,
     }[status]
-    MembershipCardStatusEvent.objects.create(
+    _record_card_status_event(
         card=card,
         action=event_action,
         actor=issuer,
-        chairman_appointment=chairman_appointment,
+        appointment=chairman_appointment,
         reason=reason.strip() or f"Status changed from {previous_status} to {status}.",
+        previous_status=previous_status,
+        new_status=status,
     )
-    if status == MembershipCard.Status.REVOKED:
+    if status in {
+        MembershipCard.Status.REVOKED,
+        MembershipCard.Status.LOST,
+        MembershipCard.Status.STOLEN,
+    } and status != previous_status:
         medical_profile = MemberMedicalProfile.objects.filter(member=card.member).first()
         if medical_profile:
             rotate_medical_access_code(profile=medical_profile, actor=issuer)

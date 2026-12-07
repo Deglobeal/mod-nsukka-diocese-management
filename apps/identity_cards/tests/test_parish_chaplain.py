@@ -59,7 +59,7 @@ class ParishChaplainAppointmentTests(TestCase):
         )
         office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         )
         OfficeAppointment.objects.create(reserved_office=office, member=cls.chairman)
 

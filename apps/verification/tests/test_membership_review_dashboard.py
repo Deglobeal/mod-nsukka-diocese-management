@@ -7,8 +7,12 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.models import OfficeAssignment
-from apps.identity_cards.models import MembershipIdentity
-from apps.members.models import Member
+from apps.identity_cards.models import (
+    MembershipIdentity,
+    OfficeAppointment,
+    ReservedOffice,
+)
+from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication, MembershipReview
 
@@ -69,6 +73,25 @@ class MembershipReviewDashboardTests(TestCase):
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=cls.diocese,
         )
+        commander_member = Member.objects.create(
+            first_name="Diocesan",
+            last_name="Commander",
+            parish=cls.parish,
+            status=Member.Status.ACTIVE,
+        )
+        commander_office = ReservedOffice.objects.get(
+            diocese=cls.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=commander_office,
+            member=commander_member,
+        )
+        MemberAccount.objects.create(
+            user=cls.diocese_admin,
+            member=commander_member,
+            linked_by=cls.diocese_admin,
+        )
 
         cls.unassigned_user = User.objects.create_user(
             username="dashboard_unassigned",
@@ -91,7 +114,7 @@ class MembershipReviewDashboardTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Parish Chairman Dashboard")
+        self.assertContains(response, "Parish Commander Dashboard")
         self.assertContains(response, "Ada Okafor")
 
     def test_parish_dashboard_renders_membership_review_level_from_review_record(self):
@@ -106,7 +129,7 @@ class MembershipReviewDashboardTests(TestCase):
         response = self.client.get(reverse("membership_review_dashboard:parish"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Parish Chairman Dashboard")
+        self.assertContains(response, "Parish Commander Dashboard")
         self.assertContains(response, "Review history (1)")
         self.assertContains(response, "<strong>Parish</strong>")
         self.assertContains(response, "Approved")
@@ -128,7 +151,7 @@ class MembershipReviewDashboardTests(TestCase):
         response = self.client.get(reverse("membership_review_dashboard:deanery"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Deanery Chairman Dashboard")
+        self.assertContains(response, "Deanery Commander Dashboard")
         self.assertContains(response, "Review history (1)")
         self.assertContains(response, "<strong>Parish</strong>")
         self.assertContains(response, "Approved")

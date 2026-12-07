@@ -92,7 +92,7 @@ class ParishLeadershipEstablishmentTests(TestCase):
         )
         chairman_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         )
         OfficeAppointment.objects.create(
             reserved_office=chairman_office,
@@ -210,7 +210,7 @@ class ParishLeadershipEstablishmentTests(TestCase):
 
         with self.assertRaisesMessage(
             ValidationError,
-            "This Parish already has an active Parish Chairman.",
+            "This Parish already has an active Parish Commander.",
         ):
             self.establish(application)
         application.refresh_from_db()
@@ -241,7 +241,7 @@ class ParishLeadershipEstablishmentTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Establish Parish Leadership")
         self.assertContains(response, application.applicant_name)
-        self.assertContains(response, "no active Parish Chairman")
+        self.assertContains(response, "no active Parish Commander")
 
         unauthorized = User.objects.create_user(
             username="parish-leadership-page-unauthorized",
@@ -250,6 +250,14 @@ class ParishLeadershipEstablishmentTests(TestCase):
         self.client.force_login(unauthorized)
         response = self.client.get(reverse("chairman:parish-leadership"))
         self.assertEqual(response.status_code, 403)
+        account_count = User.objects.count()
+        response = self.client.post(reverse("chairman:parish-leadership"), {
+            "action": "appoint_parish_chairman",
+            "parish": self.parish.pk,
+            "member": self.chairman_member.pk,
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(User.objects.count(), account_count)
 
     def test_diocese_final_approval_is_required_before_appointment(self):
         application = self.create_application()
@@ -422,7 +430,7 @@ class ParishLeadershipEstablishmentTests(TestCase):
             reviewer=parish_chairman,
             review_level=MembershipReview.ReviewLevel.PARISH,
             decision=MembershipReview.Decision.APPROVED,
-            comments="Approved by the Parish Chairman.",
+            comments="Approved by the Parish Commander.",
         )
         own_application.refresh_from_db()
         self.assertEqual(
@@ -435,7 +443,7 @@ class ParishLeadershipEstablishmentTests(TestCase):
                 reviewer=parish_chairman,
                 review_level=MembershipReview.ReviewLevel.DEANERY,
                 decision=MembershipReview.Decision.APPROVED,
-                comments="Parish Chairman cannot perform Deanery review.",
+                comments="Parish Commander cannot perform Deanery review.",
             )
 
         with self.assertRaises(PermissionDenied):
@@ -444,7 +452,7 @@ class ParishLeadershipEstablishmentTests(TestCase):
                 reviewer=parish_chairman,
                 review_level=MembershipReview.ReviewLevel.PARISH,
                 decision=MembershipReview.Decision.APPROVED,
-                comments="Parish Chairman cannot review another Parish.",
+                comments="Parish Commander cannot review another Parish.",
             )
 
         deanery_reviewer = User.objects.create_user(
@@ -475,7 +483,7 @@ class ParishLeadershipEstablishmentTests(TestCase):
                 reviewer=parish_chairman,
                 review_level=MembershipReview.ReviewLevel.DIOCESE,
                 decision=MembershipReview.Decision.APPROVED,
-                comments="Parish Chairman cannot perform Diocese review.",
+                comments="Parish Commander cannot perform Diocese review.",
             )
 
     @override_settings(

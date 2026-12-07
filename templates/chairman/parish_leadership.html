@@ -4,18 +4,18 @@
 <section class="review-panel" id="establish-parish-leadership" aria-labelledby="establish-parish-leadership-title">
     <header class="review-panel__heading">
         <h2 id="establish-parish-leadership-title">Establish Parish Leadership</h2>
-        <p>This exceptional first-Chairman pathway is available only when the Parish has no active Parish Chairman. It can advance one eligible application past Parish and Deanery review, but it never skips the Diocese's final membership decision and does not appoint a Parish Chaplain.</p>
+        <p>This exceptional first-Commander pathway is available only when the Parish has no active Parish Commander. It can advance one eligible application past Parish and Deanery review, but it never skips the Diocese's final membership decision and does not appoint a Parish Chaplain.</p>
     </header>
 
     {% if selected_parish %}
         <p>
             <strong>Parish:</strong> {{ selected_parish.name }} — {{ selected_parish.deanery.name }}.
             {% if active_parish_chairman %}
-                <strong>Active Parish Chairman:</strong> {{ active_parish_chairman.user.get_full_name|default:active_parish_chairman.user.get_username }}.
+                <strong>Active Parish Commander:</strong> {{ active_parish_chairman.user.get_full_name|default:active_parish_chairman.user.get_username }}.
             {% elif pending_establishment %}
-                <strong>Leadership status:</strong> a first-Chairman establishment is {{ pending_establishment.get_status_display|lower }}.
+                <strong>Leadership status:</strong> a first-Commander establishment is {{ pending_establishment.get_status_display|lower }}.
             {% else %}
-                <strong>Leadership status:</strong> no active Parish Chairman.
+                <strong>Leadership status:</strong> no active Parish Commander.
             {% endif %}
         </p>
 
@@ -35,12 +35,12 @@
                         <input type="hidden" name="parish" value="{{ selected_parish.pk }}">
                         <input type="hidden" name="application_id" value="{{ application.pk }}">
                         <div class="review-form__field">
-                            <label for="leadership-reason-{{ application.pk }}">Reason for this exceptional first-Chairman consideration</label>
+                            <label for="leadership-reason-{{ application.pk }}">Reason for this exceptional first-Commander consideration</label>
                             <textarea id="leadership-reason-{{ application.pk }}" name="reason" maxlength="2000" required></textarea>
                         </div>
                         <label>
                             <input type="checkbox" name="confirmed" value="yes" required>
-                            I confirm this Parish has no active Parish Chairman and that Diocese final approval remains mandatory.
+                            I confirm this Parish has no active Parish Commander and that Diocese final approval remains mandatory.
                         </label>
                         <button type="submit">Establish Parish Leadership and send to Diocese review</button>
                     </form>
@@ -62,7 +62,7 @@
                 <p><strong>Bypassed stages:</strong> {{ establishment.bypassed_stages|join:", "|default:"None" }}</p>
                 {% if establishment.status == "ready_for_appointment" %}
                     {% if active_parish_chairman %}
-                        <p role="status">An active Parish Chairman now exists. Review the appointment before proceeding.</p>
+                        <p role="status">An active Parish Commander now exists. Review the appointment before proceeding.</p>
                     {% else %}
                         <form method="post" class="review-form">
                             {% csrf_token %}
@@ -71,23 +71,23 @@
                             <input type="hidden" name="establishment_id" value="{{ establishment.pk }}">
                             <label>
                                 <input type="checkbox" name="confirmed" value="yes" required>
-                                I confirm the Diocese has approved this applicant's membership and appoint them as Parish Chairman.
+                                I confirm the Diocese has approved this applicant's membership and appoint them as Parish Commander.
                             </label>
-                            <button type="submit">Appoint approved applicant as Parish Chairman</button>
+                            <button type="submit">Appoint approved applicant as Parish Commander</button>
                         </form>
                     {% endif %}
                 {% endif %}
             </article>
         {% endfor %}
     {% else %}
-        <p>Select a Parish below to see whether it has an active Parish Chairman and which applications are eligible.</p>
+        <p>Select a Parish below to see whether it has an active Parish Commander and which applications are eligible.</p>
     {% endif %}
 </section>
 
 <section class="review-panel" aria-labelledby="parish-chairman-appointment-title">
     <header class="review-panel__heading">
-        <h2 id="parish-chairman-appointment-title">Appoint a Parish Chairman</h2>
-        <p>The Diocesan Chairman may appoint an active member of a Parish. If the member does not yet have a login, the system creates a disabled account and emails a one-time link to set a password and accept the appointment.</p>
+        <h2 id="parish-chairman-appointment-title">Appoint a Parish Commander</h2>
+        <p>The Diocesan Commander may appoint an active member of a Parish. If the member does not yet have a login, the system creates a disabled account and emails a one-time link to set a password and accept the appointment.</p>
     </header>
 
     {% if form_error %}<p class="review-message error" role="alert">{{ form_error }}</p>{% endif %}
@@ -121,7 +121,7 @@
                     {% endfor %}
                 </select>
             </div>
-            <button type="submit" {% if not eligible_members %}disabled{% endif %}>Appoint Parish Chairman</button>
+            <button type="submit" {% if not eligible_members %}disabled{% endif %}>Appoint Parish Commander</button>
             {% if not eligible_members %}<p>No active eligible members are available in {{ selected_parish.name }}.</p>{% endif %}
         </form>
     {% endif %}
@@ -129,8 +129,8 @@
 
 <section class="review-panel" aria-labelledby="parish-chairman-history-title">
     <header class="review-panel__heading">
-        <h2 id="parish-chairman-history-title">Parish Chairman appointment history</h2>
-        <p>Previous assignments remain recorded after a new Parish Chairman is appointed.</p>
+        <h2 id="parish-chairman-history-title">Parish Commander appointment history</h2>
+        <p>Previous assignments remain recorded after a new Parish Commander is appointed.</p>
     </header>
     <div class="table-responsive">
         <table>
@@ -146,7 +146,7 @@
                         <td>{{ assignment.assigned_at|date:"d M Y, H:i" }}</td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="6">No Parish Chairman appointments have been recorded.</td></tr>
+                    <tr><td colspan="6">No Parish Commander appointments have been recorded.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

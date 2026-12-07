@@ -17,7 +17,7 @@ def _context(activation=None, form=None, unavailable=False):
         "activation": activation,
         "form": form,
         "unavailable": unavailable,
-        "title": "Diocesan Chairman Appointment Activation",
+        "title": "Diocesan Commander Appointment Activation",
     }
 
 
@@ -76,7 +76,7 @@ def activate_chairman_appointment(request, token):
             attempt.save(update_fields=("succeeded",))
             messages.success(
                 request,
-                "Appointment accepted. Your Chairman login is active; sign in to open the Chairman Dashboard.",
+                "Appointment accepted. Your Commander login is active; sign in to open the Commander Dashboard.",
             )
             return redirect(reverse("accounts:login"))
     return render(

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{{ page_title|default:"Chairman Command Dashboard" }} | M.O.D. Nsukka Diocese{% endblock %}
+{% block title %}{{ page_title|default:"Commander Command Dashboard" }} | M.O.D. Nsukka Diocese{% endblock %}
 {% block main_class %} site-main--wide{% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/chairman-command-dashboard.css' %}?v=9">
+<link rel="stylesheet" href="{% static 'css/pages/chairman-command-dashboard.css' %}?v=responsive98-1">
 <link rel="stylesheet" href="{% static 'css/pages/diocese-dashboard.css' %}?v=20261203">
 <link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}?v=20261203">
 <link rel="stylesheet" href="{% static 'css/pages/chairman-events.css' %}?v=20261206-4">
@@ -43,13 +43,6 @@
                 </div>
             </details>
             <a href="{{ chairman_topnav.downloads.href }}">Downloads</a>
-            <details class="chairman-dropdown" data-nav-dropdown>
-                <summary>Tools <span aria-hidden="true">⌄</span></summary>
-                <div class="chairman-dropdown__menu">
-                    {% for item in chairman_topnav.tools %}<a href="{{ item.href }}">{{ item.label }}</a>{% endfor %}
-                    <a href="{% url 'accounts:username-change' %}">Account security</a>
-                </div>
-            </details>
         </nav>
 
         <form class="chairman-header-search" method="get" action="{% url 'chairman:search' %}" role="search" data-search-form>
@@ -68,12 +61,10 @@
             <details class="chairman-dropdown chairman-profile" data-nav-dropdown>
                 <summary>
                     <span class="chairman-avatar" aria-hidden="true">{{ user.get_username|first|upper }}</span>
-                    <span class="chairman-profile__name"><strong>{{ user.get_full_name|default:user.get_username }}</strong><small>Diocesan Chairman</small></span>
+                    <span class="chairman-profile__name"><strong>{{ user.get_full_name|default:user.get_username }}</strong><small>Diocesan Commander</small></span>
                     <span aria-hidden="true">⌄</span>
                 </summary>
                 <div class="chairman-dropdown__menu chairman-dropdown__menu--right">
-                    <a href="{% url 'accounts:username-change' %}">Account security</a>
-                    <a href="{% url 'accounts:account-email-recovery' %}">Authorized email recovery</a>
                     <form method="post" action="{% url 'accounts:logout' %}">
                         {% csrf_token %}
                         <button type="submit">Sign out</button>
@@ -93,7 +84,7 @@
 
         <div class="chairman-workspace">
             <button class="chairman-nav-backdrop" type="button" data-chairman-nav-close aria-label="Close navigation" hidden></button>
-            <nav class="chairman-nav" id="chairman-nav" aria-label="Diocesan Chairman navigation">
+            <nav class="chairman-nav" id="chairman-nav" aria-label="Diocesan Commander navigation">
                 <div class="chairman-nav__heading">
                     <span class="chairman-nav__heading-label">Diocese workspace</span>
                     <button type="button" class="chairman-nav__collapse" data-chairman-collapse

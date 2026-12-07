@@ -1,6 +1,6 @@
 .chairman-shell {
-    width: min(1440px, calc(100% - 2 * var(--space-6)));
-    margin: 0 auto;
+    width: 100%;
+    margin: 0;
     padding: var(--space-8) 0 var(--space-12);
 }
 
@@ -983,14 +983,15 @@
 }
 
 .chairman-shell {
-    margin: 0 auto;
+    margin: 0;
     max-width: none;
     padding: 0;
     width: 100%;
 }
 
 .site-main--wide {
-    margin-inline: 0;
+    width: var(--page-content-width, 98%);
+    margin-inline: auto;
     max-width: none;
 }
 

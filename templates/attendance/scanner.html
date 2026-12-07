@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Attendance Register | {{ event.name }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}?v=responsive98-1">{% endblock %}
 {% block content %}
 <main class="attendance-shell attendance-scanner-shell" id="attendance-scanner" data-endpoint="{% if session %}{% url 'attendance:session-scanner' event.pk session.pk %}{% else %}{% url 'attendance:event-scanner' event.pk %}{% endif %}" data-read-only="{{ completed_read_only|yesno:'true,false' }}">
   <a class="attendance-back" href="{% url 'attendance:event-detail' event.pk %}">← {{ event.name }}</a>

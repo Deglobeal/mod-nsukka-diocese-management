@@ -1,6 +1,6 @@
-# Chairman account activation email
+# Commander account activation email
 
-Chairman activation uses the existing Gmail API email outbox. Issuing the
+Commander activation uses the existing Gmail API email outbox. Issuing the
 activation from Django Admin creates the inactive linked account, hashed
 single-use activation, and idempotent email notification in one transaction.
 After commit, the application immediately attempts Gmail delivery; queued,
@@ -22,7 +22,7 @@ source, logs, database records, or support output. Production forces the
 existing Gmail API transport on. `PUBLIC_BASE_URL` is read from the
 environment, normalized for trailing slashes, and must be the canonical HTTPS
 origin above. Localhost, request Host headers, and Vercel preview domains are
-not used to build Chairman activation URLs.
+not used to build Commander activation URLs.
 
 Local development may use `PUBLIC_BASE_URL=http://localhost:8000` (or
 `http://127.0.0.1:8000`) while Django `DEBUG` is enabled. Configure the local
@@ -40,7 +40,7 @@ activation, or outbox notification.
 
 The activation becomes usable and its 48-hour expiry begins only after Gmail
 accepts the message. Transient errors use the outbox retry policy. Permanent
-failures can be retried by a superuser from the First Chairman Account
+failures can be retried by a superuser from the First Commander Account
 Activation page after fixing the configuration. An uncertain send outcome is
 put in administrator review and is not automatically resent because Gmail may
 already have accepted it.
@@ -53,4 +53,4 @@ appointment, choose a unique username, and set a valid password.
 
 No deployment environment is changed by updating this documentation or the
 application source. Configure the Vercel Production variables separately and
-deploy the code before issuing the Chairman activation.
+deploy the code before issuing the Commander activation.

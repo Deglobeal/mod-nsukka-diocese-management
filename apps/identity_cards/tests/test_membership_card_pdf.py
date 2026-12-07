@@ -78,6 +78,7 @@ class MembershipCardPdfTests(TestCase):
             uniform_id="AB234567",
             verification_token=uuid.uuid4(),
             issued_at=django_timezone.now(),
+            is_valid_credential=True,
         )
 
     def test_card_pdf_has_two_print_sized_sides_and_no_private_medical_details(self):
@@ -114,9 +115,9 @@ class MembershipCardPdfTests(TestCase):
         self.assertIn("not a national identity card", card_text.lower())
         self.assertNotIn("Confidential allergy details", card_text)
 
-    def test_chairman_card_prints_permanent_id_not_reserved_office_id(self):
+    def test_commander_card_prints_reserved_id_without_permanent_id(self):
         personal_id = "MOD036/CHAIR/P001/000001"
-        office_id = "MODCHAIRMAN/036/00002"
+        office_id = "MODCOMMANDER/036/000001"
         MemberMedicalProfile.objects.create(member=self.chairman)
         MembershipIdentity.objects.create(
             member=self.chairman,
@@ -125,7 +126,7 @@ class MembershipCardPdfTests(TestCase):
         )
         chairman_office = ReservedOffice.objects.get(
             diocese=self.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         )
         OfficeAppointment.objects.create(
             reserved_office=chairman_office,
@@ -138,6 +139,7 @@ class MembershipCardPdfTests(TestCase):
             uniform_id="CH123456",
             verification_token=uuid.uuid4(),
             issued_at=django_timezone.now(),
+            is_valid_credential=True,
         )
 
         pdf = render_membership_card_pdf(
@@ -153,13 +155,16 @@ class MembershipCardPdfTests(TestCase):
         front_text = reader.pages[0].extract_text()
         reverse_text = reader.pages[1].extract_text()
         all_text = front_text + reverse_text
-        self.assertIn(personal_id, front_text)
-        self.assertIn("PERMANENT MEMBERSHIP ID", front_text)
-        self.assertIn("CH123456", front_text)
-        self.assertNotIn(office_id, all_text)
-        self.assertNotIn(office_id, reader.metadata.title)
+        self.assertIn(office_id, front_text)
+        self.assertIn("OFFICE ID", front_text)
+        self.assertIn("Diocesan Commander", front_text)
+        self.assertNotIn(personal_id, all_text)
+        self.assertNotIn("CH123456", all_text)
+        self.assertNotIn(personal_id, reader.metadata.title)
+        self.assertIn(office_id, reader.metadata.title)
         self.assertEqual(self.chairman.membership_identity.official_membership_id, personal_id)
-        self.assertIn("DIOCESAN CHAIRMAN", reverse_text)
+        self.assertIn("DIOCESAN COMMANDER", reverse_text)
+        self.assertNotIn("DIOCESAN CHAIRMAN", reverse_text)
         self.assertIn("Chidi Okeke", reverse_text)
 
     def test_logo_watermark_asset_has_transparent_background_and_faint_opacity(self):

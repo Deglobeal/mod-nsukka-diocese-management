@@ -2,8 +2,10 @@ from django.contrib import admin, messages
 from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.identity_cards.models import (
@@ -73,16 +75,21 @@ def chairman_activation_admin(request):
 
     appointment = OfficeAppointment.objects.filter(
         reserved_office__official_identifier=OFFICE_IDENTIFIER,
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        reserved_office__is_active=True,
+        appointed_at__lte=timezone.now(),
         ended_at__isnull=True,
         member__status=Member.Status.ACTIVE,
+    ).filter(
+        Q(expires_at__isnull=True)
+        | Q(expires_at__gt=timezone.now())
     ).select_related(
         "member__membership_identity", "reserved_office", "appointed_by"
     ).first()
     error_message = ""
     if request.method == "POST":
         if not appointment:
-            error_message = "There is no current first Chairman appointment to activate."
+            error_message = "There is no current first Commander appointment to activate."
         elif request.POST.get("action") == "retry_email":
             try:
                 notification = retry_chairman_activation_email(
@@ -116,7 +123,7 @@ def chairman_activation_admin(request):
                         queryset=OfficeAppointment.objects.filter(pk=appointment.pk),
                         action_flag=ADDITION,
                         change_message=(
-                            f"Issued Chairman activation for linked account "
+                            f"Issued Commander activation for linked account "
                             f"{user.get_username()} (activation record {activation.pk})."
                         ),
                     )
@@ -162,7 +169,7 @@ def chairman_activation_admin(request):
         ).first()
     context = {
         **admin.site.each_context(request),
-        "title": "First Chairman Account Activation",
+        "title": "First Commander Account Activation",
         "appointment": appointment,
         "activations": activations,
         "latest_activation": latest,

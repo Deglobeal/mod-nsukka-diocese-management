@@ -3,7 +3,7 @@
 `apps.attendance` manages internal event attendance and camping operations. It
 does not publish or edit Diocesan Events; an attendance event may reference a
 public Diocesan Event for context, while event publication remains under the
-existing Chairman workflow.
+existing Commander workflow.
 
 ## Main workflows
 

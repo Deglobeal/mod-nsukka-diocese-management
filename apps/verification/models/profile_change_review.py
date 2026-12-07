@@ -6,7 +6,7 @@ from django.db import models
 
 class ProfileChangeReview(models.Model):
     class ReviewLevel(models.TextChoices):
-        PARISH = "parish", "Parish Chairman"
+        PARISH = "parish", "Parish Commander"
         DIOCESE = "diocese", "Diocese"
 
     class Decision(models.TextChoices):

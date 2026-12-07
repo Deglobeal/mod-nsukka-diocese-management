@@ -1,4 +1,4 @@
-"""Navigation links for the Diocese Chairman workspace."""
+"""Navigation links for the Diocesan Commander workspace."""
 
 from django.urls import reverse
 
@@ -23,10 +23,6 @@ def get_chairman_navigation(
         {"label": "Dashboard", "icon": "⌂", "items": [link("Overview", "chairman:dashboard", section="overview")]},
         {"label": "Management System", "icon": "♧", "items": [
             link("Global Membership Register", "chairman:members", section="members"),
-            link("Membership Registration", "members:register"),
-        ]},
-        {"label": "Verification & Review", "icon": "✓", "items": [
-            link("Membership Applications", "chairman:dashboard", fragment="membership-applications"),
         ]},
         {"label": "Organization Management", "icon": "⌘", "items": [
             link("Deaneries", "chairman:deaneries", section="deaneries"),
@@ -34,7 +30,7 @@ def get_chairman_navigation(
             link("Stations", "chairman:stations", section="stations"),
             link("Parish Chaplains", "chairman:parish-chaplains", active_path="parish-chaplains"),
             link("Deanery Leadership", "chairman:deanery-leadership", section="leadership"),
-            link("Parish Chairmen", "chairman:parish-leadership", section="leadership", active_path="parish-chairmen"),
+            link("Parish Commanders", "chairman:parish-leadership", section="leadership", active_path="parish-chairmen"),
             link("Manage Ranks", "chairman:manage-ranks"),
         ]},
         {"label": "Report Analysis", "icon": "▥", "items": [
@@ -109,11 +105,9 @@ def chairman_navigation_context(shell_data, *, active_section=None, active_path=
         "chairman_topnav": {
             "membership": (
                 category_by_label["Management System"]["items"]
-                + category_by_label["Verification & Review"]["items"]
             ),
             "reports": report_items + category_by_label["Audit Logs"]["items"],
             "downloads": report_items[1],
-            "tools": category_by_label["Organization Management"]["items"],
         },
         "active_path": active_path,
     }

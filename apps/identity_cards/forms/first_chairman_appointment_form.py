@@ -18,7 +18,7 @@ class FirstChairmanAppointmentForm(forms.Form):
         empty_label="Select an Active Member",
     )
     confirmation = forms.BooleanField(
-        label="I confirm that this is the person to appoint as the first Diocesan Chairman.",
+        label="I confirm that this is the person to appoint as the first Diocesan Commander.",
         required=True,
     )
     notes = forms.CharField(

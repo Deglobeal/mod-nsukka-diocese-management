@@ -1107,10 +1107,11 @@ class MembershipRegistrationTests(TestCase):
             )
         for heading in (
             "SECTION A: PARISH CHAPLAIN'S ENDORSEMENT",
-            "SECTION B: DEANERY CHAIRMAN'S ENDORSEMENT",
+            "SECTION B: DEANERY COMMANDER'S ENDORSEMENT",
             "SECTION C: DIOCESAN ENDORSEMENT",
         ):
             self.assertIn(heading, pdf_text)
+        self.assertNotIn("DEANERY CHAIRMAN", pdf_text)
         self.assertEqual(pdf_text.count("Signature"), 3)
         self.assertEqual(pdf_text.count("Full Name"), 3)
         self.assertGreaterEqual(pdf_text.count("Date"), 4)

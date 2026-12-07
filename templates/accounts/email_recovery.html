@@ -1,3 +1,3 @@
 {% extends "base.html" %}{% block title %}Authorized account email recovery{% endblock %}{% block content %}
-<main><h1>Authorized Chairman email recovery</h1><p>Use only after verifying the appointed member against their membership and current appointment records. A recovery requires the existing governing authority and a written reason.</p><form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Authorize email recovery</button></form></main>
+<main><h1>Authorized Commander email recovery</h1><p>Use only after verifying the appointed member against their membership and current appointment records. A recovery requires the existing governing authority and a written reason.</p><form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Authorize email recovery</button></form></main>
 {% endblock %}

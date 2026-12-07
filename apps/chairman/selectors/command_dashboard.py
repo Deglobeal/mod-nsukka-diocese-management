@@ -1,5 +1,6 @@
 from django.core.paginator import Paginator
 from django.db.models import Count, OuterRef, Q, Subquery
+from django.utils import timezone
 
 from apps.chairman.selectors.activity import get_recent_audit_activity
 from apps.chairman.services.diocesan_event_authorization import (
@@ -9,8 +10,6 @@ from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import (
     MembershipCard,
     MembershipIdentity,
-    OfficeAppointment,
-    ReservedOffice,
 )
 from apps.identity_cards.selectors.membership_card_dashboard import (
     eligible_members_for_card_issuance,
@@ -40,16 +39,22 @@ def _search(queryset, query, *fields):
 def _search_members(queryset, query):
     if not query:
         return queryset
+    now = timezone.now()
+    active_office_identifier = Q(
+        office_appointments__ended_at__isnull=True,
+        office_appointments__appointed_at__lte=now,
+        office_appointments__reserved_office__is_active=True,
+        office_appointments__reserved_office__official_identifier__icontains=query,
+    ) & (
+        Q(office_appointments__expires_at__isnull=True)
+        | Q(office_appointments__expires_at__gt=now)
+    )
     return queryset.filter(
         Q(first_name__icontains=query)
         | Q(middle_name__icontains=query)
         | Q(last_name__icontains=query)
         | Q(membership_identity__official_membership_id__icontains=query)
-        | Q(
-            office_appointments__ended_at__isnull=True,
-            office_appointments__reserved_office__is_active=True,
-            office_appointments__reserved_office__official_identifier__icontains=query,
-        )
+        | active_office_identifier
     ).distinct()
 
 
@@ -65,10 +70,8 @@ def get_chairman_shell_data(*, diocese_ids, user=None):
     can_manage_membership_cards = False
     can_manage_diocesan_events = False
     if user is not None:
-        can_manage_diocesan_events = (
-            get_active_diocesan_chairman_appointment(user) is not None
-        )
-    if user is not None:
+        appointment = get_active_diocesan_chairman_appointment(user)
+        can_manage_diocesan_events = appointment is not None
         assignments = OfficeAssignment.objects.filter(
             user=user,
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
@@ -77,26 +80,10 @@ def get_chairman_shell_data(*, diocese_ids, user=None):
             parish__isnull=True,
         )
         has_identity_assignment = assignments.count() == 1
-
-        if not user.is_superuser:
-            appointments = list(
-                OfficeAppointment.objects.filter(
-                    reserved_office__office_type=(
-                        ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN
-                    ),
-                    reserved_office__is_active=True,
-                    ended_at__isnull=True,
-                    member__status=Member.Status.ACTIVE,
-                    member__account_link__user=user,
-                    member__account_link__is_active=True,
-                )
-                .select_related("reserved_office")
-                .order_by("-appointed_at", "-pk")[:2]
-            )
-            if len(appointments) == 1:
-                can_manage_membership_cards = assignments.filter(
-                    diocese=appointments[0].reserved_office.diocese,
-                ).count() == 1
+        if appointment is not None:
+            can_manage_membership_cards = assignments.filter(
+                diocese_id=appointment.reserved_office.diocese_id,
+            ).count() == 1
 
     return {
         "has_single_diocese_assignment": has_identity_assignment,

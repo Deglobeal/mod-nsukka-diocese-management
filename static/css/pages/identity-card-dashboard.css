@@ -1,5 +1,5 @@
 .card-dashboard {
-    padding: var(--space-8) 20px 48px;
+    padding: var(--space-8) 0 48px;
 }
 
 .dashboard-header {
@@ -214,6 +214,76 @@
     font-size: 11.375px;
 }
 
+.card-history-table-wrapper {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+}
+
+.card-history-table {
+    min-width: 1080px;
+    table-layout: fixed;
+}
+
+.card-history-table .card-col-identity { width: 22%; }
+.card-history-table .card-col-number { width: 14%; }
+.card-history-table .card-col-uniform { width: 8%; }
+.card-history-table .card-col-parish { width: 17%; }
+.card-history-table .card-col-date { width: 10%; }
+.card-history-table .card-col-status { width: 12%; }
+.card-history-table .card-col-actions { width: 17%; }
+
+.member-history-group th {
+    padding-block: var(--space-4);
+    font-size: 12px;
+    text-transform: none;
+    overflow-wrap: anywhere;
+}
+
+.member-history-group th small {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: normal;
+}
+
+.card-history-table td {
+    overflow-wrap: anywhere;
+}
+
+.card-history-table td small {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+}
+
+.card-number {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.card-history-actions form {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    margin-top: var(--space-3);
+}
+
+.card-history-actions form input,
+.card-history-actions form select,
+.card-history-actions form button {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.card-history-actions > .table-link {
+    display: block;
+    margin-bottom: var(--space-2);
+}
+
 .membership-table th,
 .membership-table td {
     padding: var(--space-3);
@@ -318,6 +388,10 @@
 }
 
 @media (max-width: 520px) {
+    .card-history-table-wrapper {
+        overflow-x: visible;
+    }
+
     .membership-table thead {
         display: none;
     }
@@ -325,9 +399,15 @@
     .membership-table,
     .membership-table tbody,
     .membership-table tr,
-    .membership-table td {
+    .membership-table td,
+    .card-history-table .member-history-group,
+    .card-history-table .member-history-group th {
         display: block;
         width: 100%;
+    }
+
+    .card-history-table .member-history-group th {
+        box-sizing: border-box;
     }
 
     .membership-table tr {
@@ -353,5 +433,18 @@
         color: var(--color-page-text-muted);
         font-size: 11px;
         font-weight: 700;
+    }
+
+    .card-history-table {
+        min-width: 0;
+    }
+
+    .card-history-actions {
+        grid-template-columns: minmax(95px, 0.8fr) minmax(0, 1.2fr);
+    }
+
+    .card-history-actions form,
+    .card-history-actions > .table-link {
+        grid-column: 2;
     }
 }

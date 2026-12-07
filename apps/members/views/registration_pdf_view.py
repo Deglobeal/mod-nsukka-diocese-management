@@ -467,7 +467,7 @@ def _build_membership_registration_pdf(
     story.append(Paragraph("PHYSICAL ENDORSEMENTS", styles["RegistrationSectionHeading"]))
     story.extend([
         _endorsement_section("SECTION A: PARISH CHAPLAIN'S ENDORSEMENT", styles),
-        _endorsement_section("SECTION B: DEANERY CHAIRMAN'S ENDORSEMENT", styles),
+        _endorsement_section("SECTION B: DEANERY COMMANDER'S ENDORSEMENT", styles),
         _endorsement_section("SECTION C: DIOCESAN ENDORSEMENT", styles),
     ])
 

@@ -7,7 +7,7 @@
         <div>
             <p class="chairman-panel__eyebrow">MAN OF ORDER AND DISCIPLINE</p>
             <h2 id="chairman-welcome-heading">Welcome back, {{ user.get_full_name|default:user.get_username }}.</h2>
-            <p>Diocesan Chairman <span aria-hidden="true">·</span> Nsukka Diocese</p>
+            <p>Diocesan Commander <span aria-hidden="true">·</span> Nsukka Diocese</p>
         </div>
         <time class="chairman-welcome__date" datetime="{% now 'Y-m-d' %}"><span aria-hidden="true">▦</span>{{ dashboard_date }}</time>
     </section>
@@ -17,7 +17,7 @@
             <header class="chairman-transition__header">
                 <div>
                     <p class="chairman-panel__eyebrow">72-HOUR GUIDED TRANSITION</p>
-                    <h2 id="chairman-transition-heading">Your Chairman dashboard transition</h2>
+                    <h2 id="chairman-transition-heading">Your Commander dashboard transition</h2>
                     <p class="chairman-transition__dates">
                         Began <time datetime="{{ chairman_transition.first_dashboard_login_at|date:'c' }}">{{ chairman_transition.first_dashboard_login_at|date:"M j, Y · g:i A" }}</time>
                         <span aria-hidden="true">·</span>
@@ -66,7 +66,7 @@
         </article>
         <article class="chairman-stat-card">
             <span class="chairman-stat-card__icon" aria-hidden="true">▤</span>
-            <div><h2>Pending applications</h2><p>{{ pending_count }}</p><a href="#membership-applications">Review queue <span aria-hidden="true">→</span></a></div>
+            <div><h2>Pending applications</h2><p>{{ pending_count }}</p></div>
         </article>
         <article class="chairman-stat-card">
             <span class="chairman-stat-card__icon" aria-hidden="true">✓</span>
@@ -79,13 +79,10 @@
     </section>
 
     <nav class="chairman-dashboard-actions" aria-label="Quick actions">
-        <a href="{% url 'members:register' %}"><span aria-hidden="true">＋</span><strong>Register member</strong></a>
-        <a href="#membership-applications"><span aria-hidden="true">✓</span><strong>Review applications</strong></a>
         <a href="{% url 'chairman:audit-history' %}"><span aria-hidden="true">▥</span><strong>View activity</strong></a>
         <a href="#download-centre"><span aria-hidden="true">↓</span><strong>Forms and documents</strong></a>
         {% if can_manage_diocesan_events %}<a href="{% url 'chairman:event-dashboard' %}"><span aria-hidden="true">◷</span><strong>Manage events</strong></a>{% endif %}
         {% if can_manage_membership_cards %}<a href="{% url 'identity_cards_web:dashboard' %}"><span aria-hidden="true">▣</span><strong>Manage ID cards</strong></a>{% endif %}
-        <a href="{% url 'accounts:username-change' %}"><span aria-hidden="true">⚙</span><strong>Account security</strong></a>
     </nav>
 
     <section class="chairman-panel chairman-download-centre" id="download-centre" aria-labelledby="download-centre-heading">
@@ -97,12 +94,6 @@
             </div>
         </header>
         <div class="chairman-resource-grid">
-            <a class="chairman-resource-card" href="{% url 'members:register' %}">
-                <span class="chairman-resource-card__type">MEMBERSHIP FORM</span>
-                <strong>Membership registration</strong>
-                <span>Open the existing membership registration form.</span>
-                <b>Open form <span aria-hidden="true">→</span></b>
-            </a>
             <div class="chairman-resource-card chairman-resource-card--list">
                 <span class="chairman-resource-card__type">AUTHORIZED REVIEW DOCUMENTS</span>
                 <strong>Application PDFs</strong>
@@ -199,19 +190,6 @@
     </div>
 
     {% include "chairman/components/membership_application_queue.html" %}
-
-    <section class="chairman-panel" aria-labelledby="parish-leadership-establishment-heading">
-        <header class="chairman-panel__heading">
-            <div>
-                <p class="chairman-panel__eyebrow">LEADERSHIP</p>
-                <h2 id="parish-leadership-establishment-heading">Establish Parish Leadership</h2>
-                <p>Review eligible pending applicants when a Parish has no active Parish Chairman. The Diocese's final membership decision remains required.</p>
-            </div>
-            <a class="chairman-primary-button" href="{% url 'chairman:parish-leadership' %}#establish-parish-leadership">
-                Establish Parish Leadership
-            </a>
-        </header>
-    </section>
 
     <section class="chairman-panel" aria-labelledby="membership-status-heading">
         <header class="chairman-panel__heading">

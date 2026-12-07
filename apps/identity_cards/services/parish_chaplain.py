@@ -1,5 +1,7 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from apps.identity_cards.models import (
     MembershipIdentity, OfficeAppointment, ParishChaplainAppointment,
@@ -31,27 +33,30 @@ def get_verified_parish_chaplain(parish):
 
 @transaction.atomic
 def appoint_parish_chaplain(*, actor, parish_id, member_id, notes=""):
-    """Appoint through the currently authorized Diocesan Chairman account."""
+    """Appoint through the currently authorized Diocesan Commander account."""
     if not getattr(actor, "is_authenticated", False) or not getattr(actor, "is_active", False):
         raise PermissionDenied("An active authenticated account is required.")
     from apps.organizations.models import Parish
 
     parish = Parish.objects.select_for_update().select_related("deanery__diocese").get(pk=parish_id)
-    chairman_office = ReservedOffice.objects.filter(
+    commander_office = ReservedOffice.objects.filter(
         diocese=parish.deanery.diocese,
-        office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         is_active=True,
     ).first()
-    if chairman_office is None:
-        raise ValidationError("The Diocese has no active reserved Chairman office.")
-    current_chairman = OfficeAppointment.objects.filter(
-        reserved_office=chairman_office,
+    if commander_office is None:
+        raise ValidationError("The Diocese has no active reserved Commander office.")
+    current_commander = OfficeAppointment.objects.filter(
+        reserved_office=commander_office,
+        appointed_at__lte=timezone.now(),
         ended_at__isnull=True,
+    ).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
     ).select_related("member").first()
-    if current_chairman is None or current_chairman.member.status != Member.Status.ACTIVE:
-        raise PermissionDenied("There is no active Diocesan Chairman authorized to appoint a Parish Chaplain.")
-    if not MemberAccount.objects.filter(member=current_chairman.member, user=actor, is_active=True).exists():
-        raise PermissionDenied("Only the currently appointed Diocesan Chairman can appoint a Parish Chaplain.")
+    if current_commander is None or current_commander.member.status != Member.Status.ACTIVE:
+        raise PermissionDenied("There is no active Diocesan Commander authorized to appoint a Parish Chaplain.")
+    if not MemberAccount.objects.filter(member=current_commander.member, user=actor, is_active=True).exists():
+        raise PermissionDenied("Only the currently appointed Diocesan Commander can appoint a Parish Chaplain.")
     member = (
         Member.objects.select_for_update(of=("self",))
         .select_related("parish")

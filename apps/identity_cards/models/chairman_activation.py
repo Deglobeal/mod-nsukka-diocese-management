@@ -151,12 +151,12 @@ class ChairmanActivationAuditEvent(models.Model):
 
     def save(self, *args, **kwargs):
         if self.pk:
-            raise ValidationError("Chairman activation audit events are immutable.")
+            raise ValidationError("Commander activation audit events are immutable.")
         self.full_clean()
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("Chairman activation audit events cannot be deleted.")
+        raise ValidationError("Commander activation audit events cannot be deleted.")
 
 
 class ChairmanActivationAttempt(models.Model):

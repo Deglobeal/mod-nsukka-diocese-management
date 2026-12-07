@@ -50,18 +50,18 @@ class ReservedOfficeTests(TestCase):
 
         cls.chairman_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         )
 
     def test_three_approved_reserved_offices_are_seeded(self):
         expected = {
             "chief_chaplain": (
                 "Diocesan Chief Chaplain",
-                "MODCHAPLAIN/036/00001",
+                "MODCHAPLAIN/036/000002",
             ),
-            "diocesan_chairman": (
-                "Diocesan Chairman",
-                "MODCHAIRMAN/036/00002",
+            "diocesan_commander": (
+                "Diocesan Commander",
+                "MODCOMMANDER/036/000001",
             ),
             "chief_patron": (
                 "Chief Patron",
@@ -91,9 +91,9 @@ class ReservedOfficeTests(TestCase):
     def test_reserved_office_type_is_unique_per_diocese(self):
         duplicate = ReservedOffice(
             diocese=self.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-            name="Another Diocesan Chairman",
-            official_identifier="MODCHAIRMAN/036/99999",
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+            name="Another Diocesan Commander",
+            official_identifier="MODCOMMANDER/036/99999",
         )
 
         with self.assertRaises(ValidationError):

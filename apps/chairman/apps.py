@@ -4,4 +4,4 @@ from django.apps import AppConfig
 class ChairmanConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.chairman"
-    verbose_name = "Chairman Command Dashboard"
+    verbose_name = "Commander Command Dashboard"

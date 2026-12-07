@@ -3,8 +3,10 @@ from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.identity_cards.forms.first_chairman_appointment_form import (
@@ -15,7 +17,7 @@ from apps.identity_cards.services.office_appointment import appoint_reserved_off
 from apps.identity_cards.services.chairman_activation import issue_chairman_activation
 
 
-OFFICE_IDENTIFIER = "MODCHAIRMAN/036/00002"
+OFFICE_IDENTIFIER = "MODCOMMANDER/036/000001"
 
 
 @staff_member_required
@@ -26,7 +28,7 @@ def first_diocesan_chairman_appointment(request):
 
     office = ReservedOffice.objects.filter(
         official_identifier=OFFICE_IDENTIFIER,
-        office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         is_active=True,
     ).select_related("diocese").first()
     history = OfficeAppointment.objects.none()
@@ -39,7 +41,17 @@ def first_diocesan_chairman_appointment(request):
             reserved_office=office,
         ).select_related("member", "appointed_by").order_by("-appointed_at", "-pk")
         has_history = history.exists()
-        current_appointment = history.filter(ended_at__isnull=True).first()
+        current_appointment = (
+            history.filter(
+                appointed_at__lte=timezone.now(),
+                ended_at__isnull=True,
+            )
+            .filter(
+                Q(expires_at__isnull=True)
+                | Q(expires_at__gt=timezone.now())
+            )
+            .first()
+        )
 
         if current_appointment is None:
             form = FirstChairmanAppointmentForm(
@@ -60,7 +72,7 @@ def first_diocesan_chairman_appointment(request):
                             queryset=OfficeAppointment.objects.filter(pk=appointment.pk),
                             action_flag=ADDITION,
                             change_message=(
-                                f"Appointed {appointment.member.full_name} as Diocesan Chairman "
+                                f"Appointed {appointment.member.full_name} as Diocesan Commander "
                                 f"using reserved office {OFFICE_IDENTIFIER}."
                             ),
                         )
@@ -76,24 +88,24 @@ def first_diocesan_chairman_appointment(request):
                     except ValidationError:
                         messages.warning(
                             request,
-                            "The appointment is complete, but account activation is pending. Open the First Chairman Account Activation page to review delivery status and retry.",
+                            "The appointment is complete, but account activation is pending. Open the First Commander Account Activation page to review delivery status and retry.",
                         )
                     else:
                         if activation.notification_sent_at:
                             messages.success(
                                 request,
-                                "The first Chairman was appointed and an activation email was sent.",
+                                "The first Commander was appointed and an activation email was sent.",
                             )
                         else:
                             messages.warning(
                                 request,
-                                "The first Chairman was appointed. Activation notification delivery is pending; check the channel statuses in Admin.",
+                                "The first Commander was appointed. Activation notification delivery is pending; check the channel statuses in Admin.",
                             )
                     return redirect(reverse("first_diocesan_chairman_appointment"))
 
     context = {
         **admin.site.each_context(request),
-        "title": "First Diocesan Chairman Appointment",
+        "title": "First Diocesan Commander Appointment",
         "office": office,
         "has_history": has_history,
         "current_appointment": current_appointment,

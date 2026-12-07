@@ -5,7 +5,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.identity_cards.models import MembershipCard, MembershipIdentity
-from apps.identity_cards.services.official_identity import resolve_active_official_identity
+from apps.identity_cards.services.official_identity import (
+    resolve_card_identity,
+    resolve_permanent_membership_identity,
+)
 from apps.members.models import Member
 from apps.organizations.models import Diocese
 from apps.verification.models import MembershipApplication
@@ -19,44 +22,83 @@ def build_public_membership_profile_context(
         .order_by("-submitted_at", "-pk")
         .first()
     )
-    identity = MembershipIdentity.objects.filter(member=member).first()
-    active_identity = resolve_active_official_identity(member)
-    card_matches_current_identity = bool(
-        card
-        and active_identity
-        and card.official_membership_id == active_identity.official_membership_id
-    )
+    permanent_identity = resolve_permanent_membership_identity(member)
+    card_identity = resolve_card_identity(card) if card else None
     approved = bool(
         application
         and application.stage == MembershipApplication.Stage.APPROVED
         and application.final_decision_at
     )
 
-    if card and card.effective_status == MembershipCard.Status.EXPIRED:
-        status_key, status_label, status_symbol = "expired", "EXPIRED MEMBERSHIP CARD", "!"
+    if member.status == Member.Status.REVOKED:
+        membership_label, membership_key = "Revoked", "revoked"
     elif member.status == Member.Status.SUSPENDED:
-        status_key, status_label, status_symbol = "suspended", "SUSPENDED MEMBER", "×"
+        membership_label, membership_key = "Suspended", "suspended"
     elif application and application.stage == MembershipApplication.Stage.REJECTED:
-        status_key, status_label, status_symbol = "rejected", "NOT APPROVED", "!"
+        membership_label, membership_key = "Not approved", "rejected"
     elif not approved or member.status == Member.Status.PENDING_REVIEW:
-        status_key, status_label, status_symbol = "pending", "PENDING APPROVAL", "◷"
-    elif card and card.effective_status == MembershipCard.Status.SUSPENDED:
-        status_key, status_label, status_symbol = "suspended", "MEMBERSHIP CARD SUSPENDED", "×"
-    elif (
-        member.status != Member.Status.ACTIVE
-        or identity is None
-        or active_identity is None
-        or (
-            card is not None
-            and (
-                not card.is_valid_credential
-                or not card_matches_current_identity
-            )
-        )
-    ):
-        status_key, status_label, status_symbol = "revoked", "REVOKED MEMBERSHIP", "!"
+        membership_label, membership_key = "Pending approval", "pending"
+    elif member.status == Member.Status.ACTIVE:
+        membership_label, membership_key = "Active", "active"
     else:
-        status_key, status_label, status_symbol = "active", "ACTIVE MEMBER", "✓"
+        membership_label, membership_key = member.get_status_display(), "inactive"
+
+    membership_valid = bool(
+        member.status == Member.Status.ACTIVE
+        and permanent_identity is not None
+        and approved
+    )
+    card_status_key = card_identity.card_status if card_identity else "none"
+    card_status_label = dict(MembershipCard.Status.choices).get(
+        card_status_key,
+        {
+            "none": "No card credential",
+            "superseded": "Superseded",
+            "former_office": "Former office card",
+            "out_of_date": "Out of date",
+        }.get(card_status_key, card_status_key.title()),
+    )
+
+    card_valid = bool(
+        card
+        and card_status_key == "active"
+        and membership_valid
+    )
+    if card is None:
+        status_key, status_symbol = membership_key, {
+            "active": "✓", "pending": "◷", "suspended": "×", "revoked": "!",
+        }.get(membership_key, "!")
+        status_label = {
+            "active": "ACTIVE MEMBER",
+            "pending": "PENDING APPROVAL",
+            "suspended": "SUSPENDED MEMBER",
+            "revoked": "REVOKED MEMBERSHIP",
+            "rejected": "NOT APPROVED",
+        }.get(membership_key, f"MEMBER STATUS: {membership_label.upper()}")
+    elif card_status_key == MembershipCard.Status.LOST:
+        status_key, status_symbol, status_label = "invalid-card", "!", "LOST CARD — NOT VALID"
+    elif card_status_key == MembershipCard.Status.STOLEN:
+        status_key, status_symbol, status_label = "invalid-card", "!", "STOLEN CARD — NOT VALID"
+    elif card_status_key == MembershipCard.Status.REVOKED:
+        status_key, status_symbol, status_label = "invalid-card", "!", "REVOKED CARD — NOT VALID"
+    elif card_status_key == MembershipCard.Status.EXPIRED:
+        status_key, status_symbol, status_label = "invalid-card", "!", "EXPIRED CARD — NOT VALID"
+    elif card_status_key == MembershipCard.Status.SUSPENDED:
+        status_key, status_symbol, status_label = "invalid-card", "!", "SUSPENDED CARD — NOT VALID"
+    elif card_status_key == "superseded":
+        status_key, status_symbol, status_label = "invalid-card", "!", "SUPERSEDED CARD — NOT VALID"
+    elif card_status_key == "former_office":
+        status_key, status_symbol, status_label = "invalid-card", "!", "FORMER OFFICE CARD — NOT VALID"
+    elif card_status_key == "out_of_date":
+        status_key, status_symbol, status_label = "invalid-card", "!", "OUT OF DATE CARD — NOT VALID"
+    elif not membership_valid:
+        status_key, status_symbol = membership_key, "!"
+        status_label = {
+            "revoked": "REVOKED MEMBERSHIP — CARD NOT VALID",
+            "suspended": "SUSPENDED MEMBER — CARD NOT VALID",
+        }.get(membership_key, f"{membership_label.upper()} MEMBER — CARD NOT VALID")
+    else:
+        status_key, status_symbol, status_label = "active", "✓", "VALID CARD — ACTIVE MEMBER"
 
     if member.parish_id:
         diocese_name = member.parish.deanery.diocese.name
@@ -74,18 +116,35 @@ def build_public_membership_profile_context(
     show_photo = bool(
         card
         and verification_token
-        and card.is_valid_credential
-        and member.status == Member.Status.ACTIVE
-        and approved
+        and card_valid
         and application.passport_photo
+    )
+
+    is_office_card = bool(card_identity and card_identity.is_office_credential)
+    display_official_id = (
+        card_identity.display_official_id
+        if is_office_card
+        else permanent_identity.official_membership_id
+        if permanent_identity
+        else ""
     )
 
     return {
         "member_name": member.full_name,
         "parish_name": parish_name,
         "deanery_name": deanery_name,
-        "membership_id": identity.official_membership_id if identity else "",
-        "uniform_id": identity.uniform_id if identity else "",
+        "membership_id": (
+            "" if is_office_card else permanent_identity.official_membership_id
+            if permanent_identity else ""
+        ),
+        "uniform_id": (
+            "" if is_office_card else permanent_identity.uniform_id
+            if permanent_identity else ""
+        ),
+        "effective_membership_id": display_official_id,
+        "office_card": is_office_card,
+        "office_title": card_identity.office_title if is_office_card else "",
+        "membership_status_label": membership_label,
         "membership_category": (
             application.get_category_display()
             if application and application.category
@@ -102,7 +161,10 @@ def build_public_membership_profile_context(
         ),
         "diocese_name": diocese_name or "Nsukka Diocese",
         "status_key": status_key,
-        "card_status_label": card.get_status_display() if card and card.effective_status == card.status else dict(MembershipCard.Status.choices).get(card.effective_status, card.effective_status.title()) if card else "No card credential",
+        "card_status_label": card_status_label,
+        "card_status_key": card_status_key,
+        "card_valid": card_valid,
+        "card_active": card_valid,
         "status_label": status_label,
         "status_symbol": status_symbol,
         "verified_at": timezone.localtime(),
@@ -142,6 +204,8 @@ def public_membership_photo(request, verification_token):
         member__status=Member.Status.ACTIVE,
     ).first()
     if card is None or not card.is_valid_credential:
+        raise Http404
+    if not resolve_card_identity(card).identity_is_current:
         raise Http404
     application = MembershipApplication.objects.filter(
         member=card.member,

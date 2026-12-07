@@ -48,7 +48,7 @@ class MembershipCardIssueAPITests(TestCase):
         OfficeAppointment.objects.create(
             reserved_office=ReservedOffice.objects.get(
                 diocese=cls.diocese,
-                office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
             ),
             member=cls.chairman_member,
             appointed_by=cls.admin_user,

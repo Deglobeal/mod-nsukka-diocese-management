@@ -8,7 +8,7 @@ class ParishLeadershipEstablishment(models.Model):
     class Status(models.TextChoices):
         AWAITING_DIOCESE = "awaiting_diocese", "Awaiting Diocese final decision"
         READY_FOR_APPOINTMENT = "ready_for_appointment", "Ready for appointment"
-        APPOINTED = "appointed", "Parish Chairman appointed"
+        APPOINTED = "appointed", "Parish Commander appointed"
         REJECTED = "rejected", "Membership application rejected"
 
     application = models.OneToOneField(
@@ -71,7 +71,7 @@ class ParishLeadershipEstablishment(models.Model):
                 or self.appointment.parish_id != self.parish_id
             ):
                 errors["appointment"] = (
-                    "The appointment must be a Parish Chairman assignment "
+                    "The appointment must be a Parish Commander assignment "
                     "for this Parish."
                 )
         if errors:

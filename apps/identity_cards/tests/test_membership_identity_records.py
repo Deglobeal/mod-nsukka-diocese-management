@@ -4,8 +4,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
-from apps.identity_cards.models import MembershipIdentity
-from apps.members.models import Member
+from apps.identity_cards.models import (
+    MembershipIdentity,
+    OfficeAppointment,
+    ReservedOffice,
+)
+from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
 
@@ -61,6 +65,42 @@ class MembershipIdentityRecordsTests(TestCase):
             parish=cls.parish,
         )
 
+        cls.deanery_admin = User.objects.create_user(
+            username="identity-records-deanery-admin",
+            password="test-password",
+        )
+        OfficeAssignment.objects.create(
+            user=cls.deanery_admin,
+            role=OfficeAssignment.Role.DEANERY_ADMIN,
+            diocese=cls.diocese,
+            deanery=cls.deanery,
+        )
+
+        cls.assignment_only_user = User.objects.create_user(
+            username="identity-records-assignment-only",
+            password="test-password",
+        )
+        OfficeAssignment.objects.create(
+            user=cls.assignment_only_user,
+            role=OfficeAssignment.Role.DIOCESE_ADMIN,
+            diocese=cls.diocese,
+        )
+
+        cls.commander_office = ReservedOffice.objects.filter(
+            diocese=cls.diocese,
+            office_type__in=(
+                ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+                "diocesan_chairman",
+            ),
+        ).first()
+        if cls.commander_office is None:
+            cls.commander_office = ReservedOffice.objects.create(
+                diocese=cls.diocese,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+                name="Diocesan Commander",
+                official_identifier="MODCOMMANDER/036/000001",
+            )
+
         cls.unassigned_user = User.objects.create_user(
             username="identity-records-unassigned",
             password="test-password",
@@ -71,6 +111,16 @@ class MembershipIdentityRecordsTests(TestCase):
             last_name="Okafor",
             parish=cls.parish,
             status=Member.Status.ACTIVE,
+        )
+        MemberAccount.objects.create(
+            user=cls.diocese_admin,
+            member=cls.local_member,
+            linked_by=cls.diocese_admin,
+        )
+        cls.commander_appointment = OfficeAppointment.objects.create(
+            reserved_office=cls.commander_office,
+            member=cls.local_member,
+            appointed_by=cls.diocese_admin,
         )
         cls.local_identity = MembershipIdentity.objects.create(
             member=cls.local_member,
@@ -128,6 +178,20 @@ class MembershipIdentityRecordsTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
+    def test_deanery_admin_is_denied_access(self):
+        self.client.force_login(self.deanery_admin)
+
+        response = self.client.get(self.records_url)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_diocese_assignment_without_commander_appointment_is_denied(self):
+        self.client.force_login(self.assignment_only_user)
+
+        response = self.client.get(self.records_url)
+
+        self.assertEqual(response.status_code, 403)
+
     def test_unassigned_user_is_denied_access(self):
         self.client.force_login(self.unassigned_user)
 
@@ -160,6 +224,16 @@ class MembershipIdentityRecordsTests(TestCase):
         self.assertContains(response, "Direct Member")
         self.assertContains(response, "MOD036/DIR/000001")
         self.assertContains(response, "Direct Diocese")
+
+    def test_legacy_chairman_appointment_can_access_identity_records(self):
+        ReservedOffice.objects.filter(
+            pk=self.commander_appointment.reserved_office_id,
+        ).update(office_type="diocesan_chairman")
+        self.client.force_login(self.diocese_admin)
+
+        response = self.client.get(self.records_url)
+
+        self.assertEqual(response.status_code, 200)
 
     def test_page_links_back_to_diocese_chairman_dashboard(self):
         self.client.force_login(self.diocese_admin)

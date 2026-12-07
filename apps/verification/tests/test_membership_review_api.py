@@ -5,7 +5,8 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import OfficeAssignment
-from apps.members.models import Member
+from apps.identity_cards.models import OfficeAppointment, ReservedOffice
+from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication, MembershipReview
 
@@ -49,6 +50,25 @@ class MembershipReviewAPITests(TestCase):
             user=cls.diocese_admin,
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=cls.diocese,
+        )
+        commander_member = Member.objects.create(
+            first_name="Diocesan",
+            last_name="Commander",
+            parish=cls.parish,
+            status=Member.Status.ACTIVE,
+        )
+        commander_office = ReservedOffice.objects.get(
+            diocese=cls.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=commander_office,
+            member=commander_member,
+        )
+        MemberAccount.objects.create(
+            user=cls.diocese_admin,
+            member=commander_member,
+            linked_by=cls.diocese_admin,
         )
 
         other_deanery = Deanery.objects.create(

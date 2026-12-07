@@ -8,8 +8,12 @@ from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
 from apps.audit.models import AuditEvent
-from apps.identity_cards.models import MembershipIdentity
-from apps.members.models import Member, MemberProfile
+from apps.identity_cards.models import (
+    MembershipIdentity,
+    OfficeAppointment,
+    ReservedOffice,
+)
+from apps.members.models import Member, MemberAccount, MemberProfile
 from apps.notifications.models import SponsorVerification, InAppNotification
 from apps.organizations.models import Diocese, Deanery, Parish, Station
 from apps.verification.models import (
@@ -74,6 +78,20 @@ class MembershipApprovalServiceTests(TestCase):
             user=cls.reviewer,
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=diocese,
+        )
+        commander_office = ReservedOffice.objects.get(
+            diocese=diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=commander_office,
+            member=cls.sponsor,
+            appointed_by=cls.reviewer,
+        )
+        MemberAccount.objects.create(
+            user=cls.reviewer,
+            member=cls.sponsor,
+            linked_by=cls.reviewer,
         )
 
     def review(self, level, decision, application_id=None, comments="Checked."):

@@ -112,6 +112,7 @@ class MemberModelTests(TestCase):
             "transferred",
             "deceased",
             "retired",
+            "revoked",
         }
         actual = {value for value, label in Member.Status.choices}
 

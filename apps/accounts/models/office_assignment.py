@@ -5,9 +5,9 @@ from django.db import models
 
 class OfficeAssignment(models.Model):
     class Role(models.TextChoices):
-        DIOCESE_ADMIN = "diocese_admin", "Diocese Administrator"
-        DEANERY_ADMIN = "deanery_admin", "Deanery Administrator"
-        PARISH_ADMIN = "parish_admin", "Parish Administrator"
+        DIOCESE_ADMIN = "diocese_admin", "Diocesan Commander"
+        DEANERY_ADMIN = "deanery_admin", "Deanery Commander"
+        PARISH_ADMIN = "parish_admin", "Parish Commander"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
