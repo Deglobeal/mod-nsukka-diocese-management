@@ -46,7 +46,7 @@ def membership_card_preview_pdf(request, card_id):
     )
     if card is None:
         return HttpResponse("Membership card not found.", status=404)
-    if card.status != MembershipCard.Status.ACTIVE or card.member.status != Member.Status.ACTIVE:
+    if not card.is_valid_credential or card.member.status != Member.Status.ACTIVE:
         return HttpResponse("Only an active member with an active card can receive a printable preview.", status=409)
     active_identity = resolve_active_official_identity(card.member)
     if active_identity is None or card.official_membership_id != active_identity.official_membership_id:

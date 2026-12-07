@@ -84,6 +84,7 @@ INSTALLED_APPS = [
     "apps.medical.apps.MedicalConfig",
     "apps.accounts.apps.AccountsConfig",
     "apps.chairman.apps.ChairmanConfig",
+    "apps.attendance.apps.AttendanceConfig",
     "apps.complaints.apps.ComplaintsConfig",
     "apps.recognition.apps.RecognitionConfig",
     "apps.transfers.apps.TransfersConfig",

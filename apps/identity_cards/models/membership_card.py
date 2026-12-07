@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 import uuid
 
 
@@ -14,6 +15,8 @@ class MembershipCard(models.Model):
         ACTIVE = "active", "Active"
         SUSPENDED = "suspended", "Suspended"
         LOST = "lost", "Lost"
+        STOLEN = "stolen", "Stolen"
+        EXPIRED = "expired", "Expired"
         REVOKED = "revoked", "Revoked"
 
     member = models.ForeignKey(
@@ -38,6 +41,7 @@ class MembershipCard(models.Model):
         related_name="issued_membership_cards",
     )
     issued_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
     card_number = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     status = models.CharField(
         max_length=16,
@@ -114,3 +118,13 @@ class MembershipCard(models.Model):
             identity
             and identity.official_membership_id != self.official_membership_id
         )
+
+    @property
+    def effective_status(self):
+        if self.status == self.Status.ACTIVE and self.expires_at and self.expires_at <= timezone.now():
+            return self.Status.EXPIRED
+        return self.status
+
+    @property
+    def is_valid_credential(self):
+        return self.effective_status == self.Status.ACTIVE

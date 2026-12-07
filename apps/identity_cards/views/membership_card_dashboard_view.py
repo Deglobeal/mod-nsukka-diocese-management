@@ -115,6 +115,7 @@ def membership_card_dashboard(request):
                         form.cleaned_data["official_membership_id"]
                     ),
                     reason=form.cleaned_data["reason"],
+                    expires_at=form.cleaned_data.get("expires_at"),
                 )
             except PermissionDenied as exc:
                 raise PermissionDenied(str(exc)) from exc

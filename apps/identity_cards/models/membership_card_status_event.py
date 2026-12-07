@@ -10,6 +10,8 @@ class MembershipCardStatusEvent(models.Model):
         REPLACED = "replaced", "Replaced"
         SUSPENDED = "suspended", "Suspended"
         MARKED_LOST = "marked_lost", "Marked lost"
+        MARKED_STOLEN = "marked_stolen", "Marked stolen"
+        MARKED_EXPIRED = "marked_expired", "Marked expired"
         REACTIVATED = "reactivated", "Reactivated"
         REVOKED = "revoked", "Revoked"
         PREVIEW_GENERATED = "preview_generated", "Print preview generated"

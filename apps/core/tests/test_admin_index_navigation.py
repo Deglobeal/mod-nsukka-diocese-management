@@ -49,6 +49,7 @@ class AdminIndexNavigationTests(TestCase):
         self.assertContains(response, reverse("chairman:dashboard"))
         self.assertContains(response, reverse("identity_cards_web:membership-identities"))
         self.assertContains(response, reverse("identity_cards_web:dashboard"))
+        self.assertContains(response, reverse("attendance:dashboard"))
         self.assertNotContains(response, reverse("first_member_registration_ids"))
         self.assertNotContains(response, reverse("first_diocesan_chairman_appointment"))
 
@@ -90,6 +91,7 @@ class AdminIndexNavigationTests(TestCase):
             "chairman:dashboard",
             "identity_cards_web:membership-identities",
             "identity_cards_web:dashboard",
+            "attendance:dashboard",
             "admin:notifications_emailnotification_changelist",
             "admin:transfers_transferrequest_changelist",
         )

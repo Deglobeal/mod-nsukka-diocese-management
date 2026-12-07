@@ -278,7 +278,7 @@ class MembershipVerificationAPIView(APIView):
                     member.status == member.Status.ACTIVE
                     and (
                         card is None
-                        or card.status == MembershipCard.Status.ACTIVE
+                        or card.is_valid_credential
                     )
                 ),
             },

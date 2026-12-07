@@ -2,6 +2,7 @@ import uuid
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import (
@@ -83,7 +84,7 @@ def _authorize_issuer(*, issuer, member):
 
 
 @transaction.atomic
-def issue_membership_card(*, member_id, issuer, official_membership_id, reason="Initial card issuance"):
+def issue_membership_card(*, member_id, issuer, official_membership_id, reason="Initial card issuance", expires_at=None):
     """
     Allocate identifiers only after final diocesan membership approval.
 
@@ -100,6 +101,8 @@ def issue_membership_card(*, member_id, issuer, official_membership_id, reason="
         raise ValidationError("An issuance reason is required.")
     if len(reason) > 1000:
         raise ValidationError("Issuance reasons must be 1,000 characters or fewer.")
+    if expires_at and expires_at <= timezone.now():
+        raise ValidationError("Membership-card expiry must be in the future.")
 
     try:
         member = (
@@ -183,6 +186,7 @@ def issue_membership_card(*, member_id, issuer, official_membership_id, reason="
                 official_membership_id=active_identity.official_membership_id,
                 uniform_id=identity.uniform_id,
                 issued_by=issuer,
+                expires_at=expires_at,
             )
             MembershipCardStatusEvent.objects.create(
                 card=card,
@@ -231,6 +235,8 @@ def replace_membership_card(*, card_id, issuer, reason=""):
         MembershipCard.Status.ACTIVE,
         MembershipCard.Status.SUSPENDED,
         MembershipCard.Status.LOST,
+        MembershipCard.Status.STOLEN,
+        MembershipCard.Status.EXPIRED,
     } and not (card.status == MembershipCard.Status.REVOKED and identity_changed):
         raise ValidationError("Only the current active, suspended, or lost card can be replaced.")
     if MembershipCard.objects.filter(
@@ -283,6 +289,8 @@ def update_membership_card_status(*, card_id, issuer, status, reason=""):
         MembershipCard.Status.ACTIVE,
         MembershipCard.Status.SUSPENDED,
         MembershipCard.Status.LOST,
+        MembershipCard.Status.STOLEN,
+        MembershipCard.Status.EXPIRED,
         MembershipCard.Status.REVOKED,
     }:
         raise ValidationError("Choose a valid membership-card status.")
@@ -295,8 +303,10 @@ def update_membership_card_status(*, card_id, issuer, status, reason=""):
     if card is None:
         raise ValidationError("The membership card does not exist.")
     _diocese_id, chairman_appointment = _authorize_issuer(issuer=issuer, member=card.member)
-    if card.status == MembershipCard.Status.REVOKED:
-        raise ValidationError("A revoked card cannot be reactivated.")
+    if card.status in {MembershipCard.Status.REVOKED, MembershipCard.Status.STOLEN, MembershipCard.Status.EXPIRED} and status == MembershipCard.Status.ACTIVE:
+        raise ValidationError("A revoked, stolen or expired card cannot be reactivated; issue a replacement.")
+    if status == MembershipCard.Status.EXPIRED and card.expires_at and card.expires_at > timezone.now():
+        raise ValidationError("This card's configured expiry date has not arrived.")
     if status == MembershipCard.Status.ACTIVE:
         active_identity = resolve_active_official_identity(card.member)
         if (
@@ -310,8 +320,8 @@ def update_membership_card_status(*, card_id, issuer, status, reason=""):
         raise ValidationError("Enter a valid reason.")
     if len(reason) > 2000:
         raise ValidationError("The reason must be 2,000 characters or fewer.")
-    if status == MembershipCard.Status.REVOKED and not reason.strip():
-        raise ValidationError("A reason is required to revoke a membership card.")
+    if status in {MembershipCard.Status.REVOKED, MembershipCard.Status.STOLEN, MembershipCard.Status.EXPIRED} and not reason.strip():
+        raise ValidationError("A reason is required to revoke, report stolen or expire a membership card.")
     previous_status = card.status
     card.status = status
     if status == MembershipCard.Status.REVOKED:
@@ -324,6 +334,8 @@ def update_membership_card_status(*, card_id, issuer, status, reason=""):
         MembershipCard.Status.ACTIVE: MembershipCardStatusEvent.Action.REACTIVATED,
         MembershipCard.Status.SUSPENDED: MembershipCardStatusEvent.Action.SUSPENDED,
         MembershipCard.Status.LOST: MembershipCardStatusEvent.Action.MARKED_LOST,
+        MembershipCard.Status.STOLEN: MembershipCardStatusEvent.Action.MARKED_STOLEN,
+        MembershipCard.Status.EXPIRED: MembershipCardStatusEvent.Action.MARKED_EXPIRED,
         MembershipCard.Status.REVOKED: MembershipCardStatusEvent.Action.REVOKED,
     }[status]
     MembershipCardStatusEvent.objects.create(

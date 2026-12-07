@@ -32,13 +32,15 @@ def build_public_membership_profile_context(
         and application.final_decision_at
     )
 
-    if member.status == Member.Status.SUSPENDED:
+    if card and card.effective_status == MembershipCard.Status.EXPIRED:
+        status_key, status_label, status_symbol = "expired", "EXPIRED MEMBERSHIP CARD", "!"
+    elif member.status == Member.Status.SUSPENDED:
         status_key, status_label, status_symbol = "suspended", "SUSPENDED MEMBER", "×"
     elif application and application.stage == MembershipApplication.Stage.REJECTED:
         status_key, status_label, status_symbol = "rejected", "NOT APPROVED", "!"
     elif not approved or member.status == Member.Status.PENDING_REVIEW:
         status_key, status_label, status_symbol = "pending", "PENDING APPROVAL", "◷"
-    elif card and card.status == MembershipCard.Status.SUSPENDED:
+    elif card and card.effective_status == MembershipCard.Status.SUSPENDED:
         status_key, status_label, status_symbol = "suspended", "MEMBERSHIP CARD SUSPENDED", "×"
     elif (
         member.status != Member.Status.ACTIVE
@@ -47,7 +49,7 @@ def build_public_membership_profile_context(
         or (
             card is not None
             and (
-                card.status != MembershipCard.Status.ACTIVE
+                not card.is_valid_credential
                 or not card_matches_current_identity
             )
         )
@@ -72,7 +74,7 @@ def build_public_membership_profile_context(
     show_photo = bool(
         card
         and verification_token
-        and card.status == MembershipCard.Status.ACTIVE
+        and card.is_valid_credential
         and member.status == Member.Status.ACTIVE
         and approved
         and application.passport_photo
@@ -100,6 +102,7 @@ def build_public_membership_profile_context(
         ),
         "diocese_name": diocese_name or "Nsukka Diocese",
         "status_key": status_key,
+        "card_status_label": card.get_status_display() if card and card.effective_status == card.status else dict(MembershipCard.Status.choices).get(card.effective_status, card.effective_status.title()) if card else "No card credential",
         "status_label": status_label,
         "status_symbol": status_symbol,
         "verified_at": timezone.localtime(),
@@ -138,7 +141,7 @@ def public_membership_photo(request, verification_token):
         status=MembershipCard.Status.ACTIVE,
         member__status=Member.Status.ACTIVE,
     ).first()
-    if card is None:
+    if card is None or not card.is_valid_credential:
         raise Http404
     application = MembershipApplication.objects.filter(
         member=card.member,
