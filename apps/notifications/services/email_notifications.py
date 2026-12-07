@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 def _dispatch_parish_chairman_email(notification_id):
     if not getattr(settings, "GMAIL_API_ENABLED", False):
         logger.warning(
-            "Parish Chairman appointment email remains queued because Gmail delivery is disabled "
+            "Parish Commander appointment email remains queued because Gmail delivery is disabled "
             "notification_id=%s",
             notification_id,
         )
@@ -39,7 +39,7 @@ def _dispatch_parish_chairman_email(notification_id):
         )
     except RuntimeError as error:
         logger.warning(
-            "Automatic Parish Chairman email dispatch failed notification_id=%s error=%s",
+            "Automatic Parish Commander email dispatch failed notification_id=%s error=%s",
             notification_id,
             error.__class__.__name__,
         )
@@ -61,7 +61,7 @@ SUBJECTS = {
     EmailNotification.Kind.ADDITIONAL_INFORMATION:
         "M.O.D. Nsukka Diocese – Additional Information Required",
     EmailNotification.Kind.PARISH_CHAIRMAN_APPOINTMENT:
-        "M.O.D. Nsukka Diocese – Parish Chairman Appointment",
+        "M.O.D. Nsukka Diocese – Parish Commander Appointment",
     EmailNotification.Kind.ACCOUNT_SECURITY:
         "M.O.D. Nsukka Diocese – Account Security",
 }
@@ -218,7 +218,7 @@ def queue_parish_chairman_appointment_email(*, assignment):
         "applicant_name": member.full_name,
         "parish_name": assignment.parish.name if assignment.parish_id else "",
         "deanery_name": assignment.deanery.name if assignment.deanery_id else "",
-        "office_title": "Deanery Chairman" if assignment.role == "deanery_admin" else "Parish Chairman",
+        "office_title": "Deanery Commander" if assignment.role == "deanery_admin" else "Parish Commander",
         "office_location": assignment.deanery.name if assignment.role == "deanery_admin" else assignment.parish.name,
         "account_setup_required": not (
             assignment.user.is_active

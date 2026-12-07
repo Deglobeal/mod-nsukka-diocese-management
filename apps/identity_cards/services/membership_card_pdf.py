@@ -9,12 +9,11 @@ from reportlab.lib import colors
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
 
-from apps.identity_cards.models import MembershipIdentity
 from apps.identity_cards.services.membership_qr import (
     generate_card_verification_qr_png,
 )
 from apps.identity_cards.services.official_identity import (
-    resolve_active_official_identity,
+    resolve_card_identity,
 )
 from apps.medical.models import MemberMedicalProfile
 from apps.medical.services.medical_access_qr import generate_medical_access_qr_png
@@ -194,16 +193,19 @@ def render_membership_card_pdf(
     """Return a two-page, CR80-sized front/back PDF assembled from trusted records."""
     output = BytesIO()
     member = card.member
-    permanent_identity = MembershipIdentity.objects.filter(member=member).first()
+    identity = resolve_card_identity(card)
+    permanent_identity = identity.permanent_identity
     if permanent_identity is None:
         raise ValueError("The member's permanent membership identity is not initialized.")
-    active_identity = resolve_active_official_identity(member)
-    if active_identity and card.official_membership_id != active_identity.official_membership_id:
+    if (
+        not identity.identity_is_current
+        or not card.is_valid_credential
+        or member.status != member.Status.ACTIVE
+    ):
         raise ValueError("This card does not match the member's current official identity.")
+    display_id = identity.display_official_id
     pdf = canvas.Canvas(output, pagesize=(CARD_WIDTH, CARD_HEIGHT), pageCompression=1)
-    pdf.setTitle(
-        f"M.O.D. Membership Card {permanent_identity.official_membership_id}"
-    )
+    pdf.setTitle(f"M.O.D. Membership Card {display_id}")
     pdf.setAuthor("Man of Order and Discipline Movement of Nigeria")
     app_category = application.get_category_display()
     photo = _image_bytes(application.passport_photo)
@@ -258,21 +260,20 @@ def render_membership_card_pdf(
     ]
     if application.current_rank:
         detail_fields.append(("Rank", application.current_rank, 5.2))
-    detail_fields.append(("Uniform ID", permanent_identity.uniform_id, 5.2))
+    if not identity.is_office_credential:
+        detail_fields.append(("Uniform ID", permanent_identity.uniform_id, 5.2))
     deanery_name = member.parish.deanery.name if member.parish_id else member.deanery.name if member.deanery_id else "Diocesan"
     if member.parish_id:
         detail_fields.append(("Parish", member.parish.name, 5.2))
     deanery_value = deanery_name if len(deanery_name) <= 20 else f"{deanery_name[:19].rstrip()}…"
-    detail_fields.extend(
-        (
-            ("Deanery", deanery_value, 5.2),
-            (
-                "Permanent Membership ID",
-                permanent_identity.official_membership_id,
-                4.8,
-            ),
-        )
-    )
+    detail_fields.append(("Deanery", deanery_value, 5.2))
+    detail_fields.append((
+        "Office ID" if identity.is_office_credential else "Permanent Membership ID",
+        display_id,
+        4.8,
+    ))
+    if identity.is_office_credential:
+        detail_fields.append(("Office", identity.office_title, 5.2))
     first_field_y, last_field_y = 170, 86
     row_gap = (first_field_y - last_field_y) / max(1, len(detail_fields) - 1)
     for index, (label, value, value_size) in enumerate(detail_fields):
@@ -379,7 +380,7 @@ def render_membership_card_pdf(
     pdf.drawString(16, 51, "ISSUED BY / AUTHORISED SIGNATURE")
     pdf.setFillColor(CHARCOAL)
     pdf.setFont("Helvetica-Bold", 4.8)
-    pdf.drawString(16, 45, "DIOCESAN CHAIRMAN:")
+    pdf.drawString(16, 45, "DIOCESAN COMMANDER:")
     _draw_fit(pdf, chairman.full_name, 16, 38, CARD_WIDTH - 32, size=5.1)
     pdf.setFillColor(MUTED)
     pdf.setFont("Helvetica", 3.8)

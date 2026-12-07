@@ -291,7 +291,7 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
         ):
             secure_link_expired = True
             secure_link_error = (
-                "The Parish Chairman appointment is inactive or its account setup is unavailable or expired."
+                "The Parish Commander appointment is inactive or its account setup is unavailable or expired."
             )
         if notification.chairman_activation_id:
             activation = notification.chairman_activation

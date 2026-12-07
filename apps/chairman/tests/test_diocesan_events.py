@@ -66,7 +66,7 @@ class DiocesanEventTests(TestCase):
         )
         cls.reserved_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         )
         cls.appointment = OfficeAppointment.objects.create(
             reserved_office=cls.reserved_office,
@@ -173,6 +173,28 @@ class DiocesanEventTests(TestCase):
         self.assertIsNone(
             get_active_diocesan_chairman_appointment(self.chairman)
         )
+
+    def test_legacy_chairman_appointment_retains_commander_access(self):
+        ReservedOffice.objects.filter(pk=self.reserved_office.pk).update(
+            office_type="diocesan_chairman",
+        )
+        self.client.force_login(self.chairman)
+
+        self.assertEqual(
+            get_active_diocesan_chairman_appointment(self.chairman),
+            self.appointment,
+        )
+        response = self.client.get(reverse("chairman:event-dashboard"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_commander_appointment_grants_event_access_without_assignment(self):
+        self.assignment.is_active = False
+        self.assignment.save(update_fields=("is_active",))
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:event-dashboard"))
+
+        self.assertEqual(response.status_code, 200)
 
     def test_expired_appointment_cannot_manage_events(self):
         OfficeAppointment.objects.filter(pk=self.appointment.pk).update(

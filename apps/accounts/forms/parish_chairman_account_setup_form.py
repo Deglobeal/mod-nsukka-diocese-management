@@ -18,12 +18,15 @@ class ParishChairmanAccountSetupForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     accept_appointment = forms.BooleanField(
-        label="I accept the Chairman appointment.",
+        label="I accept the leadership appointment.",
     )
 
-    def __init__(self, *args, user, **kwargs):
+    def __init__(self, *args, user, office_title="Commander", **kwargs):
         self.user = user
         super().__init__(*args, **kwargs)
+        self.fields["accept_appointment"].label = (
+            f"I accept the {office_title} appointment."
+        )
         username_field = user._meta.get_field(user.USERNAME_FIELD)
         self.fields["username"].max_length = username_field.max_length
         self.fields["username"].validators = username_field.validators

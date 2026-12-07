@@ -3,8 +3,11 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 
 from apps.accounts.models import OfficeAssignment
+from apps.accounts.services.office_authorization import (
+    authorize_diocese_chairman,
+    get_active_diocesan_commander_appointments,
+)
 from apps.audit.models import AuditEvent
-from apps.identity_cards.models import OfficeAppointment, ReservedOffice
 from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Deanery
 
@@ -12,13 +15,6 @@ from apps.organizations.models import Deanery
 @transaction.atomic
 def appoint_deanery_chairman(*, actor, deanery_id, member_id, reason=""):
     """Appoint an active Deanery member and invite inactive accounts to set up."""
-    if not (
-        actor
-        and getattr(actor, "is_authenticated", False)
-        and getattr(actor, "is_active", False)
-    ):
-        raise PermissionDenied("An active authenticated account is required.")
-
     try:
         deanery = Deanery.objects.select_for_update().select_related("diocese").get(
             pk=deanery_id,
@@ -27,22 +23,18 @@ def appoint_deanery_chairman(*, actor, deanery_id, member_id, reason=""):
     except Deanery.DoesNotExist as error:
         raise ValidationError("Select an active Deanery in the Diocese.") from error
 
-    chairman = (
-        OfficeAppointment.objects.select_for_update()
-        .filter(
-            reserved_office__diocese_id=deanery.diocese_id,
-            reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-            reserved_office__is_active=True,
-            ended_at__isnull=True,
-            member__status=Member.Status.ACTIVE,
-            member__account_link__user=actor,
-            member__account_link__is_active=True,
-        )
+    authorized_dioceses = authorize_diocese_chairman(user=actor)
+    commander_appointment = (
+        get_active_diocesan_commander_appointments(user=actor)
+        .filter(reserved_office__diocese_id=deanery.diocese_id)
+        .select_for_update(of=("self",))
         .first()
+        if deanery.diocese_id in authorized_dioceses
+        else None
     )
-    if chairman is None:
+    if commander_appointment is None:
         raise PermissionDenied(
-            "Only the currently appointed Diocesan Chairman can appoint Deanery Chairmen."
+            "Only the currently appointed Diocesan Commander can appoint Deanery Commanders."
         )
 
     try:
@@ -80,7 +72,7 @@ def appoint_deanery_chairman(*, actor, deanery_id, member_id, reason=""):
             if not ParishChairmanAccountSetup.objects.filter(user=user, accepted_at__isnull=True).exists():
                 raise ValidationError("The member's existing inactive login requires administrator review.")
     if current and current.user_id == user.pk:
-        raise ValidationError("This member is already the current Deanery Chairman.")
+        raise ValidationError("This member is already the current Deanery Commander.")
 
     if current:
         current.is_active = False

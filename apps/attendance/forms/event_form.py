@@ -94,6 +94,7 @@ class OfficerAssignmentForm(forms.ModelForm):
         from apps.identity_cards.models import OfficeAppointment, ParishChaplainAppointment
         office_user_ids = list(office_user_ids) + list(OfficeAppointment.objects.filter(
             reserved_office__diocese=event.diocese, reserved_office__is_active=True,
+            appointed_at__lte=timezone.now(),
             member__status="active", member__account_link__is_active=True,
             ended_at__isnull=True,
         ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).exclude(

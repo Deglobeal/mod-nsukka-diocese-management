@@ -1,15 +1,16 @@
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
+from apps.accounts.services.office_authorization import (
+    get_active_diocesan_commander_appointments,
+)
 from apps.audit.models import AuditEvent
 from apps.chairman.services.parish_chairman_appointment import (
     appoint_parish_chairman,
 )
-from apps.identity_cards.models import OfficeAppointment, ReservedOffice
 from apps.members.models import Member
 from apps.notifications.models import SponsorVerification
 from apps.organizations.models import Parish
@@ -34,21 +35,15 @@ def _lock_current_diocesan_chairman(*, actor, diocese_id):
     ):
         raise PermissionDenied("An active authenticated account is required.")
 
-    appointment = OfficeAppointment.objects.select_for_update().filter(
-        reserved_office__diocese_id=diocese_id,
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-        reserved_office__is_active=True,
-        ended_at__isnull=True,
-        member__status=Member.Status.ACTIVE,
-        member__account_link__user=actor,
-        member__account_link__is_active=True,
-        member__account_link__user__is_active=True,
-    ).filter(
-        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
-    ).first()
+    appointment = (
+        get_active_diocesan_commander_appointments(user=actor)
+        .filter(reserved_office__diocese_id=diocese_id)
+        .select_for_update(of=("self",))
+        .first()
+    )
     if appointment is None:
         raise PermissionDenied(
-            "Only the active Diocesan Chairman can establish first Parish leadership."
+            "Only the active Diocesan Commander can establish first Parish leadership."
         )
     return appointment
 
@@ -63,9 +58,9 @@ def _audit_scope(parish):
 
 @transaction.atomic
 def establish_first_parish_chairman(*, actor, application_id, reason, confirmed):
-    """Advance one pending application to Diocese review for first-Chairman consideration."""
+    """Advance one pending application to Diocese review for first-Commander consideration."""
     if not confirmed:
-        raise ValidationError("Confirm the exceptional first-Chairman review before continuing.")
+        raise ValidationError("Confirm the exceptional first-Commander review before continuing.")
     reason = (reason or "").strip()
     if not reason:
         raise ValidationError("An explicit reason is required.")
@@ -124,7 +119,7 @@ def establish_first_parish_chairman(*, actor, application_id, reason, confirmed)
         is_active=True,
     ).exists():
         raise ValidationError(
-            "This Parish already has an active Parish Chairman."
+            "This Parish already has an active Parish Commander."
         )
     if ParishLeadershipEstablishment.objects.select_for_update().filter(
         parish=parish,
@@ -134,7 +129,7 @@ def establish_first_parish_chairman(*, actor, application_id, reason, confirmed)
         ),
     ).exists():
         raise ValidationError(
-            "Another first Parish Chairman establishment is already in progress."
+            "Another first Parish Commander establishment is already in progress."
         )
 
     original_stage = application.stage
@@ -157,7 +152,7 @@ def establish_first_parish_chairman(*, actor, application_id, reason, confirmed)
             )
     except IntegrityError as error:
         raise ValidationError(
-            "Another first Parish Chairman establishment is already in progress."
+            "Another first Parish Commander establishment is already in progress."
         ) from error
 
     application.stage = MembershipApplication.Stage.DIOCESE_REVIEW
@@ -207,13 +202,13 @@ def record_parish_leadership_final_decision(*, application, approved):
 def appoint_established_parish_chairman(*, actor, establishment_id, confirmed):
     """Create the office assignment after normal diocesan membership approval."""
     if not confirmed:
-        raise ValidationError("Confirm the Parish Chairman appointment before continuing.")
+        raise ValidationError("Confirm the Parish Commander appointment before continuing.")
 
     parish_id = ParishLeadershipEstablishment.objects.filter(
         pk=establishment_id
     ).values_list("parish_id", flat=True).first()
     if parish_id is None:
-        raise ValidationError("The first Parish Chairman establishment was not found.")
+        raise ValidationError("The first Parish Commander establishment was not found.")
 
     parish = Parish.objects.select_for_update().select_related(
         "deanery__diocese"

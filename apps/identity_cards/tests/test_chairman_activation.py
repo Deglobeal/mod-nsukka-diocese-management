@@ -88,7 +88,7 @@ class ChairmanActivationTests(TestCase):
         )
         cls.office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            official_identifier="MODCHAIRMAN/036/00002",
+            official_identifier="MODCOMMANDER/036/000001",
         )
 
     def setUp(self):
@@ -186,7 +186,7 @@ class ChairmanActivationTests(TestCase):
             rendered_message = build_mime_message(notification=notification)
         plain_body = rendered_message.get_body(preferencelist=("plain",)).get_content()
         self.assertIn(context["activation_url"], plain_body)
-        self.assertIn("official Diocesan Chairman account", plain_body)
+        self.assertIn("official Diocesan Commander account", plain_body)
 
     def test_existing_linked_user_is_reused_without_duplicate_account(self):
         user = User.objects.create_user(username="gerard-existing", password="Existing-password-901!")

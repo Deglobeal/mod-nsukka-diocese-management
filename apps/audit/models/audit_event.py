@@ -33,11 +33,11 @@ class AuditEvent(models.Model):
         )
         DEANERY_CHAIRMAN_APPOINTED = (
             "office.deanery_chairman_appointed",
-            "Deanery Chairman appointed",
+            "Deanery Commander appointed",
         )
         DEANERY_CHAIRMAN_REPLACED = (
             "office.deanery_chairman_replaced",
-            "Deanery Chairman appointment replaced",
+            "Deanery Commander appointment replaced",
         )
         PARISH_LEADERSHIP_ESTABLISHMENT_STARTED = (
             "office.parish_leadership_establishment_started",
@@ -45,7 +45,7 @@ class AuditEvent(models.Model):
         )
         PARISH_CHAIRMAN_APPOINTED = (
             "office.parish_chairman_appointed",
-            "Parish Chairman appointed",
+            "Parish Commander appointed",
         )
         OFFICIAL_IDENTITY_ACTIVATED = (
             "identity.office_activated",
@@ -60,7 +60,10 @@ class AuditEvent(models.Model):
         ACCOUNT_USERNAME_CHANGED = ("account.username_changed", "Account username changed")
         ACCOUNT_EMAIL_RECOVERY_AUTHORIZED = ("account.email_recovery_authorized", "Account email recovery authorized")
         ACCOUNT_EMAIL_RECOVERY_REJECTED = ("account.email_recovery_rejected", "Account email recovery rejected")
-        ACCOUNT_SETUP_ACTIVATED = ("account.setup_activated", "Chairman account setup activated")
+        ACCOUNT_SETUP_ACTIVATED = (
+            "account.setup_activated",
+            "Parish Commander account setup activated",
+        )
         DIOCESAN_EVENT_CREATED = ("event.created", "Diocesan event created")
         DIOCESAN_EVENT_UPDATED = ("event.updated", "Diocesan event updated")
         DIOCESAN_EVENT_POSTER_UPDATED = ("event.poster_updated", "Diocesan event poster updated")

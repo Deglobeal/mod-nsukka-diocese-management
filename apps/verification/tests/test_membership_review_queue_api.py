@@ -5,7 +5,8 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import OfficeAssignment
-from apps.members.models import Member
+from apps.identity_cards.models import OfficeAppointment, ReservedOffice
+from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
 
@@ -125,6 +126,33 @@ class MembershipReviewQueueAPITests(TestCase):
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=cls.diocese,
         )
+        commander_member = Member.objects.create(
+            first_name="Diocesan",
+            last_name="Commander",
+            parish=cls.parish,
+            status=Member.Status.ACTIVE,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=ReservedOffice.objects.get(
+                diocese=cls.diocese,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+            ),
+            member=commander_member,
+        )
+        MemberAccount.objects.create(
+            user=cls.diocese_admin,
+            member=commander_member,
+            linked_by=cls.diocese_admin,
+        )
+        cls.assignment_only_diocese_admin = User.objects.create_user(
+            username="queue_api_assignment_only_diocese",
+            password="test-only-password",
+        )
+        OfficeAssignment.objects.create(
+            user=cls.assignment_only_diocese_admin,
+            role=OfficeAssignment.Role.DIOCESE_ADMIN,
+            diocese=cls.diocese,
+        )
 
         cls.unassigned_user = User.objects.create_user(
             username="queue_api_unassigned",
@@ -195,6 +223,14 @@ class MembershipReviewQueueAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 0)
         self.assertEqual(response.data["results"], [])
+
+    def test_diocese_assignment_without_commander_appointment_has_empty_queue(self):
+        self.client.force_authenticate(user=self.assignment_only_diocese_admin)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
 
     def test_queue_does_not_return_private_or_unrequested_fields(self):
         self.client.force_authenticate(user=self.parish_admin)

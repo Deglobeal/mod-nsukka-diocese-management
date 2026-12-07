@@ -1,6 +1,10 @@
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
+from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
+from apps.identity_cards.models import OfficeAppointment, ReservedOffice
+from apps.members.models import Member
 from apps.organizations.models import Diocese
 from apps.verification.models import MembershipApplication
 
@@ -14,32 +18,63 @@ ROLE_FOR_STAGE = {
         OfficeAssignment.Role.DIOCESE_ADMIN,
 }
 
+LEGACY_DIOCESAN_CHAIRMAN_OFFICE_TYPE = "diocesan_chairman"
+DIOCESAN_COMMANDER_OFFICE_TYPES = (
+    ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+    LEGACY_DIOCESAN_CHAIRMAN_OFFICE_TYPE,
+)
+
+
+def get_active_diocesan_commander_appointments(*, user, now=None):
+    """Return active new or legacy Diocesan Commander appointments for a user."""
+    if (
+        user is None
+        or not getattr(user, "is_authenticated", False)
+        or not getattr(user, "is_active", False)
+    ):
+        return OfficeAppointment.objects.none()
+
+    now = now or timezone.now()
+    return (
+        OfficeAppointment.objects.filter(
+            reserved_office__office_type__in=DIOCESAN_COMMANDER_OFFICE_TYPES,
+            reserved_office__is_active=True,
+            member__status=Member.Status.ACTIVE,
+            member__account_link__user=user,
+            member__account_link__is_active=True,
+            appointed_at__lte=now,
+            ended_at__isnull=True,
+        )
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+    )
+
 
 def authorize_diocese_chairman(*, user):
-    """Return the dioceses covered by a user's active diocesan assignments."""
-    if user is None or not getattr(user, "is_authenticated", False):
-        raise PermissionDenied("An authenticated Diocese Chairman is required.")
+    """Return the Dioceses covered by a current Commander appointment."""
+    if (
+        user is None
+        or not getattr(user, "is_authenticated", False)
+        or not getattr(user, "is_active", False)
+    ):
+        raise PermissionDenied("An authenticated Diocesan Commander is required.")
 
     diocese_ids = tuple(
-        OfficeAssignment.objects.filter(
-            user=user,
-            role=OfficeAssignment.Role.DIOCESE_ADMIN,
-            is_active=True,
-        )
+        get_active_diocesan_commander_appointments(user=user)
         .order_by()
-        .values_list("diocese_id", flat=True)
+        .values_list("reserved_office__diocese_id", flat=True)
         .distinct()
     )
     if not diocese_ids:
         raise PermissionDenied(
-            "An active diocesan assignment is required to access this dashboard."
+            "An active Diocesan Commander appointment is required to access "
+            "this dashboard."
         )
 
     return diocese_ids
 
 
 def authorize_membership_reviewer(*, user, application, review_level):
-    """Require an active assignment at the application's review level."""
+    """Require valid authority at the application's review level."""
     if user is None or not getattr(user, "is_authenticated", False):
         raise PermissionDenied("An authenticated reviewer is required.")
 
@@ -86,14 +121,25 @@ def authorize_membership_reviewer(*, user, application, review_level):
             raise PermissionDenied(
                 "The Nsukka Diocese is not available for this review."
             )
-        if not OfficeAssignment.objects.filter(
-            user=user,
-            role=OfficeAssignment.Role.DIOCESE_ADMIN,
-            diocese=diocese,
-            is_active=True,
-        ).exists():
+        try:
+            authorized_dioceses = authorize_diocese_chairman(user=user)
+        except PermissionDenied:
+            authorized_dioceses = ()
+        if diocese.pk not in authorized_dioceses:
             raise PermissionDenied(
-                "An active Diocesan Chairman assignment is required."
+                "An active Diocesan Commander appointment is required."
+            )
+        return True
+
+    if application.stage == MembershipApplication.Stage.DIOCESE_REVIEW:
+        try:
+            authorized_dioceses = authorize_diocese_chairman(user=user)
+        except PermissionDenied:
+            authorized_dioceses = ()
+        if parish.deanery.diocese_id not in authorized_dioceses:
+            raise PermissionDenied(
+                "An active Diocesan Commander appointment is required to "
+                "review this application."
             )
         return True
 

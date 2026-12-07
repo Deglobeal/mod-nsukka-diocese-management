@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ event.name }} | Attendance{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}?v=responsive98-1">{% endblock %}
 {% block content %}
 <section class="attendance-shell">
     <a class="attendance-back" href="{% url 'attendance:dashboard' %}">← Attendance Management</a>

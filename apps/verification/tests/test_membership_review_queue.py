@@ -2,7 +2,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from apps.accounts.models import OfficeAssignment
-from apps.members.models import Member
+from apps.identity_cards.models import OfficeAppointment, ReservedOffice
+from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
 from apps.verification.selectors.membership_review_queue import (
@@ -131,6 +132,34 @@ class MembershipReviewQueueSelectorTests(TestCase):
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=cls.diocese,
         )
+        commander_member = Member.objects.create(
+            first_name="Diocesan",
+            last_name="Commander",
+            parish=cls.parish_a1,
+            status=Member.Status.ACTIVE,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=ReservedOffice.objects.get(
+                diocese=cls.diocese,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+            ),
+            member=commander_member,
+        )
+        MemberAccount.objects.create(
+            user=cls.diocese_admin,
+            member=commander_member,
+            linked_by=cls.diocese_admin,
+        )
+
+        cls.assignment_only_diocese_admin = User.objects.create_user(
+            username="queue_assignment_only_diocese_admin",
+            password="test-only-password",
+        )
+        OfficeAssignment.objects.create(
+            user=cls.assignment_only_diocese_admin,
+            role=OfficeAssignment.Role.DIOCESE_ADMIN,
+            diocese=cls.diocese,
+        )
 
         cls.inactive_admin = User.objects.create_user(
             username="queue_inactive_admin",
@@ -175,6 +204,12 @@ class MembershipReviewQueueSelectorTests(TestCase):
                 self.diocese_application.pk,
                 self.other_diocese_application.pk,
             },
+        )
+
+    def test_diocese_assignment_without_commander_appointment_sees_nothing(self):
+        self.assertEqual(
+            self.application_ids(self.assignment_only_diocese_admin),
+            set(),
         )
 
     def test_inactive_assignment_receives_no_applications(self):

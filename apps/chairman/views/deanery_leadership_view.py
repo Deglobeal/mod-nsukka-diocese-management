@@ -4,9 +4,13 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.models import OfficeAssignment
+from apps.accounts.services.office_authorization import (
+    get_active_diocesan_commander_appointments,
+)
 from apps.identity_cards.models import OfficeAppointment, ReservedOffice
 from apps.chairman.services.deanery_chairman_appointment import (
     appoint_deanery_chairman,
@@ -25,17 +29,13 @@ from apps.identity_cards.services.office_appointment import appoint_reserved_off
 @login_required
 @require_http_methods(["GET", "POST"])
 def manage_deanery_chairmen(request):
-    current_chairman_offices = OfficeAppointment.objects.filter(
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-        reserved_office__is_active=True,
-        ended_at__isnull=True,
-        member__status=Member.Status.ACTIVE,
-        member__account_link__user=request.user,
-        member__account_link__is_active=True,
-    ).select_related("reserved_office")
+    current_chairman_offices = (
+        get_active_diocesan_commander_appointments(user=request.user)
+        .select_related("reserved_office")
+    )
     if not current_chairman_offices.exists():
         raise PermissionDenied(
-            "Only the currently appointed Diocesan Chairman can manage Deanery leadership."
+            "Only the currently appointed Diocesan Commander can manage Deanery leadership."
         )
 
     diocese_ids = tuple(
@@ -52,7 +52,7 @@ def manage_deanery_chairmen(request):
     available_offices = ReservedOffice.objects.filter(
         diocese_id__in=diocese_ids,
         is_active=True,
-    ).exclude(office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN).order_by("name")
+    ).exclude(office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER).order_by("name")
     office_diocese_scope = Q(parish__deanery__diocese_id__in=diocese_ids) | Q(
         deanery__diocese_id__in=diocese_ids
     )
@@ -67,7 +67,12 @@ def manage_deanery_chairmen(request):
         office_diocese_scope |= Q(pk__in=unassigned_approved_members)
     has_current_diocesan_office = OfficeAppointment.objects.filter(
         member_id=OuterRef("pk"),
+        reserved_office__is_active=True,
+        appointed_at__lte=timezone.now(),
         ended_at__isnull=True,
+    ).filter(
+        Q(expires_at__isnull=True)
+        | Q(expires_at__gt=timezone.now())
     )
     office_candidates = (
         Member.objects.filter(
@@ -113,7 +118,7 @@ def manage_deanery_chairmen(request):
                     f"{appointment.reserved_office.name} appointment for "
                     f"{appointment.member.full_name} ended. Their permanent personal ID is active again.",
                 )
-                if appointment.reserved_office.office_type == ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN:
+                if appointment.reserved_office.office_type == ReservedOffice.OfficeType.DIOCESAN_COMMANDER:
                     return render(
                         request,
                         "identity_cards/office_appointment_ended.html",
@@ -139,7 +144,7 @@ def manage_deanery_chairmen(request):
             elif request.POST.get("action") == "end_diocesan_appointment":
                 error_message = "Choose a valid office appointment and provide its end reason."
             else:
-                error_message = "Choose an active member with a linked account."
+                error_message = "Choose an eligible active member."
         except ValidationError as error:
             if request.POST.get("action") == "appoint_diocesan_office":
                 office_error = "; ".join(error.messages)
@@ -149,7 +154,7 @@ def manage_deanery_chairmen(request):
             messages.success(
                 request,
                 f"{assignment.user.member_account.member.full_name} was appointed "
-                f"Deanery Chairman for {selected.name}.",
+                f"Deanery Commander for {selected.name}.",
             )
             return redirect(f"{reverse('chairman:deanery-leadership')}?deanery={selected.pk}")
 

@@ -69,8 +69,8 @@
 
 <section class="review-panel" aria-labelledby="deanery-appointment-title">
     <header class="review-panel__heading">
-        <h2 id="deanery-appointment-title">Appoint a Deanery Chairman</h2>
-        <p>The appointee must be an active member of the selected Deanery with an active linked account. The appointment grants access to that Deanery dashboard.</p>
+        <h2 id="deanery-appointment-title">Appoint a Deanery Commander</h2>
+        <p>The appointee must be an active member of the selected Deanery. If they do not have an active linked login, this appointment workflow provisions a disabled account and sends a one-time setup link. Access begins only after the appointee activates it.</p>
     </header>
 
     {% if form_error %}<p class="review-message error" role="alert">{{ form_error }}</p>{% endif %}
@@ -105,8 +105,8 @@
                 <label for="reason">Appointment reason or handover note</label>
                 <textarea id="reason" name="reason" rows="3" maxlength="2000"></textarea>
             </div>
-            <button type="submit" {% if not eligible_members %}disabled{% endif %}>Appoint Deanery Chairman</button>
-            {% if not eligible_members %}<p>No eligible member with a linked account is available in {{ selected_deanery.name }}.</p>{% endif %}
+            <button type="submit" {% if not eligible_members %}disabled{% endif %}>Appoint Deanery Commander</button>
+            {% if not eligible_members %}<p>No eligible active member is available in {{ selected_deanery.name }}.</p>{% endif %}
         </form>
     {% endif %}
 </section>
@@ -129,7 +129,7 @@
                         <td>{{ appointment.assigned_at|date:"d M Y, H:i" }}</td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="5">No Deanery Chairman appointments have been recorded.</td></tr>
+                    <tr><td colspan="5">No Deanery Commander appointments have been recorded.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

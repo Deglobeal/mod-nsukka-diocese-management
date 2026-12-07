@@ -3,7 +3,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 20px;
-    padding: 18px clamp(20px, 5vw, 72px);
+    padding: 18px 0;
     border-bottom: 1px solid #e5e2d9;
     background: #fffdf8;
 }
@@ -29,8 +29,8 @@
 }
 
 .public-events-main {
-    width: min(1160px, calc(100% - 40px));
-    margin: 0 auto;
+    width: 100%;
+    margin: 0;
     padding: clamp(36px, 6vw, 76px) 0;
 }
 
@@ -179,7 +179,7 @@
 }
 
 .public-event-detail {
-    max-width: 900px;
+    max-width: none;
 }
 
 .public-event-detail__summary {

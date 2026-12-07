@@ -3,6 +3,7 @@ from django.db.models import Q
 from django.shortcuts import render
 
 from apps.identity_cards.models import MembershipIdentity
+from apps.audit.models import AuditEvent
 from apps.verification.models import MembershipApplication
 from apps.identity_cards.views.membership_card_dashboard_view import (
     _get_diocese_assignment,
@@ -48,5 +49,12 @@ def membership_identity_records(request):
             "diocese": diocese,
             "identities": identities,
             "identity_count": identities.count(),
+            "identity_history": AuditEvent.objects.filter(
+                diocese=diocese,
+                action__in=(
+                    AuditEvent.Action.OFFICIAL_IDENTITY_ACTIVATED,
+                    AuditEvent.Action.OFFICIAL_IDENTITY_RESTORED,
+                ),
+            ).select_related("actor")[:250],
         },
     )

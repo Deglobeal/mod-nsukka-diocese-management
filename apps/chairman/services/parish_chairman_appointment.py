@@ -14,7 +14,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment, ParishChairmanAccountSetup
-from apps.identity_cards.models import OfficeAppointment, ReservedOffice
+from apps.accounts.services.office_authorization import (
+    authorize_diocese_chairman,
+    get_active_diocesan_commander_appointments,
+)
 from apps.members.models import Member, MemberAccount, MemberProfile
 from apps.organizations.models import Parish
 from apps.verification.models import (
@@ -41,7 +44,7 @@ def _account_email(member):
         email = (profile.email or "").strip() if profile else ""
     if not email:
         raise ValidationError(
-            "An approved email address is required to create the Chairman's login."
+            "An approved email address is required to create the Commander's login."
         )
     return email
 
@@ -127,7 +130,7 @@ def parish_chairman_setup_token(setup):
 
 def parish_chairman_appointment_email_context(*, assignment, expires_at):
     if not assignment.is_active:
-        raise ValidationError("The Parish Chairman appointment is no longer active.")
+        raise ValidationError("The Parish Commander appointment is no longer active.")
 
     account = assignment.user.member_account
     deanery_role = assignment.role == OfficeAssignment.Role.DEANERY_ADMIN
@@ -135,7 +138,7 @@ def parish_chairman_appointment_email_context(*, assignment, expires_at):
         "applicant_name": account.member.full_name,
         "parish_name": assignment.parish.name if assignment.parish_id else "",
         "deanery_name": assignment.deanery.name if deanery_role else "",
-        "office_title": "Deanery Chairman" if deanery_role else "Parish Chairman",
+        "office_title": "Deanery Commander" if deanery_role else "Parish Commander",
         "office_location": assignment.deanery.name if deanery_role else assignment.parish.name,
         "account_setup_required": not (
             assignment.user.is_active and account.is_active
@@ -151,12 +154,12 @@ def parish_chairman_appointment_email_context(*, assignment, expires_at):
         setup = assignment.user.parish_chairman_account_setup
     except ObjectDoesNotExist:
         raise ValidationError(
-            "The Parish Chairman account setup record is unavailable."
+            "The Parish Commander account setup record is unavailable."
         )
 
     if not setup.is_pending:
         raise ValidationError(
-            "The Parish Chairman account setup link is no longer valid."
+            "The Parish Commander account setup link is no longer valid."
         )
     raw_token = parish_chairman_setup_token(setup)
     if not hmac.compare_digest(
@@ -164,7 +167,7 @@ def parish_chairman_appointment_email_context(*, assignment, expires_at):
         hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
     ):
         raise ValidationError(
-            "The Parish Chairman account setup link is unavailable."
+            "The Parish Commander account setup link is unavailable."
         )
     context.update({
         "account_setup_required": True,
@@ -181,13 +184,6 @@ def appoint_parish_chairman(
     *, actor, parish_id, member_id, establishment_id=None
 ):
     """Appoint an active parish member and provision a secure login if needed."""
-    if not (
-        actor
-        and getattr(actor, "is_authenticated", False)
-        and getattr(actor, "is_active", False)
-    ):
-        raise PermissionDenied("An active authenticated account is required.")
-
     try:
         parish = Parish.objects.select_for_update().select_related(
             "deanery__diocese"
@@ -195,20 +191,18 @@ def appoint_parish_chairman(
     except Parish.DoesNotExist as error:
         raise ValidationError("Select an active Parish in your Diocese.") from error
 
-    chairman = OfficeAppointment.objects.select_for_update().filter(
-        reserved_office__diocese_id=parish.deanery.diocese_id,
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-        reserved_office__is_active=True,
-        ended_at__isnull=True,
-        member__status=Member.Status.ACTIVE,
-        member__account_link__user=actor,
-        member__account_link__is_active=True,
-    ).filter(
-        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
-    ).first()
-    if chairman is None:
+    authorized_dioceses = authorize_diocese_chairman(user=actor)
+    commander_appointment = (
+        get_active_diocesan_commander_appointments(user=actor)
+        .filter(reserved_office__diocese_id=parish.deanery.diocese_id)
+        .select_for_update(of=("self",))
+        .first()
+        if parish.deanery.diocese_id in authorized_dioceses
+        else None
+    )
+    if commander_appointment is None:
         raise PermissionDenied(
-            "Only the currently appointed Diocesan Chairman can appoint Parish Chairmen."
+            "Only the currently appointed Diocesan Commander can appoint Parish Commanders."
         )
 
     pending_establishment = ParishLeadershipEstablishment.objects.select_for_update().filter(
@@ -220,7 +214,7 @@ def appoint_parish_chairman(
     ).first()
     if establishment_id is None and pending_establishment is not None:
         raise ValidationError(
-            "A first Parish Chairman establishment is awaiting Diocese review."
+            "A first Parish Commander establishment is awaiting Diocese review."
         )
     if establishment_id is not None:
         establishment = ParishLeadershipEstablishment.objects.select_for_update().filter(
@@ -267,7 +261,7 @@ def appoint_parish_chairman(
         user = get_user_model().objects.select_for_update().get(pk=account.user_id)
         if user.is_staff or user.is_superuser:
             raise ValidationError(
-                "An administrative account cannot be appointed Parish Chairman."
+                "An administrative account cannot be appointed Parish Commander."
             )
         if account.is_active != user.is_active:
             raise ValidationError(
@@ -303,11 +297,11 @@ def appoint_parish_chairman(
         None,
     )
     if current_for_member and account.is_active and user.is_active:
-        raise ValidationError("This member is already the current Parish Chairman.")
+        raise ValidationError("This member is already the current Parish Commander.")
 
     if establishment_id is not None and assignments:
         raise ValidationError(
-            "The Parish or applicant already has an active Parish Chairman appointment."
+            "The Parish or applicant already has an active Parish Commander appointment."
         )
 
     for assignment in assignments:

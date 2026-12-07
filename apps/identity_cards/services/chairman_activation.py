@@ -1,4 +1,4 @@
-"""Secure account provisioning and acceptance for an existing Chairman appointment."""
+"""Secure account provisioning and acceptance for an existing Commander appointment."""
 
 import hashlib
 import hmac
@@ -38,7 +38,7 @@ from apps.notifications.services.whatsapp_consent import has_current_whatsapp_co
 from apps.verification.models import MembershipApplication
 
 
-OFFICE_IDENTIFIER = "MODCHAIRMAN/036/00002"
+OFFICE_IDENTIFIER = "MODCOMMANDER/036/000001"
 ACTIVATION_WINDOW = timedelta(hours=48)
 TRANSITION_WINDOW = timedelta(hours=72)
 ATTEMPT_WINDOW = timedelta(minutes=15)
@@ -55,7 +55,7 @@ def token_digest(raw_token):
 def activation_token_for(activation):
     """Derive a retry-stable token without persisting its raw value."""
     if not activation.pk or not activation.created_at:
-        raise ValueError("A persisted Chairman activation is required.")
+        raise ValueError("A persisted Commander activation is required.")
     material = (
         f"chairman-activation-v1:{activation.pk}:"
         f"{activation.created_at.isoformat()}"
@@ -163,7 +163,7 @@ def _ensure_linked_user(*, member, application, actor):
         user = User.objects.select_for_update().get(pk=account.user_id)
         if user.is_staff or user.is_superuser:
             raise ValidationError(
-                "The linked account has administrative privileges and cannot be used for Chairman activation."
+                "The linked account has administrative privileges and cannot be used for Commander activation."
             )
         return user, account, False
 
@@ -201,7 +201,7 @@ def chairman_activation_email_context(activation, *, expires_at=None):
         or appointment.member.status != Member.Status.ACTIVE
         or not appointment.reserved_office.is_active
     ):
-        raise ValidationError("This Chairman activation is no longer eligible for delivery.")
+        raise ValidationError("This Commander activation is no longer eligible for delivery.")
     base_url = _activation_base_url()
     expires_at = expires_at or activation.expires_at or (
         timezone.now() + ACTIVATION_WINDOW
@@ -223,7 +223,7 @@ def _activation_message(*, member, identity, office):
     return (
         "M.O.D. NSUKKA DIOCESE\n\n"
         f"Dear {member.full_name},\n\n"
-        "You have been appointed Diocesan Chairman of the Man of Order and "
+        "You have been appointed Diocesan Commander of the Man of Order and "
         "Discipline Movement of Nigeria.\n\n"
         f"Personal Membership ID: {identity.official_membership_id}\n"
         f"Reserved office: {office.official_identifier}\n\n"
@@ -282,7 +282,7 @@ def _dispatch_activation_email(notification_id):
         )
     except Exception as error:
         logger.error(
-            "Chairman activation outbox dispatch failed notification_id=%s error=%s",
+            "Commander activation outbox dispatch failed notification_id=%s error=%s",
             notification_id,
             type(error).__name__,
         )
@@ -297,7 +297,7 @@ def _queue_email(*, activation, application, member, identity, office, recipient
             "chairman_activation": activation,
             "kind": EmailNotification.Kind.CHAIRMAN_ACTIVATION,
             "recipient_email": recipient,
-            "subject": "Activate your official Diocesan Chairman account",
+            "subject": "Activate your official Diocesan Commander account",
             "template_context": {
                 "applicant_name": member.full_name,
                 "membership_id": identity.official_membership_id,
@@ -442,18 +442,18 @@ def issue_chairman_activation(*, appointment_id, actor):
             .get(pk=appointment_id)
         )
     except OfficeAppointment.DoesNotExist as error:
-        raise ValidationError("The Chairman appointment could not be found.") from error
+        raise ValidationError("The Commander appointment could not be found.") from error
     office = appointment.reserved_office
     if (
         office.official_identifier != OFFICE_IDENTIFIER
-        or office.office_type != ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN
+        or office.office_type != ReservedOffice.OfficeType.DIOCESAN_COMMANDER
         or not office.is_active
-        or appointment.ended_at is not None
+        or not appointment.is_current
         or appointment.member.status != Member.Status.ACTIVE
     ):
-        raise ValidationError("This is not a current, eligible first Chairman appointment.")
+        raise ValidationError("This is not a current, eligible first Commander appointment.")
     if ChairmanActivation.objects.filter(appointment=appointment, accepted_at__isnull=False).exists():
-        raise ValidationError("The Chairman appointment has already been activated.")
+        raise ValidationError("The Commander appointment has already been activated.")
     existing = ChairmanActivation.objects.select_for_update().filter(
         appointment=appointment,
         accepted_at__isnull=True,
@@ -506,7 +506,7 @@ def issue_chairman_activation(*, appointment_id, actor):
     recipient_phone = (application.phone_number or (profile.phone_number if profile else "") or "").strip()
     if not recipient_email:
         raise ValidationError(
-            "A verified email address is required to send the Chairman activation link."
+            "A verified email address is required to send the Commander activation link."
         )
     validate_email(recipient_email)
     if ChairmanActivation.objects.filter(
@@ -611,20 +611,20 @@ def retry_chairman_activation_email(*, appointment_id, activation_id, actor):
             .get(pk=activation_id, appointment_id=appointment_id)
         )
     except (ChairmanActivation.DoesNotExist, TypeError, ValueError) as error:
-        raise ValidationError("The Chairman activation could not be found.") from error
+        raise ValidationError("The Commander activation could not be found.") from error
     if (
         not activation.is_pending
         or activation.is_expired
         or activation.notification_sent_at is not None
         or activation.user.is_active
-        or activation.appointment.ended_at is not None
+        or not activation.appointment.is_current
         or activation.appointment.member.status != Member.Status.ACTIVE
         or not activation.appointment.reserved_office.is_active
         or activation.appointment.reserved_office.official_identifier != OFFICE_IDENTIFIER
         or activation.appointment.reserved_office.office_type
-        != ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN
+        != ReservedOffice.OfficeType.DIOCESAN_COMMANDER
     ):
-        raise ValidationError("This Chairman activation is no longer eligible for retry.")
+        raise ValidationError("This Commander activation is no longer eligible for retry.")
     try:
         notification = EmailNotification.objects.select_for_update().get(
             chairman_activation=activation,
@@ -824,7 +824,7 @@ def start_transition_on_dashboard_login(*, user):
         ("review-overview", "Review the Diocese overview", "Check membership totals and current Diocese-wide status."),
         ("review-applications", "Review pending Diocese applications", "Open the membership queue and understand the current decisions awaiting review."),
         ("review-organizations", "Review Deaneries and Parishes", "Confirm the organizational directory and existing structure."),
-        ("review-authority", "Review officeholder appointment authority", "The Chairman manages subsequent officeholder appointments through the approved appointment workflow."),
+        ("review-authority", "Review officeholder appointment authority", "The Commander manages subsequent officeholder appointments through the approved appointment workflow."),
     )
     for key, title, description in transition_tasks:
         ChairmanTransitionTask.objects.get_or_create(

@@ -1,12 +1,12 @@
 # Diocesan events
 
-Official event records are managed from the Chairman workspace. Management
-requests require an active Diocesan Chairman appointment, an active member
+Official event records are managed from the Commander workspace. Management
+requests require an active Diocesan Commander appointment, an active member
 account, and the matching active diocesan assignment. A username, staff flag,
 or superuser status alone does not grant event access.
 
 Event posters and gallery images use the existing private media storage. They
-are served through event-specific views that check the current Chairman
+are served through event-specific views that check the current Commander
 authorization or public publication status; they do not have public storage
 URLs.
 

@@ -74,7 +74,7 @@ class MembershipCardDashboardTests(TestCase):
         cls.chairman_appointment = OfficeAppointment.objects.create(
             reserved_office=ReservedOffice.objects.get(
                 diocese=cls.diocese,
-                office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
             ),
             member=cls.chairman_member,
             appointed_by=cls.diocese_admin,
@@ -176,6 +176,8 @@ class MembershipCardDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["eligible_member_count"], 1)
         self.assertEqual(response.context["issued_card_count"], 1)
+        self.assertEqual(response.context["member_record_count"], 1)
+        self.assertEqual(len(response.context["registered_members"]), 1)
         self.assertContains(response, "Ada Okafor")
         self.assertContains(response, "Chika Foreign")
         self.assertContains(response, "MOD-OTHER-0001")
@@ -272,7 +274,13 @@ class MembershipCardDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         dashboard = self.client.get(self.dashboard_url)
-        self.assertContains(dashboard, "Superseded card")
+        self.assertContains(dashboard, "This card has been superseded")
+        self.assertEqual(dashboard.context["member_record_count"], 1)
+        self.assertEqual(len(dashboard.context["registered_members"]), 1)
+        self.assertEqual(len(dashboard.context["registered_members"][0].card_history), 2)
+        self.assertEqual(dashboard.context["issued_card_count"], 2)
+        self.assertNotContains(dashboard, f'card-reason-{old_card.pk}')
+        self.assertContains(dashboard, f'card-reason-{current_card.pk}')
         self.assertEqual(MembershipCard.objects.filter(member=self.foreign_member).count(), 2)
         self.assertEqual(
             MembershipCard.objects.filter(

@@ -150,8 +150,8 @@ def _build_letter_pdf(application, *, kind):
     chaplain = get_verified_parish_chaplain(application.parish) if application.parish_id and not is_society else None
     story.extend([_metadata_table(application, styles, society_letter=is_society), Spacer(1, 3 * mm)])
     story.extend([
-        _body("To: The Diocesan Chairman, M.O.D. Nsukka Diocese", styles),
-        _body(f"Through: The Deanery Chairman, {deanery or '____________________________'}", styles),
+        _body("To: The Diocesan Commander, M.O.D. Nsukka Diocese", styles),
+        _body(f"Through: The Deanery Commander, {deanery or '____________________________'}", styles),
         _body("Subject: " + ("Recommendation of Membership Applicant" if is_society else "Verification and Recommendation of Membership Applicant"), styles),
         Spacer(1, 2 * mm), _body("Dear Sir,", styles),
     ])

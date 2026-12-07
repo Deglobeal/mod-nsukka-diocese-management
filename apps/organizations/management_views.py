@@ -149,7 +149,7 @@ def organization_management(request):
     if request.method == "POST":
         raise PermissionDenied(
             "Diocese creation is not available. Deaneries, Parishes, and "
-            "Stations must be created from the authorized Diocesan Chairman "
+            "Stations must be created from the authorized Diocesan Commander "
             "Command Dashboard."
         )
 

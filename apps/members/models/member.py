@@ -10,6 +10,7 @@ class Member(models.Model):
         TRANSFERRED = "transferred", "Transferred"
         DECEASED = "deceased", "Deceased"
         RETIRED = "retired", "Retired"
+        REVOKED = "revoked", "Revoked"
 
     first_name = models.CharField(max_length=100)
     middle_name = models.CharField(max_length=100, blank=True, default="")

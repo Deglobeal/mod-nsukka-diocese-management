@@ -12,6 +12,7 @@ from apps.accounts.models import ParishChairmanAccountSetup
 from apps.chairman.services.parish_chairman_appointment import (
     accept_parish_chairman_account_setup,
 )
+from apps.accounts.models import OfficeAssignment
 
 
 def _get_setup(raw_token):
@@ -48,17 +49,27 @@ def parish_chairman_account_setup(request, token):
         )
 
     user = setup.user
+    office_title = (
+        "Deanery Commander"
+        if setup.assignment.role == OfficeAssignment.Role.DEANERY_ADMIN
+        else "Parish Commander"
+    )
     if request.method == "GET":
         return render(
             request,
             "accounts/parish_chairman_account_setup.html",
             {
                 "setup": setup,
-                "form": ParishChairmanAccountSetupForm(user=user),
+                "office_title": office_title,
+                "form": ParishChairmanAccountSetupForm(
+                    user=user, office_title=office_title
+                ),
             },
         )
 
-    form = ParishChairmanAccountSetupForm(request.POST, user=user)
+    form = ParishChairmanAccountSetupForm(
+        request.POST, user=user, office_title=office_title
+    )
     if form.is_valid():
         try:
             accept_parish_chairman_account_setup(
@@ -72,12 +83,16 @@ def parish_chairman_account_setup(request, token):
         else:
             messages.success(
                 request,
-                "Your Parish Chairman appointment is accepted. Your login is active.",
+                f"Your {office_title} appointment is accepted. Your login is active.",
             )
             return redirect("accounts:login")
 
     return render(
         request,
         "accounts/parish_chairman_account_setup.html",
-        {"setup": _get_setup(token), "form": form},
+        {
+            "setup": _get_setup(token),
+            "office_title": office_title,
+            "form": form,
+        },
     )

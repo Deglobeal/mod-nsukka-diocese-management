@@ -16,7 +16,7 @@ or open and close windows.
 2. Select a system or locally defined event type, organization scope, date,
    venue and attendance options.
 3. Optionally link a public, published or completed Diocesan Event. This link
-   does not grant permission to create or edit Chairman events.
+   does not grant permission to create or edit Commander events.
 4. Add sessions, register members from the event's organizational scope, and
    assign officers. Open the event before accepting check-ins.
 

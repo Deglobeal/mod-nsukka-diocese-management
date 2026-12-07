@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import MembershipCard, MembershipIdentity, OfficeAppointment, ReservedOffice
+from apps.identity_cards.services.membership_card_issuance import update_membership_card_status
 from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
@@ -45,7 +46,7 @@ class MembershipQRDownloadAPITests(TestCase):
         OfficeAppointment.objects.create(
             reserved_office=ReservedOffice.objects.get(
                 diocese=cls.diocese,
-                office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
             ),
             member=cls.chairman,
             appointed_by=cls.admin,
@@ -190,8 +191,12 @@ class MembershipQRDownloadAPITests(TestCase):
 
     @override_settings(PUBLIC_BASE_URL="https://mod.example")
     def test_inactive_card_cannot_be_downloaded(self):
-        self.card.status = MembershipCard.Status.SUSPENDED
-        self.card.save(update_fields=("status",))
+        update_membership_card_status(
+            card_id=self.card.pk,
+            issuer=self.admin,
+            status=MembershipCard.Status.SUSPENDED,
+            reason="Temporary card hold",
+        )
         self.client.force_authenticate(user=self.admin)
 
         response = self.client.get(self.url)

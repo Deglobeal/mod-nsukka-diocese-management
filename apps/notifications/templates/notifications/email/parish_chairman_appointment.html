@@ -1,16 +1,16 @@
 {% extends "notifications/email/base.html" %}
-{% block title %}{{ office_title|default:"Parish Chairman" }} appointment | M.O.D. Nsukka Diocese{% endblock %}
+{% block title %}{{ office_title|default:"Parish Commander" }} appointment | M.O.D. Nsukka Diocese{% endblock %}
 {% block content %}
 <div style="display:inline-block;padding:6px 10px;background:{{ institutional.colors.ivory }};color:{{ institutional.colors.green }};font-size:11px;font-weight:bold;letter-spacing:.5px;">OFFICIAL APPOINTMENT</div>
-<h1 style="margin:16px 0;color:{{ email_green }};font-size:20.125px;line-height:1.3;">{{ office_title|default:"Parish Chairman" }} Appointment</h1>
+<h1 style="margin:16px 0;color:{{ email_green }};font-size:20.125px;line-height:1.3;">{{ office_title|default:"Parish Commander" }} Appointment</h1>
 <p style="font-size:13.125px;line-height:1.7;">Dear {{ applicant_name }},</p>
-<p style="font-size:13.125px;line-height:1.7;">You have been appointed {{ office_title|default:"Parish Chairman" }} for <strong>{{ office_location|default:parish_name }}</strong> in M.O.D. Nsukka Diocese.</p>
+<p style="font-size:13.125px;line-height:1.7;">You have been appointed {{ office_title|default:"Parish Commander" }} for <strong>{{ office_location|default:parish_name }}</strong> in M.O.D. Nsukka Diocese.</p>
 {% if membership_id %}<p style="font-size:12.25px;line-height:1.7;">Official Membership ID: <strong>{{ membership_id }}</strong></p>{% endif %}
 {% if account_setup_required %}
 <p style="font-size:13.125px;line-height:1.7;">Use the secure, one-time link below to activate your official account and set your password. The link expires {{ expires_at }}.</p>
 <p style="margin:24px 0;"><a href="{{ setup_url }}" style="display:inline-block;padding:12px 18px;background:{{ email_green }};color:#ffffff;text-decoration:none;font-weight:bold;border-radius:4px;">Activate your account</a></p>
 {% else %}
-<p style="font-size:13.125px;line-height:1.7;">Your account is active. Sign in with your existing account to access your Chairman responsibilities.</p>
+<p style="font-size:13.125px;line-height:1.7;">Your account is active. Sign in with your existing account to access your Commander responsibilities.</p>
 {% endif %}
 <p style="font-size:12.25px;line-height:1.7;">If you were not expecting this appointment, contact the Diocese.</p>
 {% endblock %}

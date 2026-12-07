@@ -11,7 +11,7 @@
 9. Recognition and promotion approval workflows.
 10. Backup, restore, incident response, and data retention requirements.
 
-## Chairman succession — deferred
+## Commander succession — deferred
 
 The 48-hour activation and 72-hour onboarding/succession rules are requirements
 for a later stage. Stage 1 does not implement activation deadlines, successor

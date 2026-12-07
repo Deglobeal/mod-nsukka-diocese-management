@@ -13,10 +13,10 @@ class EmailNotification(models.Model):
         DIOCESE_APPROVED = "diocese_approved", "Diocese approved"
         DIOCESE_REJECTED = "diocese_rejected", "Diocese rejected"
         ADDITIONAL_INFORMATION = "additional_information_required", "Additional information required"
-        CHAIRMAN_ACTIVATION = "chairman_activation", "Chairman account activation"
+        CHAIRMAN_ACTIVATION = "chairman_activation", "Commander account activation"
         PARISH_CHAIRMAN_APPOINTMENT = (
             "parish_chairman_appointment",
-            "Parish Chairman appointment",
+            "Parish Commander appointment",
         )
         ACCOUNT_SECURITY = "account_security", "Account security"
 

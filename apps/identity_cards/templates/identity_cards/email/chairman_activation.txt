@@ -2,7 +2,7 @@ M.O.D. NSUKKA DIOCESE
 
 Dear {{ applicant_name }},
 
-You have been appointed Diocesan Chairman of the Man of Order and Discipline Movement of Nigeria, Nsukka Diocese. This message is for activating your official Diocesan Chairman account.
+You have been appointed Diocesan Commander of the Man of Order and Discipline Movement of Nigeria, Nsukka Diocese. This message is for activating your official Diocesan Commander account.
 
 Personal Membership ID: {{ membership_id }}
 Reserved office: {{ reserved_office }}

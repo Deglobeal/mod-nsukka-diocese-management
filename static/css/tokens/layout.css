@@ -5,9 +5,9 @@
     --content-width-narrow: 720px;
 
     /* Page layout */
-    --page-gutter: 1px;
-    --page-gutter-compact: 1px;
-    --page-content-width: 100%;
+    --page-gutter: 1%;
+    --page-gutter-compact: 1%;
+    --page-content-width: 98%;
 
     /* Structural dimensions */
     --header-height: 76px;

@@ -95,10 +95,34 @@ class ChairmanCommandDashboardTests(TestCase):
             username="command_non_staff_chairman",
             password="test-only-password",
         )
+        cls.commander_office = ReservedOffice.objects.filter(
+            diocese=cls.diocese,
+            office_type__in=(
+                ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+                "diocesan_chairman",
+            ),
+        ).first()
+        if cls.commander_office is None:
+            cls.commander_office = ReservedOffice.objects.create(
+                diocese=cls.diocese,
+                office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+                name="Diocesan Commander",
+                official_identifier="MODCOMMANDER/036/000001",
+            )
+        MemberAccount.objects.create(
+            user=cls.chairman,
+            member=cls.member,
+            linked_by=cls.chairman,
+        )
         OfficeAssignment.objects.create(
             user=cls.chairman,
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=cls.diocese,
+        )
+        cls.commander_appointment = OfficeAppointment.objects.create(
+            reserved_office=cls.commander_office,
+            member=cls.member,
+            appointed_by=cls.chairman,
         )
 
         cls.unassigned_staff = user_model.objects.create_user(
@@ -154,7 +178,7 @@ class ChairmanCommandDashboardTests(TestCase):
         response = self.client.get(reverse("chairman:dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Diocesan Chairman")
+        self.assertContains(response, "Diocesan Commander")
         self.assertContains(response, self.diocese.name)
 
     def test_dashboard_contains_real_counts_and_org_oversight(self):
@@ -184,7 +208,7 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertContains(response, "Applications awaiting final review")
         self.assertContains(
             response,
-            f'action="{reverse("chairman:dashboard")}#membership-applications"',
+            f'action="{reverse("chairman:dashboard")}"',
         )
         self.assertContains(
             response,
@@ -700,7 +724,7 @@ class ChairmanCommandDashboardTests(TestCase):
         response = self.client.get(reverse("chairman:dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'aria-label="Diocesan Chairman navigation"')
+        self.assertContains(response, 'aria-label="Diocesan Commander navigation"')
         self.assertContains(response, 'aria-label="Quick navigation"')
         self.assertContains(response, 'aria-label="Mobile quick navigation"')
         self.assertContains(response, 'aria-controls="chairman-nav"')
@@ -710,12 +734,15 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertEqual(
             [item["label"] for item in response.context["chairman_navigation"]],
             [
-                "Dashboard", "Management System", "Verification & Review",
+                "Dashboard", "Management System",
                 "Organization Management", "Report Analysis", "Attendance Management", "Card Management",
+                "Events Management",
                 "Notification", "Finance & Dues", "Settings", "Audit Logs",
                 "Help & Support", "Complaints & Reports",
             ],
         )
+        self.assertContains(response, "Events Dashboard")
+        self.assertContains(response, reverse("chairman:event-dashboard"))
         for label in (
             "Management System",
             "Global Membership Register",
@@ -730,18 +757,18 @@ class ChairmanCommandDashboardTests(TestCase):
             "Complaints &amp; Reports",
             "MOD NIGERIA",
             "NSUKKA DIOCESE",
-            "Membership Applications",
             "Deaneries",
             "Parishes",
             "Stations",
             "Deanery Leadership",
-            "Parish Chairmen",
+            "Parish Commanders",
             "Parish Chaplains",
             "Notifications",
             "Forms, records and membership cards",
         ):
             with self.subTest(label=label):
                 self.assertContains(response, label)
+        self.assertNotContains(response, "Parish Chairmen")
         self.assertContains(
             response,
             f'href="{reverse("chairman:notifications")}"',
@@ -758,12 +785,11 @@ class ChairmanCommandDashboardTests(TestCase):
         response = self.client.get(reverse("chairman:dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.context["can_manage_membership_cards"])
+        self.assertTrue(response.context["can_manage_membership_cards"])
         self.assertContains(response, "Welcome back, command_non_staff_chairman.")
         self.assertContains(response, "Pending applications")
         self.assertContains(response, str(response.context["pending_count"]))
         for route_name in (
-            "members:register",
             "chairman:members",
             "chairman:audit-history",
             "identity_cards_web:membership-identities",
@@ -771,34 +797,73 @@ class ChairmanCommandDashboardTests(TestCase):
         ):
             with self.subTest(route=route_name):
                 self.assertContains(response, f'href="{reverse(route_name)}')
-        self.assertContains(
-            response,
-            f'href="{reverse("chairman:dashboard")}#membership-applications"',
-        )
+        self.assertNotContains(response, 'href="/chairman/#membership-applications"')
         self.assertContains(
             response,
             f'href="{reverse("membership_review_dashboard:application_pdf", args=[self.application.pk])}"',
         )
-        self.assertNotContains(
+        self.assertContains(
             response,
             f'href="{reverse("identity_cards_web:dashboard")}"',
         )
 
+    def test_dashboard_has_no_generic_account_creation_or_duplicate_leadership_entry(self):
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.content.decode().count(
+                f'href="{reverse("chairman:parish-leadership")}"'
+            ),
+            1,
+        )
+        for route_name in (
+            "accounts:username-change",
+            "accounts:account-email-recovery",
+        ):
+            with self.subTest(settings_route=route_name):
+                self.assertEqual(
+                    response.content.decode().count(
+                        f'href="{reverse(route_name)}"'
+                    ),
+                    1,
+                )
+        for forbidden_path in (
+            "/admin/auth/user/add/",
+            "/accounts/parish-chairman/setup/",
+        ):
+            with self.subTest(path=forbidden_path):
+                self.assertNotContains(response, forbidden_path)
+        self.assertNotContains(response, "Create user account")
+        self.assertNotContains(response, "Create Commander account")
+        self.assertContains(response, "Deanery Leadership")
+        self.assertContains(response, "Parish Commanders")
+
+        user_count = get_user_model().objects.count()
+        user_model = get_user_model()
+        admin_add_url = reverse(
+            f"admin:{user_model._meta.app_label}_{user_model._meta.model_name}_add"
+        )
+        response = self.client.post(admin_add_url, {
+            user_model.USERNAME_FIELD: "commander-created-user",
+            "password1": "A-Strong-Password-901!",
+            "password2": "A-Strong-Password-901!",
+        })
+        self.assertIn(response.status_code, (302, 403))
+        self.assertEqual(get_user_model().objects.count(), user_count)
+
+        for route_name in (
+            "first_diocesan_chairman_appointment",
+            "chairman_activation_admin",
+        ):
+            with self.subTest(admin_route=route_name):
+                response = self.client.post(reverse(route_name), {})
+                self.assertIn(response.status_code, (302, 403))
+                self.assertEqual(get_user_model().objects.count(), user_count)
+
     def test_membership_card_navigation_requires_active_chairman_appointment(self):
-        MemberAccount.objects.create(
-            user=self.chairman,
-            member=self.member,
-            linked_by=self.chairman,
-        )
-        reserved_office = ReservedOffice.objects.get(
-            diocese=self.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-        )
-        OfficeAppointment.objects.create(
-            reserved_office=reserved_office,
-            member=self.member,
-            appointed_by=self.chairman,
-        )
         self.client.force_login(self.chairman)
 
         response = self.client.get(reverse("chairman:dashboard"))
@@ -810,6 +875,11 @@ class ChairmanCommandDashboardTests(TestCase):
             response,
             f'href="{reverse("identity_cards_web:dashboard")}"',
         )
+
+        self.commander_appointment.ended_at = timezone.now()
+        self.commander_appointment.save(update_fields=("ended_at",))
+        response = self.client.get(reverse("chairman:dashboard"))
+        self.assertEqual(response.status_code, 403)
 
     def test_dashboard_shows_recipient_scoped_unread_notification_badge(self):
         InAppNotification.objects.create(
@@ -827,6 +897,18 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["unread_notification_count"], 1)
         self.assertContains(response, 'aria-label="Notifications, 1 unread"')
+
+    def test_notifications_page_uses_commander_account_title(self):
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:notifications"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "Workflow updates addressed to your Commander account.",
+        )
+        self.assertNotContains(response, "your chairman account")
 
     def test_navigation_routes_render_independent_content_and_active_states(self):
         self.client.force_login(self.chairman)
@@ -848,22 +930,9 @@ class ChairmanCommandDashboardTests(TestCase):
                 self.assertContains(response, page_heading)
 
     def test_leadership_page_variants_share_the_complete_navigation(self):
-        MemberAccount.objects.create(
-            user=self.chairman,
-            member=self.member,
-            linked_by=self.chairman,
-        )
-        OfficeAppointment.objects.create(
-            reserved_office=ReservedOffice.objects.get(
-                diocese=self.diocese,
-                office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-            ),
-            member=self.member,
-            appointed_by=self.chairman,
-        )
         self.client.force_login(self.chairman)
         expected = [
-            "Dashboard", "Management System", "Verification & Review",
+            "Dashboard", "Management System",
             "Organization Management", "Report Analysis", "Attendance Management", "Card Management",
             "Events Management",
             "Notification", "Finance & Dues", "Settings", "Audit Logs",
@@ -1007,19 +1076,16 @@ class ChairmanCommandDashboardTests(TestCase):
 
         self.assertRedirects(
             response,
-            f"{reverse('chairman:dashboard')}#membership-applications",
+            reverse("chairman:dashboard"),
             fetch_redirect_response=False,
         )
         response = self.client.get(reverse("chairman:dashboard"))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "chairman/command_dashboard.html")
-        self.assertContains(response, "Diocesan Chairman")
+        self.assertContains(response, "Diocesan Commander")
         self.assertContains(response, "Applications awaiting final review")
         self.assertContains(response, "Chika Nwosu")
-        self.assertContains(
-            response,
-            'href="/chairman/#membership-applications"',
-        )
+        self.assertNotContains(response, 'href="/chairman/#membership-applications"')
         self.assertContains(
             response,
             'aria-label="Quick navigation"',
@@ -1036,7 +1102,7 @@ class ChairmanCommandDashboardTests(TestCase):
             response,
             reverse("chairman:station-create"),
         )
-        self.assertNotContains(response, "Parish Chairman Dashboard")
+        self.assertNotContains(response, "Parish Commander Dashboard")
 
     def test_chairman_queue_uses_existing_approval_workflow(self):
         self.client.force_login(self.chairman)
@@ -1055,7 +1121,7 @@ class ChairmanCommandDashboardTests(TestCase):
 
         self.assertRedirects(
             response,
-            f"{reverse('chairman:dashboard')}#membership-applications",
+            reverse("chairman:dashboard"),
             fetch_redirect_response=False,
         )
         self.application.refresh_from_db()
@@ -1095,7 +1161,7 @@ class ChairmanCommandDashboardTests(TestCase):
             response.redirect_chain,
             [
                 (
-                    f"{reverse('chairman:dashboard')}#membership-applications",
+                    reverse("chairman:dashboard"),
                     302,
                 )
             ],
@@ -1135,7 +1201,7 @@ class ChairmanCommandDashboardTests(TestCase):
 
         self.assertRedirects(
             response,
-            f"{reverse('chairman:dashboard')}#membership-applications",
+            reverse("chairman:dashboard"),
             fetch_redirect_response=False,
         )
 
@@ -1155,7 +1221,7 @@ class ChairmanCommandDashboardTests(TestCase):
             response,
             "chairman/membership_application_detail.html",
         )
-        self.assertContains(response, "Diocesan Chairman navigation")
+        self.assertContains(response, "Diocesan Commander navigation")
         self.assertContains(response, "Approval progress")
         self.assertContains(response, "Chika Nwosu")
         self.assertContains(
@@ -1197,7 +1263,7 @@ class ChairmanCommandDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_inactive_diocese_assignment_is_forbidden(self):
+    def test_current_appointment_preserves_access_without_active_assignment(self):
         assignment = OfficeAssignment.objects.get(user=self.chairman)
         assignment.is_active = False
         assignment.save(update_fields=["is_active"])
@@ -1205,7 +1271,18 @@ class ChairmanCommandDashboardTests(TestCase):
 
         response = self.client.get(reverse("chairman:dashboard"))
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["pending_count"], 1)
+        self.assertFalse(response.context["can_manage_membership_cards"])
+
+        review_response = self.client.post(
+            reverse("chairman:dashboard"),
+            {
+                "application_id": "invalid",
+                "decision": MembershipReview.Decision.APPROVED,
+            },
+        )
+        self.assertEqual(review_response.status_code, 302)
 
     def _create_audit_event(self, diocese, deanery, parish):
         return AuditEvent.objects.create(
@@ -1266,8 +1343,8 @@ class ChairmanCommandDashboardTests(TestCase):
             metadata={
                 "reason": "Appointment approved",
                 "member_id": 92,
-                "reserved_office_id": "MODCHAIRMAN/036/00002",
-                "new_active_identity": "MODCHAIRMAN/036/00002",
+                "reserved_office_id": "MODCOMMANDER/036/000001",
+                "new_active_identity": "MODCOMMANDER/036/000001",
                 "office_appointment_id": 731,
                 "permanent_membership_id": "MOD036/CTD001/CTP001/000001",
                 "previous_active_identity": "MOD036/CTD001/CTP001/000001",
@@ -1281,7 +1358,7 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertContains(response, "Office identity activated")
         self.assertContains(response, "Previous active identity:")
         self.assertContains(response, "New active identity:")
-        self.assertContains(response, "MODCHAIRMAN/036/00002")
+        self.assertContains(response, "MODCOMMANDER/036/000001")
         self.assertContains(response, "Appointment approved")
         self.assertNotContains(response, "Review level:")
         self.assertIn(event, response.context["recent_audit_activity"])
@@ -1327,7 +1404,7 @@ class ChairmanCommandDashboardTests(TestCase):
             content_type=ContentType.objects.get_for_model(OfficeAppointment),
             object_id=733,
             diocese=self.diocese,
-            metadata={"new_active_identity": "MODCHAIRMAN/036/00002"},
+            metadata={"new_active_identity": "MODCOMMANDER/036/000001"},
         )
         self.client.force_login(self.chairman)
 
@@ -1335,7 +1412,7 @@ class ChairmanCommandDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "New active identity:")
-        self.assertContains(response, "MODCHAIRMAN/036/00002")
+        self.assertContains(response, "MODCOMMANDER/036/000001")
 
     def test_inbox_is_limited_to_recipient_and_authorized_diocese(self):
         own = InAppNotification.objects.create(

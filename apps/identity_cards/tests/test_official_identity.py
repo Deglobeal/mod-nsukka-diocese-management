@@ -6,6 +6,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.audit.models import AuditEvent
+from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import (
     MembershipCard,
     MembershipCardStatusEvent,
@@ -20,6 +21,9 @@ from apps.identity_cards.services.office_appointment import (
 )
 from apps.identity_cards.services.official_identity import (
     resolve_active_official_identity,
+    resolve_active_office_identity,
+    resolve_card_identity,
+    resolve_permanent_membership_identity,
 )
 from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Deanery, Diocese, Parish
@@ -54,7 +58,7 @@ class OfficialIdentityResolutionTests(TestCase):
             cls.members.append(member)
         cls.chairman_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
-            office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         )
         cls.chaplain_office = ReservedOffice.objects.get(
             diocese=cls.diocese,
@@ -78,6 +82,67 @@ class OfficialIdentityResolutionTests(TestCase):
         self.assertEqual(resolved.official_membership_id, "MOD036/IR01/IR01/000001")
         self.assertEqual(resolved.permanent_membership_id, resolved.official_membership_id)
         self.assertFalse(resolved.is_office_identity)
+
+    def test_permanent_and_office_identity_resolvers_keep_distinct_purposes(self):
+        member = self.members[0]
+        permanent = resolve_permanent_membership_identity(member)
+        office_appointment = OfficeAppointment.objects.create(
+            reserved_office=self.chairman_office,
+            member=member,
+            appointed_by=self.admin,
+        )
+        office = resolve_active_office_identity(member)
+
+        self.assertEqual(permanent.official_membership_id, member.membership_identity.official_membership_id)
+        self.assertIsNone(permanent.appointment)
+        self.assertEqual(office.official_membership_id, self.chairman_office.official_identifier)
+        self.assertEqual(office.appointment, office_appointment)
+        self.assertEqual(resolve_active_official_identity(member), office)
+
+    def test_legacy_chairman_office_card_resolves_to_canonical_commander_id(self):
+        legacy_office = ReservedOffice.objects.bulk_create([
+            ReservedOffice(
+                diocese=self.diocese,
+                office_type="diocesan_chairman",
+                name="Diocesan Chairman",
+                official_identifier="MODCHAIRMAN/036/00002",
+            )
+        ])[0]
+        member = self.members[0]
+        OfficeAppointment.objects.create(
+            reserved_office=legacy_office,
+            member=member,
+            appointed_by=self.admin,
+        )
+        card = MembershipCard.objects.create(
+            member=member,
+            official_membership_id=legacy_office.official_identifier,
+            uniform_id=member.membership_identity.uniform_id,
+            issued_by=self.admin,
+        )
+
+        current_identity = resolve_active_office_identity(member)
+        card_identity = resolve_card_identity(card)
+
+        self.assertEqual(current_identity.official_membership_id, self.chairman_office.official_identifier)
+        self.assertEqual(current_identity.office_title, "Diocesan Commander")
+        self.assertTrue(card_identity.is_office_credential)
+        self.assertTrue(card_identity.identity_is_current)
+        self.assertEqual(card_identity.display_official_id, self.chairman_office.official_identifier)
+        self.assertEqual(card_identity.permanent_identity.official_membership_id, member.membership_identity.official_membership_id)
+
+    def test_future_appointment_does_not_replace_the_active_identity(self):
+        appointment = OfficeAppointment.objects.create(
+            reserved_office=self.chairman_office,
+            member=self.members[0],
+            appointed_at=timezone.now() + timedelta(days=1),
+        )
+
+        self.assertFalse(appointment.is_current)
+        self.assertEqual(
+            resolve_active_official_identity(self.members[0]).official_membership_id,
+            self.members[0].membership_identity.official_membership_id,
+        )
 
     def test_chairman_chaplain_and_patron_resolve_from_reserved_office_records(self):
         office_cases = (
@@ -257,6 +322,56 @@ class OfficialIdentityResolutionTests(TestCase):
         chairman_appointment.refresh_from_db()
         self.assertIsNone(chairman_appointment.ended_at)
 
+    def test_commander_appointment_uses_reserved_id_and_restores_permanent_id(self):
+        member = self.members[0]
+        permanent_id = member.membership_identity.official_membership_id
+        uniform_id = member.membership_identity.uniform_id
+
+        appointment = appoint_reserved_office(
+            actor=self.admin,
+            reserved_office_id=self.chairman_office.pk,
+            member_id=member.pk,
+        )
+        MemberAccount.objects.create(
+            user=self.chairman_user,
+            member=member,
+            linked_by=self.admin,
+        )
+        assignment = OfficeAssignment.objects.create(
+            user=self.chairman_user,
+            role=OfficeAssignment.Role.DIOCESE_ADMIN,
+            diocese=self.diocese,
+        )
+
+        resolved = resolve_active_official_identity(member)
+        self.assertEqual(
+            resolved.official_membership_id,
+            "MODCOMMANDER/036/000001",
+        )
+        self.assertEqual(resolved.permanent_membership_id, permanent_id)
+        self.assertEqual(resolved.uniform_id, uniform_id)
+        member.membership_identity.refresh_from_db()
+        self.assertEqual(
+            member.membership_identity.official_membership_id,
+            permanent_id,
+        )
+        self.assertEqual(
+            appointment.reserved_office.official_identifier,
+            "MODCOMMANDER/036/000001",
+        )
+
+        end_reserved_office_appointment(
+            actor=self.chairman_user,
+            appointment_id=appointment.pk,
+            reason="Term ended",
+        )
+
+        resolved = resolve_active_official_identity(member)
+        self.assertEqual(resolved.official_membership_id, permanent_id)
+        self.assertEqual(resolved.permanent_membership_id, permanent_id)
+        assignment.refresh_from_db()
+        self.assertFalse(assignment.is_active)
+
     def test_unappointed_user_cannot_end_an_office_appointment(self):
         appointment = OfficeAppointment.objects.create(
             reserved_office=self.chaplain_office,
@@ -296,3 +411,48 @@ class OfficialIdentityResolutionTests(TestCase):
         self.assertGreaterEqual(ended_count, 1)
         self.assertIsNotNone(appointment.ended_at)
         self.assertEqual(office_card.status, MembershipCard.Status.REVOKED)
+
+    def test_expiring_commander_restores_id_audits_transition_and_deactivates_assignment(self):
+        now = timezone.now()
+        member = self.members[4]
+        appointment = OfficeAppointment.objects.create(
+            reserved_office=self.chairman_office,
+            member=member,
+            appointed_by=self.admin,
+            appointed_at=now - timedelta(days=2),
+            expires_at=now - timedelta(days=1),
+        )
+        MemberAccount.objects.create(
+            user=self.chairman_user,
+            member=member,
+            linked_by=self.admin,
+        )
+        assignment = OfficeAssignment.objects.create(
+            user=self.chairman_user,
+            role=OfficeAssignment.Role.DIOCESE_ADMIN,
+            diocese=self.diocese,
+        )
+
+        expire_due_office_appointments(now=now)
+
+        appointment.refresh_from_db()
+        assignment.refresh_from_db()
+        member.membership_identity.refresh_from_db()
+        self.assertEqual(appointment.ended_at, appointment.expires_at)
+        self.assertFalse(assignment.is_active)
+        self.assertEqual(
+            resolve_active_official_identity(member).official_membership_id,
+            member.membership_identity.official_membership_id,
+        )
+        event = AuditEvent.objects.filter(
+            action=AuditEvent.Action.OFFICIAL_IDENTITY_RESTORED,
+            object_id=appointment.pk,
+        ).latest("created_at")
+        self.assertEqual(
+            event.metadata["previous_active_identity"],
+            "MODCOMMANDER/036/000001",
+        )
+        self.assertEqual(
+            event.metadata["new_active_identity"],
+            member.membership_identity.official_membership_id,
+        )

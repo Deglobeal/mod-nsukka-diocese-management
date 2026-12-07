@@ -42,6 +42,11 @@ class MemberPortalLookupTests(TestCase):
             uniform_id="PT123456",
             issued_by=cls.issuer,
         )
+        MembershipIdentity.objects.create(
+            member=cls.member,
+            official_membership_id=cls.card.official_membership_id,
+            uniform_id=cls.card.uniform_id,
+        )
 
         cls.other_member = Member.objects.create(
             first_name="Chika",
@@ -54,6 +59,11 @@ class MemberPortalLookupTests(TestCase):
             official_membership_id="MOD-PORTAL-0002",
             uniform_id="PT654321",
             issued_by=cls.issuer,
+        )
+        MembershipIdentity.objects.create(
+            member=cls.other_member,
+            official_membership_id=cls.other_card.official_membership_id,
+            uniform_id=cls.other_card.uniform_id,
         )
         cls.direct_member = Member.objects.create(
             first_name="Religious",

@@ -184,7 +184,7 @@ def build_mime_message(*, notification, attachments=()):
     if notification.kind == "chairman_activation":
         if not notification.chairman_activation_id:
             raise GmailConfigurationError(
-                "Chairman activation email is missing its activation record."
+                "Commander activation email is missing its activation record."
             )
         from apps.identity_cards.services.chairman_activation import (
             chairman_activation_email_context,
@@ -206,7 +206,7 @@ def build_mime_message(*, notification, attachments=()):
     elif notification.kind == "parish_chairman_appointment":
         if not notification.parish_chairman_assignment_id:
             raise GmailConfigurationError(
-                "Parish Chairman appointment email is missing its appointment record."
+                "Parish Commander appointment email is missing its appointment record."
             )
         from apps.chairman.services.parish_chairman_appointment import (
             parish_chairman_appointment_email_context,

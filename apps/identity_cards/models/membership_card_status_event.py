@@ -14,6 +14,7 @@ class MembershipCardStatusEvent(models.Model):
         MARKED_EXPIRED = "marked_expired", "Marked expired"
         REACTIVATED = "reactivated", "Reactivated"
         REVOKED = "revoked", "Revoked"
+        SUPERSEDED = "superseded", "Superseded"
         PREVIEW_GENERATED = "preview_generated", "Print preview generated"
 
     card = models.ForeignKey(
@@ -37,6 +38,8 @@ class MembershipCardStatusEvent(models.Model):
         related_name="membership_card_events_authorized",
     )
     reason = models.TextField(blank=True, default="")
+    previous_status = models.CharField(max_length=16, blank=True, default="")
+    new_status = models.CharField(max_length=16, blank=True, default="")
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

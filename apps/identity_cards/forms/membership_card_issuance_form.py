@@ -65,10 +65,10 @@ class MembershipCardIssuanceForm(forms.Form):
         official_id = cleaned_data.get("official_membership_id")
         if member and official_id:
             from apps.identity_cards.services.official_identity import (
-                resolve_active_official_identity,
+                resolve_identity_for_card_issuance,
             )
 
-            identity = resolve_active_official_identity(member)
+            identity = resolve_identity_for_card_issuance(member)
             if identity and identity.official_membership_id != official_id:
                 self.add_error(
                     "official_membership_id",

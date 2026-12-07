@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django import forms
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
@@ -33,7 +34,18 @@ def membership_card_lifecycle(request, card_id):
         return redirect("identity_cards_web:dashboard")
     try:
         if action == "replace":
-            replace_membership_card(card_id=card.pk, issuer=request.user, reason=reason)
+            expires_at = None
+            expiry_value = request.POST.get("expires_at", "").strip()
+            if expiry_value:
+                expires_at = forms.DateTimeField(
+                    input_formats=("%Y-%m-%dT%H:%M",)
+                ).clean(expiry_value)
+            replace_membership_card(
+                card_id=card.pk,
+                issuer=request.user,
+                reason=reason,
+                expires_at=expires_at,
+            )
         else:
             status_by_action = {
                 "activate": MembershipCard.Status.ACTIVE,
@@ -54,5 +66,5 @@ def membership_card_lifecycle(request, card_id):
     except (PermissionDenied, ValidationError) as error:
         messages.error(request, "; ".join(getattr(error, "messages", [str(error)])))
     else:
-        messages.success(request, "Membership card status updated and recorded in card history.")
+        messages.success(request, "Card action completed and recorded in card history.")
     return redirect("identity_cards_web:dashboard")

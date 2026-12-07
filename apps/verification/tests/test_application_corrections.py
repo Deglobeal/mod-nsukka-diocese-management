@@ -11,7 +11,8 @@ from django.urls import reverse
 from PIL import Image
 
 from apps.accounts.models import OfficeAssignment
-from apps.members.models import Member, MemberProfile
+from apps.identity_cards.models import OfficeAppointment, ReservedOffice
+from apps.members.models import Member, MemberAccount, MemberProfile
 from apps.organizations.models import Deanery, Diocese, Parish
 from apps.notifications.models import SMSNotification
 from apps.notifications.services.application_correction_notifications import (
@@ -215,6 +216,26 @@ class ApplicationCorrectionWorkflowTests(TestCase):
             user=diocesan_reviewer,
             role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=self.diocese,
+        )
+        commander_member = Member.objects.create(
+            first_name="Diocesan",
+            last_name="Commander",
+            parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        commander_office = ReservedOffice.objects.get(
+            diocese=self.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=commander_office,
+            member=commander_member,
+            appointed_by=diocesan_reviewer,
+        )
+        MemberAccount.objects.create(
+            user=diocesan_reviewer,
+            member=commander_member,
+            linked_by=diocesan_reviewer,
         )
         record_membership_review(
             application_id=self.application.pk,

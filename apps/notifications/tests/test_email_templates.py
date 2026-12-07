@@ -113,7 +113,7 @@ class EmailTemplateTests(SimpleTestCase):
         html = self.render("parish_chairman_appointment", "html")
         text = self.render("parish_chairman_appointment", "txt")
         for content in (html, text):
-            self.assertIn("Parish Chairman", content)
+            self.assertIn("Parish Commander", content)
             self.assertIn("St. Sample Parish", content)
             self.assertIn("https://example.test/account-setup/secure/", content)
             self.assertNotIn("Username:", content)

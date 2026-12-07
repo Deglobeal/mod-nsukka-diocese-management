@@ -6,6 +6,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils import timezone
 from django.views.decorators.http import (
     require_GET,
     require_http_methods,
@@ -15,6 +16,7 @@ from django.views.decorators.http import (
 from apps.notifications.models import InAppNotification
 from apps.accounts.services.office_authorization import (
     authorize_diocese_chairman,
+    get_active_diocesan_commander_appointments,
 )
 from apps.organizations.management_forms import (
     DeaneryForm,
@@ -39,16 +41,12 @@ from apps.chairman.selectors.command_dashboard import (
 )
 from apps.chairman.navigation import chairman_navigation_context
 from apps.verification.models import MembershipApplication, MembershipReview
-from apps.identity_cards.models import (
-    OfficeAppointment,
-    ParishChaplainAppointment,
-    ReservedOffice,
-)
+from apps.identity_cards.models import ParishChaplainAppointment
 from apps.identity_cards.services.parish_chaplain import appoint_parish_chaplain
 from apps.identity_cards.services.chairman_activation import (
     start_transition_on_dashboard_login,
 )
-from apps.members.models import Member, MemberAccount, Rank
+from apps.members.models import Member, Rank
 from apps.verification.selectors.membership_review_queue import (
     get_membership_review_queue,
 )
@@ -167,22 +165,18 @@ def _member_directory_parameters(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def manage_parish_chaplain_appointments(request):
-    """Chairman-only appointment page for Parish Chaplains."""
-    current = OfficeAppointment.objects.filter(
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
-        reserved_office__is_active=True,
-        ended_at__isnull=True,
-        member__status=Member.Status.ACTIVE,
-    ).select_related("reserved_office", "member")
-    current = [
-        item for item in current
-        if MemberAccount.objects.filter(
-            member=item.member, user=request.user, is_active=True
-        ).exists()
-    ]
+    """Commander-only appointment page for Parish Chaplains."""
+    diocese_ids = authorize_diocese_chairman(user=request.user)
+    current = list(
+        get_active_diocesan_commander_appointments(
+            user=request.user,
+        )
+        .filter(reserved_office__diocese_id__in=diocese_ids)
+        .select_related("reserved_office", "member")
+    )
     if not current:
         raise PermissionDenied(
-            "Only the currently appointed Diocesan Chairman can manage Parish Chaplains."
+            "Only the currently appointed Diocesan Commander can manage Parish Chaplains."
         )
     diocese_ids = tuple({item.reserved_office.diocese_id for item in current})
     parishes = Parish.objects.filter(
@@ -348,9 +342,7 @@ def command_dashboard(request):
         return membership_review_dashboard(
             request,
             "diocese",
-            return_url=(
-                f"{reverse('chairman:dashboard')}#membership-applications"
-            ),
+            return_url=reverse("chairman:dashboard"),
         )
 
     applications = (
@@ -635,14 +627,10 @@ def chairman_membership_applications(request):
         return membership_review_dashboard(
             request,
             "diocese",
-            return_url=(
-                f"{reverse('chairman:dashboard')}#membership-applications"
-            ),
+            return_url=reverse("chairman:dashboard"),
         )
     authorize_diocese_chairman(user=request.user)
-    return redirect(
-        f"{reverse('chairman:dashboard')}#membership-applications"
-    )
+    return redirect("chairman:dashboard")
 
 @login_required
 @require_GET

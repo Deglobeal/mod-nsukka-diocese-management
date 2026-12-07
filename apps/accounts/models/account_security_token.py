@@ -40,7 +40,7 @@ class AccountRecoveryThrottle(models.Model):
 
 
 class AccountEmailRecovery(models.Model):
-    """Auditable address change approved through existing Chairman authority."""
+    """Auditable address change approved through existing Commander authority."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="email_recoveries")
     previous_email_digest = models.CharField(max_length=64)
     new_email = models.EmailField()

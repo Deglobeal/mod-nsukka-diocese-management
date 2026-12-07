@@ -11,6 +11,7 @@ from apps.accounts.models import OfficeAssignment
 from apps.accounts.services.office_authorization import (
     authorize_diocese_chairman,
 )
+from apps.organizations.models import Diocese
 from apps.verification.models import MembershipApplication, MembershipReview
 from apps.verification.selectors.membership_review_queue import (
     get_membership_review_queue,
@@ -28,21 +29,21 @@ DASHBOARD_CONFIG = {
         "role": OfficeAssignment.Role.PARISH_ADMIN,
         "stage": MembershipApplication.Stage.PARISH_REVIEW,
         "review_level": MembershipReview.ReviewLevel.PARISH,
-        "title": "Parish Chairman Dashboard",
+        "title": "Parish Commander Dashboard",
         "description": "Review membership applications submitted to your parish.",
     },
     "deanery": {
         "role": OfficeAssignment.Role.DEANERY_ADMIN,
         "stage": MembershipApplication.Stage.DEANERY_REVIEW,
         "review_level": MembershipReview.ReviewLevel.DEANERY,
-        "title": "Deanery Chairman Dashboard",
+        "title": "Deanery Commander Dashboard",
         "description": "Review applications forwarded from parishes in your deanery.",
     },
     "diocese": {
         "role": OfficeAssignment.Role.DIOCESE_ADMIN,
         "stage": MembershipApplication.Stage.DIOCESE_REVIEW,
         "review_level": MembershipReview.ReviewLevel.DIOCESE,
-        "title": "Diocese Chairman Dashboard",
+        "title": "Diocesan Commander Dashboard",
         "description": "Conduct the final diocesan review of membership applications.",
     },
 }
@@ -63,23 +64,30 @@ def membership_review_dashboard(request, dashboard_level, return_url=None):
     if config is None:
         raise Http404("Dashboard not found.")
 
-    assignments = list(
-        OfficeAssignment.objects.filter(
-            user=request.user,
-            role=config["role"],
-            is_active=True,
-        ).select_related("diocese", "deanery", "parish")
-    )
-
-    if not assignments:
-        raise PermissionDenied(
-            "You do not have an active assignment for this dashboard."
+    if dashboard_level == "diocese":
+        authorized_dioceses = authorize_diocese_chairman(user=request.user)
+        scope_labels = list(
+            Diocese.objects.filter(pk__in=authorized_dioceses)
+            .order_by("name")
+            .values_list("name", flat=True)
         )
+    else:
+        assignments = list(
+            OfficeAssignment.objects.filter(
+                user=request.user,
+                role=config["role"],
+                is_active=True,
+            ).select_related("diocese", "deanery", "parish")
+        )
+        if not assignments:
+            raise PermissionDenied(
+                "You do not have an active assignment for this dashboard."
+            )
+        scope_labels = sorted({
+            _assignment_scope_label(assignment, dashboard_level)
+            for assignment in assignments
+        })
 
-    scope_labels = sorted({
-        _assignment_scope_label(assignment, dashboard_level)
-        for assignment in assignments
-    })
     if dashboard_level == "diocese" and request.method == "GET":
         return redirect(
             f"{reverse('chairman:dashboard')}#membership-applications"

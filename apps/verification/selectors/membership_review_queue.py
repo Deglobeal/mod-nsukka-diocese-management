@@ -1,7 +1,9 @@
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
+from apps.accounts.services.office_authorization import authorize_diocese_chairman
 from apps.organizations.models import Diocese
 from apps.verification.models import MembershipApplication
 
@@ -32,6 +34,10 @@ def get_membership_review_queue(*, user):
     )
 
     scoped_querysets = []
+    try:
+        authorized_dioceses = authorize_diocese_chairman(user=user)
+    except PermissionDenied:
+        authorized_dioceses = ()
 
     for assignment in assignments:
         if assignment.role == OfficeAssignment.Role.PARISH_ADMIN:
@@ -60,37 +66,36 @@ def get_membership_review_queue(*, user):
                     )
                 )
 
-        elif assignment.role == OfficeAssignment.Role.DIOCESE_ADMIN:
-            if assignment.diocese_id:
-                unassigned_category_applications = Q(pk__in=[])
-                if Diocese.objects.filter(
-                    pk=assignment.diocese_id,
-                    code="036",
-                ).exists():
-                    unassigned_category_applications = Q(
+    for diocese_id in authorized_dioceses:
+        unassigned_category_applications = Q(pk__in=[])
+        if Diocese.objects.filter(pk=diocese_id, code="036").exists():
+            unassigned_category_applications = Q(
+                parish__isnull=True,
+                deanery__isnull=True,
+                member__parish__isnull=True,
+                member__deanery__isnull=True,
+                category__in=(
+                    MembershipApplication.CATEGORIES_WITH_OPTIONAL_ORGANIZATION
+                ),
+            )
+        scoped_querysets.append(
+            queryset.filter(
+                Q(stage=MembershipApplication.Stage.DIOCESE_REVIEW)
+                & (
+                    Q(parish__deanery__diocese_id=diocese_id)
+                    | Q(deanery__diocese_id=diocese_id)
+                    | Q(
                         parish__isnull=True,
-                        deanery__isnull=True,
+                        member__parish__deanery__diocese_id=diocese_id,
+                    )
+                    | Q(
                         member__parish__isnull=True,
-                        member__deanery__isnull=True,
-                        category__in=(
-                            MembershipApplication.CATEGORIES_WITH_OPTIONAL_ORGANIZATION
-                        ),
+                        member__deanery__diocese_id=diocese_id,
                     )
-                scoped_querysets.append(
-                    queryset.filter(
-                        Q(stage=MembershipApplication.Stage.DIOCESE_REVIEW)
-                        & (
-                            Q(parish__deanery__diocese_id=assignment.diocese_id)
-                            | Q(deanery__diocese_id=assignment.diocese_id)
-                            | Q(
-                                parish__isnull=True,
-                                member__parish__deanery__diocese_id=assignment.diocese_id,
-                            )
-                            | Q(member__parish__isnull=True, member__deanery__diocese_id=assignment.diocese_id)
-                            | unassigned_category_applications
-                        ),
-                    )
-                )
+                    | unassigned_category_applications
+                ),
+            )
+        )
 
     if not scoped_querysets:
         return empty_queryset

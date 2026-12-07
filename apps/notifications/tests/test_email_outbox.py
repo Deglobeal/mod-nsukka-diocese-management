@@ -13,7 +13,8 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
-from apps.members.models import Member, MemberProfile
+from apps.identity_cards.models import OfficeAppointment, ReservedOffice
+from apps.members.models import Member, MemberAccount, MemberProfile
 from apps.notifications.models import (
     EmailNotification,
     SponsorVerification,
@@ -76,6 +77,23 @@ class EmailOutboxTests(TestCase):
         OfficeAssignment.objects.create(
             user=cls.reviewer, role=OfficeAssignment.Role.DIOCESE_ADMIN,
             diocese=diocese,
+        )
+        commander_member = Member.objects.create(
+            first_name="Diocesan", last_name="Commander", parish=cls.parish,
+            status=Member.Status.ACTIVE,
+        )
+        commander_office = ReservedOffice.objects.get(
+            diocese=diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=commander_office,
+            member=commander_member,
+        )
+        MemberAccount.objects.create(
+            user=cls.reviewer,
+            member=commander_member,
+            linked_by=cls.reviewer,
         )
 
     def test_registration_email_uses_actual_submitted_email_and_is_idempotent(self):

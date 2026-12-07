@@ -141,11 +141,13 @@ class OfficeAppointment(models.Model):
 
     @property
     def is_current(self):
+        now = timezone.now()
         return (
-            self.ended_at is None
+            self.appointed_at <= now
+            and self.ended_at is None
             and (
                 self.expires_at is None
-                or self.expires_at > timezone.now()
+                or self.expires_at > now
             )
         )
 

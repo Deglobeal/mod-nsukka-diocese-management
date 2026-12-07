@@ -1,9 +1,9 @@
 {% include "notifications/email/_institutional_header.txt" %}
-OFFICIAL {{ office_title|default:"Parish Chairman"|upper }} APPOINTMENT
+OFFICIAL {{ office_title|default:"Parish Commander"|upper }} APPOINTMENT
 
 Dear {{ applicant_name }},
 
-You have been appointed {{ office_title|default:"Parish Chairman" }} for {{ office_location|default:parish_name }} in M.O.D. Nsukka Diocese.
+You have been appointed {{ office_title|default:"Parish Commander" }} for {{ office_location|default:parish_name }} in M.O.D. Nsukka Diocese.
 {% if membership_id %}Official Membership ID: {{ membership_id }}{% endif %}
 
 {% if account_setup_required %}
@@ -11,7 +11,7 @@ Use this one-time link to activate your official account and set your password:
 {{ setup_url }}
 This link expires {{ expires_at }}.
 {% else %}
-Your account is active. Sign in with your existing account to access your Chairman responsibilities.
+Your account is active. Sign in with your existing account to access your Commander responsibilities.
 {% endif %}
 
 If you were not expecting this appointment, contact the Diocese.

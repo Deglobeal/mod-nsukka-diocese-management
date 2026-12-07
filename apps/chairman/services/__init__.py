@@ -1,1 +1,1 @@
-"""Chairman workflow services."""
+"""Commander workflow services."""

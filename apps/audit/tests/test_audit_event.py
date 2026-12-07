@@ -52,6 +52,24 @@ class AuditEventModelTests(TestCase):
         values.update(overrides)
         return AuditEvent.objects.create(**values)
 
+    def test_commander_labels_preserve_historical_action_codes(self):
+        self.assertEqual(
+            AuditEvent.Action.DEANERY_CHAIRMAN_APPOINTED,
+            "office.deanery_chairman_appointed",
+        )
+        self.assertEqual(
+            AuditEvent.Action.DEANERY_CHAIRMAN_APPOINTED.label,
+            "Deanery Commander appointed",
+        )
+        self.assertEqual(
+            AuditEvent.Action.PARISH_CHAIRMAN_APPOINTED,
+            "office.parish_chairman_appointed",
+        )
+        self.assertEqual(
+            AuditEvent.Action.PARISH_CHAIRMAN_APPOINTED.label,
+            "Parish Commander appointed",
+        )
+
     def test_creates_event_with_actor_and_organizational_scope(self):
         event = self.create_event()
 

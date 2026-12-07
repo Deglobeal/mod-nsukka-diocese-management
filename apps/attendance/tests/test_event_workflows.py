@@ -29,7 +29,15 @@ class AttendanceEventWorkflowTests(TestCase):
             user=cls.manager, role=OfficeAssignment.Role.PARISH_ADMIN,
             diocese=cls.diocese, deanery=cls.deanery, parish=cls.parish,
         )
-        cls.meeting_type = AttendanceEventType.objects.get(slug="meeting", diocese__isnull=True)
+        cls.meeting_type, _ = AttendanceEventType.objects.get_or_create(
+            slug="meeting",
+            diocese=None,
+            defaults={
+                "name": "Meeting",
+                "is_system": True,
+                "is_active": True,
+            },
+        )
 
     def create_event(self):
         starts_at = timezone.now() + timedelta(days=1)

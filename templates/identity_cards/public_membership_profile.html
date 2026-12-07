@@ -3,21 +3,21 @@
 {% block title %}Membership Verification | M.O.D. Nsukka Diocese{% endblock %}
 {% block content %}
 <style>
-  .verify-wrap{max-width:760px;margin:2rem auto;padding:1rem;color:#173326}
+  .verify-wrap{max-width:none;width:100%;margin:2rem 0;padding:1rem 0;color:#173326}
   .verify-card{background:#fff;border:1px solid #dce8df;border-radius:18px;overflow:hidden;box-shadow:0 12px 35px #153b251a}
   .verify-brand{background:#07552f;color:#fff;padding:1.25rem;text-align:center;border-bottom:4px solid #e3b828}
   .verify-brand h1{font-size:1.2rem;margin:.2rem}.verify-brand p{margin:.2rem}
   .verify-status{text-align:center;padding:1.4rem;background:#f5f8f5}
   .verify-status .symbol{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:50%;font-size:3.5rem;font-weight:800;line-height:1;background:#16834b;color:white}
   .verify-status h2{font-size:1.65rem;margin:.7rem 0 0}
-  .verify-status.suspended .symbol,.verify-status.revoked .symbol,.verify-status.rejected .symbol,.verify-status.expired .symbol{background:#b42318}
+  .verify-status.suspended .symbol,.verify-status.revoked .symbol,.verify-status.rejected .symbol,.verify-status.expired .symbol,.verify-status.invalid-card .symbol{background:#b42318}
   .verify-status.pending .symbol{background:#bd7c00}
   .verify-body{padding:1.25rem}.verify-person{display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem}
   .verify-photo{width:112px;height:132px;object-fit:cover;border-radius:10px;background:#edf2ee}.verify-name{font-size:1.5rem;margin:0}
   .verify-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.8rem}
   .verify-field{padding:.8rem;border:1px solid #e2e9e3;border-radius:9px}.verify-field dt{font-size:.8rem;color:#52645a}.verify-field dd{font-weight:650;margin:.2rem 0 0;overflow-wrap:anywhere}
   .verify-confirm{margin-top:1.2rem;padding:1rem;background:#eef7f0;border-left:4px solid #16834b}.verify-foot{font-size:.9rem;color:#52645a;margin-top:1rem}
-  @media(max-width:480px){.verify-wrap{margin:.5rem auto;padding:.5rem}.verify-person{align-items:flex-start}.verify-photo{width:84px;height:102px}.verify-name{font-size:1.2rem}}
+  @media(max-width:480px){.verify-wrap{margin:.5rem 0;padding:.5rem 0}.verify-person{align-items:flex-start}.verify-photo{width:84px;height:102px}.verify-name{font-size:1.2rem}}
 </style>
 <main class="verify-wrap">
   <article class="verify-card">
@@ -32,8 +32,15 @@
         <div><h3 class="verify-name">{{ member_name }}</h3><p>Official membership record</p></div>
       </section>
       <dl class="verify-grid">
-        <div class="verify-field"><dt>Permanent Membership ID</dt><dd>{{ membership_id|default:"Not available" }}</dd></div>
-        {% if uniform_id %}<div class="verify-field"><dt>Uniform ID</dt><dd>{{ uniform_id }}</dd></div>{% endif %}
+        <div class="verify-field"><dt>Membership status</dt><dd>{{ membership_status_label }}</dd></div>
+        {% if card_status_label != "No card credential" %}<div class="verify-field"><dt>Card status</dt><dd>{{ card_status_label }}{% if card_valid %} — VALID{% else %} — NOT VALID{% endif %}</dd></div>{% endif %}
+        {% if office_card %}
+          <div class="verify-field"><dt>Office ID</dt><dd>{{ effective_membership_id }}</dd></div>
+          {% if office_title %}<div class="verify-field"><dt>Office</dt><dd>{{ office_title }}</dd></div>{% endif %}
+        {% else %}
+          <div class="verify-field"><dt>Permanent Membership ID</dt><dd>{{ membership_id|default:"Not available" }}</dd></div>
+          {% if uniform_id %}<div class="verify-field"><dt>Uniform ID</dt><dd>{{ uniform_id }}</dd></div>{% endif %}
+        {% endif %}
         {% if membership_category %}<div class="verify-field"><dt>Membership category</dt><dd>{{ membership_category }}</dd></div>{% endif %}
         {% if rank %}<div class="verify-field"><dt>Rank</dt><dd>{{ rank }}</dd></div>{% endif %}
         {% if parish_name %}<div class="verify-field"><dt>Deanery</dt><dd>{{ deanery_name }}</dd></div><div class="verify-field"><dt>Parish</dt><dd>{{ parish_name }}</dd></div>

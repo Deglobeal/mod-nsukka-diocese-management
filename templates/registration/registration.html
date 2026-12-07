@@ -4,7 +4,7 @@
 {% block title %}Membership Registration | M.O.D. Nsukka Diocese{% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/registration.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/registration.css' %}?v=responsive98-1">
 {% endblock %}
 
 {% block content %}
@@ -255,7 +255,7 @@
                     {% include "registration/partials/registration_field.html" with field=form.medical_evidence %}
                     {% include "registration/partials/registration_field.html" with field=form.medical_confidentiality_acknowledged %}
                 </div>
-                <p class="registration-notice">Required backend access restriction: only the authorized Diocesan Chairman and Medical Director may access confidential medical details and medical evidence.</p>
+                <p class="registration-notice">Required backend access restriction: only the authorized Diocesan Commander and Medical Director may access confidential medical details and medical evidence.</p>
             </section>
 
             <section class="registration-section registration-signature-section"

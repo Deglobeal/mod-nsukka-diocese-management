@@ -25,11 +25,11 @@
       </div>
     </div>
     <div class="module admin-workflows__section">
-      <h2>First Diocesan Chairman</h2>
-      <p>Appoint the first Chairman from an existing Active Member.</p>
+      <h2>First Diocesan Commander</h2>
+      <p>Appoint the first Commander from an existing Active Member.</p>
       <div class="admin-workflows__links">
-        <a class="button" href="{% url 'first_diocesan_chairman_appointment' %}">Open first Chairman appointment</a>
-        <a class="button" href="{% url 'chairman_activation_admin' %}">Manage Chairman account activation</a>
+        <a class="button" href="{% url 'first_diocesan_chairman_appointment' %}">Open first Commander appointment</a>
+        <a class="button" href="{% url 'chairman_activation_admin' %}">Manage Commander account activation</a>
       </div>
     </div>
   </div>
@@ -65,10 +65,10 @@
 
     {% if nav.chairman_dashboard %}
     <div class="module admin-workflows__section">
-      <h2>Chairman Administration</h2>
+      <h2>Commander Administration</h2>
       <p>Access diocesan membership, notifications, audit history, ranks, and chaplain tools.</p>
       <div class="admin-workflows__links">
-        <a class="button" href="{% url 'chairman:dashboard' %}">Open Chairman command dashboard</a>
+        <a class="button" href="{% url 'chairman:dashboard' %}">Open Commander command dashboard</a>
       </div>
     </div>
     {% endif %}

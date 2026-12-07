@@ -1,4 +1,4 @@
-"""Email-based security actions for currently appointed Chairmen."""
+"""Email-based security actions for currently appointed Commanders."""
 import hashlib
 import hmac
 import secrets
@@ -86,9 +86,10 @@ def _current_assignment(user):
         if assignment.role == OfficeAssignment.Role.DIOCESE_ADMIN:
             current = OfficeAppointment.objects.filter(
                 member=member,
-                reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+                reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
                 reserved_office__diocese_id=assignment.diocese_id,
                 reserved_office__is_active=True,
+                appointed_at__lte=now,
                 ended_at__isnull=True,
             ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now)).exists()
         elif assignment.role == OfficeAssignment.Role.PARISH_ADMIN:
@@ -254,7 +255,7 @@ def change_username(*, user, new_username, current_password):
     if not locked.check_password(current_password) or not _eligible_email(locked):
         raise ValidationError("Re-authentication failed.")
     if not _current_assignment(locked):
-        raise ValidationError("An active Chairman appointment is required.")
+        raise ValidationError("An active Commander appointment is required.")
     field = locked.USERNAME_FIELD
     normalized = new_username.strip()
     if get_user_model().objects.exclude(pk=locked.pk).filter(**{f"{field}__iexact": normalized}).exists():
@@ -274,7 +275,7 @@ def queue_account_setup_completed(user):
 
 @transaction.atomic
 def recover_registered_email(*, actor, membership_id, new_email, reason):
-    """Change a Chairman's registered address under existing appointment authority."""
+    """Change a Commander's registered address under existing appointment authority."""
     new_email = (new_email or "").strip()
     reason = (reason or "").strip()
     if not reason:
@@ -286,15 +287,16 @@ def recover_registered_email(*, actor, membership_id, new_email, reason):
         )
         account = MemberAccount.objects.select_for_update().select_related("member").get(user=user)
     except (User.DoesNotExist, MemberAccount.DoesNotExist) as error:
-        raise ValidationError("No matching appointed Chairman account was found.") from error
+        raise ValidationError("No matching appointed Commander account was found.") from error
     assignment = _current_assignment(user)
     if not assignment or not account.is_active or account.member.status != Member.Status.ACTIVE:
-        raise ValidationError("The member must have an active Chairman account and appointment.")
+        raise ValidationError("The member must have an active Commander account and appointment.")
     appointment = OfficeAppointment.objects.filter(
         member=account.member,
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         reserved_office__diocese_id=assignment.diocese_id,
         reserved_office__is_active=True,
+        appointed_at__lte=timezone.now(),
         ended_at__isnull=True,
     ).first()
     if assignment.role == OfficeAssignment.Role.DIOCESE_ADMIN:
@@ -305,9 +307,10 @@ def recover_registered_email(*, actor, membership_id, new_email, reason):
             and OfficeAppointment.objects.filter(
                 member__account_link__user=actor,
                 member__account_link__is_active=True,
-                reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+                reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
                 reserved_office__diocese_id=assignment.diocese_id,
                 reserved_office__is_active=True,
+                appointed_at__lte=timezone.now(),
                 ended_at__isnull=True,
                 member__status=Member.Status.ACTIVE,
             ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).exists()

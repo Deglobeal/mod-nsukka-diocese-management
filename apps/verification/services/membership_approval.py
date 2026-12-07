@@ -833,7 +833,7 @@ def record_superuser_application_decision(
         and decision == MembershipApplicationAdminDecision.Decision.APPROVED
     ):
         raise ValidationError(
-            "A first Parish Chairman applicant must receive the normal Diocese "
+            "A first Parish Commander applicant must receive the normal Diocese "
             "final review; a superuser decision cannot replace it."
         )
     is_bootstrap = (

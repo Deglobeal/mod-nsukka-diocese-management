@@ -1,5 +1,9 @@
+from datetime import timedelta
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
+
 from django.utils import timezone
 
 from apps.identity_cards.models import OfficeAppointment, ReservedOffice
@@ -22,6 +26,29 @@ def _require_authenticated_actor(actor):
         raise PermissionDenied("An active authenticated account is required.")
 
 
+def _deactivate_diocesan_commander_assignment(*, appointment):
+    if (
+        appointment.reserved_office.office_type
+        != ReservedOffice.OfficeType.DIOCESAN_COMMANDER
+    ):
+        return
+
+    account = MemberAccount.objects.filter(
+        member_id=appointment.member_id,
+    ).select_related("user").first()
+    if account is None:
+        return
+
+    from apps.accounts.models import OfficeAssignment
+
+    OfficeAssignment.objects.filter(
+        user=account.user,
+        role=OfficeAssignment.Role.DIOCESE_ADMIN,
+        diocese_id=appointment.reserved_office.diocese_id,
+        is_active=True,
+    ).update(is_active=False)
+
+
 @transaction.atomic
 def appoint_reserved_office(
     *,
@@ -34,11 +61,11 @@ def appoint_reserved_office(
     Appoint an ACTIVE Member to a reserved Diocese office.
 
     Bootstrap:
-        Only a Django superuser may appoint the first Diocesan Chairman.
+        Only a Django superuser may appoint the first Diocesan Commander.
 
     Normal operation:
         Only the active, linked account of the currently appointed
-        Diocesan Chairman may appoint reserved-office holders.
+        Diocesan Commander may appoint reserved-office holders.
 
     This service does not create login accounts, membership identities,
     or dashboard assignments. It does not automatically end appointments.
@@ -60,12 +87,13 @@ def appoint_reserved_office(
         .order_by("pk")
     )
     offices_by_id = {office.pk: office for office in locked_offices}
+    now = timezone.now()
 
     office = offices_by_id.get(reserved_office_id)
-    chairman_office = next(
+    commander_office = next(
         (
             item for item in locked_offices
-            if item.office_type == ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN
+            if item.office_type == ReservedOffice.OfficeType.DIOCESAN_COMMANDER
         ),
         None,
     )
@@ -73,62 +101,65 @@ def appoint_reserved_office(
     if office is None or not office.is_active:
         raise ValidationError("This reserved office is not active.")
 
-    if chairman_office is None:
+    if commander_office is None:
         raise ValidationError(
-            "The Diocese does not have its reserved Chairman office configured."
+            "The Diocese does not have its reserved Commander office configured."
         )
 
-    # Lock the Chairman's current appointment and inspect its full history.
-    chairman_history_exists = OfficeAppointment.objects.filter(
-        reserved_office=chairman_office,
+    # Lock the Commander's current appointment and inspect its full history.
+    commander_history_exists = OfficeAppointment.objects.filter(
+        reserved_office=commander_office,
     ).exists()
 
-    current_chairman = (
+    current_commander = (
         OfficeAppointment.objects.select_for_update()
         .filter(
-            reserved_office=chairman_office,
+            reserved_office=commander_office,
+            reserved_office__is_active=True,
+            appointed_at__lte=now,
             ended_at__isnull=True,
         )
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
         .select_related("member")
         .first()
     )
 
-    if not chairman_history_exists:
-        # The only permitted bootstrap appointment is the first Chairman.
-        if office.office_type != ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN:
+    if not commander_history_exists:
+        # The only permitted bootstrap appointment is the first Commander.
+        if office.office_type != ReservedOffice.OfficeType.DIOCESAN_COMMANDER:
             raise PermissionDenied(
-                "The first Diocesan Chairman must be appointed before "
+                "The first Diocesan Commander must be appointed before "
                 "other reserved offices can be filled."
             )
 
         if not actor.is_superuser:
             raise PermissionDenied(
                 "Only a Django superuser can appoint the first "
-                "Diocesan Chairman."
+                "Diocesan Commander."
             )
     else:
-        # A superuser cannot bypass the Chairman after bootstrap.
-        if current_chairman is None:
-            if not (office.office_type == ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN and actor.is_superuser):
+        # A superuser cannot bypass the Commander after bootstrap.
+        if current_commander is None:
+            if not (office.office_type == ReservedOffice.OfficeType.DIOCESAN_COMMANDER and actor.is_superuser):
                 raise PermissionDenied(
-                    "There is no currently appointed Diocesan Chairman "
+                    "There is no currently appointed Diocesan Commander "
                     "authorized to make appointments. Only a superuser may "
-                    "complete a Chairman succession appointment."
+                    "complete a Commander succession appointment."
                 )
-        elif current_chairman.member.status != Member.Status.ACTIVE:
+        elif current_commander.member.status != Member.Status.ACTIVE:
             raise PermissionDenied(
-                "The current Diocesan Chairman is not an active Member."
+                "The current Diocesan Commander is not an active Member."
             )
         else:
-            is_current_chairman = MemberAccount.objects.filter(
-                member=current_chairman.member,
+            is_current_commander = MemberAccount.objects.filter(
+                member=current_commander.member,
                 user=actor,
                 is_active=True,
             ).exists()
 
-            if not is_current_chairman:
+            if not is_current_commander:
                 raise PermissionDenied(
-                    "Only the currently appointed Diocesan Chairman "
+                    "Only the currently appointed Diocesan Commander "
                     "can make reserved-office appointments."
                 )
 
@@ -262,23 +293,26 @@ def end_reserved_office_appointment(*, actor, appointment_id, reason):
     if appointment.ended_at is not None:
         raise ValidationError("This office appointment has already ended.")
 
-    current_chairman = OfficeAppointment.objects.filter(
+    now = timezone.now()
+    current_commander = OfficeAppointment.objects.filter(
         reserved_office__diocese_id=appointment.reserved_office.diocese_id,
-        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN,
+        reserved_office__office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
         reserved_office__is_active=True,
         ended_at__isnull=True,
+        appointed_at__lte=now,
         member__status=Member.Status.ACTIVE,
         member__account_link__user=actor,
         member__account_link__is_active=True,
-    ).first()
-    if current_chairman is None:
+    ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now)).first()
+    if current_commander is None:
         raise PermissionDenied(
-            "Only the current Diocesan Chairman can end office appointments."
+            "Only the current Diocesan Commander can end office appointments."
         )
 
     member = Member.objects.select_for_update().get(pk=appointment.member_id)
-    previous_identity = resolve_active_official_identity(member)
-    appointment.ended_at = timezone.now()
+    ended_at = timezone.now()
+    previous_identity = resolve_active_official_identity(member, now=ended_at)
+    appointment.ended_at = ended_at
     appointment.ended_by = actor
     appointment.notes = "\n".join(
         part for part in (appointment.notes.strip(), f"Ended: {reason.strip()}") if part
@@ -297,26 +331,13 @@ def end_reserved_office_appointment(*, actor, appointment_id, reason):
         member=member,
         new_identity=current_identity,
         actor=actor,
-        chairman_appointment=current_chairman,
+        chairman_appointment=current_commander,
         reason=(
             f"Card identity restored after {appointment.reserved_office.name} "
             f"appointment ended: {reason.strip()}"
         ),
     )
-    if appointment.reserved_office.office_type == ReservedOffice.OfficeType.DIOCESAN_CHAIRMAN:
-        linked_account = MemberAccount.objects.filter(
-            member=member,
-            is_active=True,
-        ).select_related("user").first()
-        if linked_account:
-            from apps.accounts.models import OfficeAssignment
-
-            OfficeAssignment.objects.filter(
-                user=linked_account.user,
-                role=OfficeAssignment.Role.DIOCESE_ADMIN,
-                diocese_id=appointment.reserved_office.diocese_id,
-                is_active=True,
-            ).update(is_active=False)
+    _deactivate_diocesan_commander_assignment(appointment=appointment)
     return appointment
 
 
@@ -338,7 +359,10 @@ def expire_due_office_appointments(*, now=None):
     ended_count = 0
     for appointment in expired:
         member = Member.objects.select_for_update().get(pk=appointment.member_id)
-        previous_identity = resolve_active_official_identity(member)
+        previous_identity = resolve_active_official_identity(
+            member,
+            now=appointment.expires_at - timedelta(microseconds=1),
+        )
         appointment.ended_at = appointment.expires_at
         appointment.notes = "\n".join(
             part
@@ -363,6 +387,7 @@ def expire_due_office_appointments(*, now=None):
             actor=None,
             reason="Card identity restored after the office appointment expired.",
         )
+        _deactivate_diocesan_commander_assignment(appointment=appointment)
         ended_count += 1
 
     return ended_count

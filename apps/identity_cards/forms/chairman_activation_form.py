@@ -18,7 +18,7 @@ class ChairmanActivationForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     accept_appointment = forms.BooleanField(
-        label="I accept the appointment as Diocesan Chairman.",
+        label="I accept the appointment as Diocesan Commander.",
     )
 
     def __init__(self, *args, user, **kwargs):
