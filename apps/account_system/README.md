@@ -175,11 +175,14 @@ The account system must provide:
 - Secure password hashing using established framework security mechanisms.
 - Password validation.
 - Password change.
-- Password reset.
+- Password reset initiated exclusively by the account owner.
 - Secure activation tokens.
 - Secure recovery tokens.
 - Expiration and single-use enforcement for activation and recovery tokens.
 - Protection against username and account enumeration.
+- Automatic reset-link delivery through Django's configured email backend.
+- Delivery only to the verified email address associated with the account.
+- No administrator-initiated or administrator-performed password resets.
 - Login-attempt protection and appropriate throttling.
 - Session security.
 - Account status checks during authentication.
@@ -255,14 +258,24 @@ Required capabilities:
 
 - Initial password setup.
 - Authenticated password change.
-- Forgotten-password recovery.
-- Secure reset-token generation.
+- Forgotten-password recovery initiated only by the account owner
+  through the login page.
+- Secure, cryptographically generated reset tokens.
+- Automatic reset-link delivery through Django's configured email backend
+  to the account's verified email address.
 - Token expiration.
 - Single-use reset tokens.
 - Token revocation.
 - Password validation.
 - Session invalidation where appropriate after credential changes.
 - Security-event recording.
+- Generic recovery responses that do not disclose whether an account
+  or email address exists.
+
+Password reset authority belongs exclusively to the account owner.
+Administrators must not initiate, complete, or perform password resets
+for another account. They must not view existing passwords or assign
+replacement passwords.
 
 Personal account recovery and Office Account recovery must be distinguishable.
 
@@ -362,7 +375,7 @@ Examples include:
 - Account activation.
 - Login success and failure, subject to security and privacy controls.
 - Password change.
-- Password reset.
+- Owner-initiated password reset.
 - Recovery attempts.
 - Account suspension.
 - Account reactivation where permitted.
