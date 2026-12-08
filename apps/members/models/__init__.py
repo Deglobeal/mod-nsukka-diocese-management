@@ -2,6 +2,7 @@
 
 from .member import Member
 from .member_account import MemberAccount
+from .member_account_setup import MemberAccountSetup
 from .member_profile import MemberProfile
 from .rank import Rank
 from .passport_photo_preview_token import PassportPhotoPreviewToken
@@ -15,6 +16,7 @@ from .first_member_registration_token import (
 __all__ = [
     "Member",
     "MemberAccount",
+    "MemberAccountSetup",
     "MemberProfile",
     "Rank",
     "PassportPhotoPreviewToken",

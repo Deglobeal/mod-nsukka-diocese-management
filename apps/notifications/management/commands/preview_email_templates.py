@@ -23,6 +23,7 @@ TEMPLATES = (
     "diocese_approved",
     "diocese_rejected",
     "additional_information_required",
+    "member_account_setup",
 )
 
 PREVIEW_CONTEXT = {
@@ -42,7 +43,8 @@ PREVIEW_CONTEXT = {
     "submission_instructions": "Use the existing application correction process.",
     "submission_url": "https://example.invalid/dummy-submission",
     "verification_url": "https://example.invalid/dummy-sponsor-verification",
-    "expires_at": "1 January 2099 at 12:00 UTC",
+    "setup_url": "https://example.invalid/dummy-member-account-setup",
+    "expires_at": "48 hours after delivery",
 }
 
 

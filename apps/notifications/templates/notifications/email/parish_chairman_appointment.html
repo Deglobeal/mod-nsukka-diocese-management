@@ -6,7 +6,9 @@
 <p style="font-size:13.125px;line-height:1.7;">Dear {{ applicant_name }},</p>
 <p style="font-size:13.125px;line-height:1.7;">You have been appointed {{ office_title|default:"Parish Commander" }} for <strong>{{ office_location|default:parish_name }}</strong> in M.O.D. Nsukka Diocese.</p>
 {% if membership_id %}<p style="font-size:12.25px;line-height:1.7;">Official Membership ID: <strong>{{ membership_id }}</strong></p>{% endif %}
-{% if account_setup_required %}
+{% if member_account_setup_pending %}
+<p style="font-size:13.125px;line-height:1.7;">Your M.O.D. member account is awaiting activation. A separate secure member-account invitation will be sent to your registered email address. Please use that invitation to choose your username and password. This appointment email does not contain an activation link.</p>
+{% elif account_setup_required %}
 <p style="font-size:13.125px;line-height:1.7;">Use the secure, one-time link below to activate your official account and set your password. The link expires {{ expires_at }}.</p>
 <p style="margin:24px 0;"><a href="{{ setup_url }}" style="display:inline-block;padding:12px 18px;background:{{ email_green }};color:#ffffff;text-decoration:none;font-weight:bold;border-radius:4px;">Activate your account</a></p>
 {% else %}

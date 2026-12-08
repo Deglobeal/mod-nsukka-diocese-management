@@ -11,12 +11,15 @@ from PIL import Image
 
 from apps.audit.models import AuditEvent
 from apps.identity_cards.models import MembershipIdentity
-from apps.members.models import FirstMemberRegistrationToken, Member, MemberProfile
+from apps.members.models import (
+    FirstMemberRegistrationToken, Member, MemberAccount,
+    MemberAccountSetup, MemberProfile,
+)
 from apps.members.services.first_member_registration import (
     issue_registration_id,
     redeem_registration_id,
 )
-from apps.notifications.models import SMSNotification
+from apps.notifications.models import EmailNotification, SMSNotification
 from apps.organizations.models import Deanery, Diocese, Parish
 from apps.verification.models import (
     MembershipApplication,
@@ -189,6 +192,26 @@ class SuperuserGlobalRegisterAndApprovalTests(TestCase):
                          "MOD036/GRA001/GRA043/000100")
         self.assertEqual(MemberProfile.objects.get(member=application.member).email,
                          "angela@example.test")
+        account = MemberAccount.objects.get(member=application.member)
+        setup = MemberAccountSetup.objects.get(
+            member_account=account,
+            application=application,
+        )
+        self.assertFalse(account.is_active)
+        self.assertFalse(account.user.is_active)
+        self.assertFalse(account.user.has_usable_password())
+        self.assertEqual(account.linked_by, self.superuser)
+        self.assertEqual(setup.created_by, self.superuser)
+        self.assertEqual(MemberAccount.objects.filter(
+            member=application.member,
+        ).count(), 1)
+        self.assertEqual(MemberAccountSetup.objects.filter(
+            application=application,
+        ).count(), 1)
+        self.assertEqual(EmailNotification.objects.filter(
+            application=application,
+            kind=EmailNotification.Kind.MEMBER_ACCOUNT_SETUP,
+        ).count(), 1)
         self.assertTrue(AuditEvent.objects.filter(
             object_id=application.pk,
             action=AuditEvent.Action.SUPERUSER_APPLICATION_DECISION,
@@ -341,7 +364,8 @@ class SuperuserBootstrapDirectApprovalTests(TestCase):
         token, raw = issue_registration_id(actor=self.superuser)
         application = MembershipApplication.objects.create(
             first_name="First", middle_name="Member", last_name="Candidate",
-            phone_number="08012345678", category=MembershipApplication.Category.REGULAR_MEMBER,
+            email="first.member@example.test", phone_number="08012345678",
+            category=MembershipApplication.Category.REGULAR_MEMBER,
             date_of_birth=date(1990, 1, 2), parish=self.parish, deanery=self.deanery,
             passport_photo=SimpleUploadedFile("passport.jpg", _image_bytes(), "image/jpeg"),
             signature_image=SimpleUploadedFile("signature.jpg", _image_bytes(), "image/jpeg"),
@@ -369,6 +393,26 @@ class SuperuserBootstrapDirectApprovalTests(TestCase):
                          "MOD036/BDA001/BDA043/000001")
         self.assertEqual(MemberProfile.objects.get(member=application.member).phone_number,
                          "08012345678")
+        account = MemberAccount.objects.get(member=application.member)
+        setup = MemberAccountSetup.objects.get(
+            member_account=account,
+            application=application,
+        )
+        self.assertFalse(account.is_active)
+        self.assertFalse(account.user.is_active)
+        self.assertFalse(account.user.has_usable_password())
+        self.assertEqual(account.linked_by, self.superuser)
+        self.assertEqual(setup.created_by, self.superuser)
+        self.assertEqual(MemberAccount.objects.filter(
+            member=application.member,
+        ).count(), 1)
+        self.assertEqual(MemberAccountSetup.objects.filter(
+            application=application,
+        ).count(), 1)
+        self.assertEqual(EmailNotification.objects.filter(
+            application=application,
+            kind=EmailNotification.Kind.MEMBER_ACCOUNT_SETUP,
+        ).count(), 1)
 
     def test_direct_admin_reconciles_nonbootstrap_stage_for_linked_bootstrap_token(self):
         token, raw = issue_registration_id(actor=self.superuser)

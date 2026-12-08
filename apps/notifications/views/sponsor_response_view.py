@@ -55,7 +55,7 @@ def _render_response(
         status=status,
     )
     response["Cache-Control"] = "no-store"
-    response["Referrer-Policy"] = "no-referrer"
+    response["Referrer-Policy"] = "origin"
     return response
 
 

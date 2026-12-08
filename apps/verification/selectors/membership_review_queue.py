@@ -8,6 +8,54 @@ from apps.organizations.models import Diocese
 from apps.verification.models import MembershipApplication
 
 
+REVIEW_STAGES = (
+    MembershipApplication.Stage.PARISH_REVIEW,
+    MembershipApplication.Stage.DEANERY_REVIEW,
+    MembershipApplication.Stage.DIOCESE_REVIEW,
+)
+
+
+def get_diocese_applications_in_review(*, diocese_ids):
+    """Return all active review-stage applications within diocesan scope."""
+    applications = MembershipApplication.objects.filter(stage__in=REVIEW_STAGES)
+    applications = applications.exclude(
+        correction_requests__submitted_at__isnull=True,
+        correction_requests__revoked_at__isnull=True,
+        correction_requests__expires_at__gt=timezone.now(),
+    )
+    scope = (
+        Q(parish__deanery__diocese_id__in=diocese_ids)
+        | Q(deanery__diocese_id__in=diocese_ids)
+        | Q(member__parish__deanery__diocese_id__in=diocese_ids)
+        | Q(member__deanery__diocese_id__in=diocese_ids)
+    )
+    if Diocese.objects.filter(pk__in=diocese_ids, code="036").exists():
+        scope |= Q(
+            parish__isnull=True,
+            deanery__isnull=True,
+            member__parish__isnull=True,
+            member__deanery__isnull=True,
+            category__in=(
+                MembershipApplication.CATEGORIES_WITH_OPTIONAL_ORGANIZATION
+            ),
+        )
+    return (
+        applications.filter(scope)
+        .select_related(
+            "member",
+            "parish",
+            "parish__deanery",
+            "deanery",
+            "member__parish",
+            "member__parish__deanery",
+            "member__deanery",
+        )
+        .prefetch_related("reviews")
+        .distinct()
+        .order_by("-submitted_at")
+    )
+
+
 def get_membership_review_queue(*, user):
     """Return applications awaiting review within the user's active scope."""
     empty_queryset = MembershipApplication.objects.none()
@@ -20,13 +68,7 @@ def get_membership_review_queue(*, user):
         is_active=True,
     )
 
-    queryset = MembershipApplication.objects.filter(
-        stage__in=[
-            MembershipApplication.Stage.PARISH_REVIEW,
-            MembershipApplication.Stage.DEANERY_REVIEW,
-            MembershipApplication.Stage.DIOCESE_REVIEW,
-        ]
-    )
+    queryset = MembershipApplication.objects.filter(stage__in=REVIEW_STAGES)
     queryset = queryset.exclude(
         correction_requests__submitted_at__isnull=True,
         correction_requests__revoked_at__isnull=True,

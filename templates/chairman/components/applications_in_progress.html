@@ -1,0 +1,57 @@
+<section
+    class="chairman-panel"
+    id="applications-in-progress"
+    aria-labelledby="applications-in-progress-heading"
+>
+    <header class="chairman-panel__heading">
+        <div>
+            <p class="chairman-panel__eyebrow">DIOCESE-WIDE OVERSIGHT</p>
+            <h2 id="applications-in-progress-heading">Applications under review</h2>
+            <p>Track every submitted application in your Diocese. Parish and Deanery decisions remain with their respective Commanders; final decisions appear in the diocesan review queue below.</p>
+        </div>
+        <strong>{{ applications_in_review_count }}</strong>
+    </header>
+
+    {% if applications_in_review %}
+        <div class="chairman-table-wrap">
+            <table class="chairman-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Applicant</th>
+                        <th scope="col">Application</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Parish / Deanery</th>
+                        <th scope="col">Current stage</th>
+                        <th scope="col">Submitted</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for application in applications_in_review %}
+                        <tr>
+                            <td>{{ application.applicant_name|default:"Name unavailable" }}</td>
+                            <td>{{ application.public_reference|default:application.pk }}</td>
+                            <td>{{ application.get_category_display|default:"Not specified" }}</td>
+                            <td>
+                                {% if application.parish %}
+                                    {{ application.parish.name }}
+                                {% elif application.deanery %}
+                                    {{ application.deanery.name }} (no Parish)
+                                {% elif application.member and application.member.parish %}
+                                    {{ application.member.parish.name }}
+                                {% elif application.member and application.member.deanery %}
+                                    {{ application.member.deanery.name }} (no Parish)
+                                {% else %}
+                                    Diocese-level
+                                {% endif %}
+                            </td>
+                            <td>{{ application.get_stage_display }}</td>
+                            <td><time datetime="{{ application.submitted_at|date:'c' }}">{{ application.submitted_at|date:"d M Y, H:i" }}</time></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="chairman-muted">There are no submitted applications currently under review in this Diocese.</p>
+    {% endif %}
+</section>

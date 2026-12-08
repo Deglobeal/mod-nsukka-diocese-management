@@ -23,6 +23,12 @@ def get_chairman_navigation(
         {"label": "Dashboard", "icon": "⌂", "items": [link("Overview", "chairman:dashboard", section="overview")]},
         {"label": "Management System", "icon": "♧", "items": [
             link("Global Membership Register", "chairman:members", section="members"),
+            link(
+                "All Pending Applications",
+                "chairman:dashboard",
+                section="overview",
+                fragment="applications-in-progress",
+            ),
         ]},
         {"label": "Organization Management", "icon": "⌘", "items": [
             link("Deaneries", "chairman:deaneries", section="deaneries"),

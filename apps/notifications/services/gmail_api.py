@@ -1,12 +1,15 @@
 """Server-side Gmail API transport for notification outbox messages."""
 
 import base64
+import hashlib
+import hmac
 import json
 import mimetypes
 import os
 import stat
 from datetime import timedelta
 from email.message import EmailMessage
+from urllib.parse import urljoin
 from pathlib import Path
 
 from httplib2 import HttpLib2Error
@@ -221,6 +224,79 @@ def build_mime_message(*, notification, attachments=()):
             ))
         except ValidationError as exc:
             raise GmailConfigurationError("; ".join(exc.messages)) from exc
+    elif notification.kind == "member_account_setup":
+        setup = notification.member_account_setup
+        if setup is None:
+            raise GmailConfigurationError(
+                "Member account setup email is missing its setup record."
+            )
+
+        if not setup.is_pending:
+            raise GmailConfigurationError(
+                "Member account setup is no longer available for delivery."
+            )
+        if setup.notification_sent_at is not None:
+            raise GmailConfigurationError(
+                "Member account setup invitation has already been sent."
+            )
+        if setup.is_expired:
+            raise GmailConfigurationError(
+                "Member account setup invitation has expired."
+            )
+
+        application = setup.application
+        member_account = setup.member_account
+        member = member_account.member
+        user = member_account.user
+
+        if application.stage != "approved" or member.status != "active":
+            raise GmailConfigurationError(
+                "Member account setup is not linked to an approved active member."
+            )
+        if (
+            member_account.is_active
+            or user.is_active
+            or user.has_usable_password()
+        ):
+            raise GmailConfigurationError(
+                "Member account setup is not linked to an inactive account."
+            )
+
+        from apps.members.services.member_account_activation import (
+            member_account_setup_token_for,
+        )
+        from apps.identity_cards.services.chairman_activation import (
+            _activation_base_url,
+        )
+
+        try:
+            raw_token = member_account_setup_token_for(setup)
+            token_hash = hashlib.sha256(
+                raw_token.encode("utf-8")
+            ).hexdigest()
+            if not hmac.compare_digest(token_hash, setup.token_hash):
+                raise GmailConfigurationError(
+                    "Member account setup token verification failed."
+                )
+
+            base_url = _activation_base_url()
+        except ValidationError as exc:
+            raise GmailConfigurationError("; ".join(exc.messages)) from exc
+        except (ValueError, TypeError) as exc:
+            raise GmailConfigurationError(
+                "Member account setup link could not be prepared."
+            ) from exc
+
+        context.update({
+            "setup_url": urljoin(
+                base_url.rstrip("/") + "/",
+                f"members/account-setup/{raw_token}/",
+            ),
+            # The authoritative expiry is recorded only after Gmail accepts
+            # the message, so avoid displaying a pre-acceptance timestamp.
+            "expires_at": "48 hours after delivery",
+            "account_setup_required": True,
+        })
     elif notification.kind == "account_security":
         from apps.accounts.services.account_security import security_email_context
         context.update(security_email_context(notification.account_security_token))

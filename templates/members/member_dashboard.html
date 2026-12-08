@@ -1,119 +1,168 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Member Portal | M.O.D. Nsukka Diocese{% endblock %}
-
+{% block title %}{% if active_section == "dashboard" %}Member Dashboard{% else %}{{ active_section|title }}{% endif %} | M.O.D. Nsukka Diocese{% endblock %}
+{% block main_class %} site-main--full-width member-portal-main{% endblock %}
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/member-dashboard.css' %}?v=20261203">
+<link rel="stylesheet" href="{% static 'css/pages/member-dashboard.css' %}?v=20261207-portal">
 {% endblock %}
 
 {% block content %}
-<div class="member-portal">
-    <header class="member-portal-header">
-        <div>
-            <p class="member-portal-eyebrow">MAN OF ORDER AND DISCIPLINE</p>
-            <h1>Member portal</h1>
-            <p class="member-portal-intro">
-                Verify your official membership identity to continue.
-            </p>
+<div class="member-app" data-member-app>
+    <a class="member-skip-link" href="#member-main">Skip to member portal content</a>
+
+    <aside class="member-sidebar" id="member-navigation" data-member-drawer aria-label="Member navigation">
+        <div class="member-sidebar__brand">
+            <a href="{{ portal_urls.dashboard }}" class="member-brand">
+                <img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="M.O.D. Nigeria official logo" width="64" height="64">
+                <span><strong>M.O.D. NIGERIA</strong><small>NSUKKA DIOCESE</small></span>
+            </a>
+            <button class="member-drawer-close" type="button" data-member-drawer-close aria-label="Close navigation">×</button>
         </div>
-        <a href="{% url 'members:communication_settings' %}">Communication settings</a>
-        {% if user.is_authenticated %}<a href="{% url 'medical:member-profile' %}">Emergency medical profile</a>{% endif %}
-    </header>
-
-    <section class="member-profile-section" aria-labelledby="lookup-heading">
-        <div class="member-section-heading">
-            <div>
-                <h2 id="lookup-heading">Find your membership record</h2>
-                <p>Enter your official membership ID and Uniform ID.</p>
-            </div>
+        <div class="member-sidebar__identity">
+            {% if profile_photo_url %}<img src="{{ profile_photo_url }}" alt="Profile photo of {{ member.full_name }}" class="member-avatar">
+            {% else %}<span class="member-avatar member-avatar--initials" aria-label="{{ member.full_name }}">{{ avatar_initials }}</span>{% endif %}
+            <strong>{{ member.full_name }}</strong>
+            <span>{{ identity_record.official_membership_id|default:"Membership identity pending" }}</span>
         </div>
-
-        {% if error_message %}
-            <div class="member-portal-error" role="alert">
-                {{ error_message }}
-            </div>
-        {% endif %}
-
-        <form method="post" action="{% url 'members:portal' %}"
-              class="member-lookup-form">
-            {% csrf_token %}
-
-            <div class="member-lookup-field">
-                <label for="official_membership_id">
-                    Official membership ID
-                </label>
-                <input
-                    id="official_membership_id"
-                    name="official_membership_id"
-                    type="text"
-                    maxlength="80"
-                    autocomplete="off"
-                    value="{{ request.POST.official_membership_id|default:'' }}"
-                    required
-                >
-            </div>
-
-            <div class="member-lookup-field">
-                <label for="uniform_id">Uniform tag ID</label>
-                <input
-                    id="uniform_id"
-                    name="uniform_id"
-                    type="text"
-                    maxlength="8"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    value="{{ request.POST.uniform_id|default:'' }}"
-                    required
-                >
-            </div>
-
-            <button class="member-portal-primary-button" type="submit">
-                Verify membership
-            </button>
+        <nav class="member-primary-navigation" aria-label="Member menu">
+            {% for group in navigation_groups %}
+                <section class="member-nav-group" aria-label="{{ group.label }}">
+                    <h2>{{ group.label }}</h2>
+                    {% for item in group.items %}
+                        <a href="{{ item.url }}" class="member-nav-link{% if item.active %} is-active{% endif %}"{% if item.active %} aria-current="page"{% endif %}>
+                            <span class="member-nav-icon" aria-hidden="true">{{ item.icon }}</span><span>{{ item.label }}</span>
+                            {% if item.label == "Notifications" and unread_notification_count %}<span class="member-nav-count">{{ unread_notification_count }}</span>{% endif %}
+                        </a>
+                    {% endfor %}
+                </section>
+            {% endfor %}
+        </nav>
+        <div class="member-sidebar__motto">Faith · Discipline · Service</div>
+        <form class="member-logout-form" method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}<button type="submit"><span aria-hidden="true">↪</span> Sign out</button>
         </form>
-    </section>
+    </aside>
 
-    {% if identity_record and member %}
-        <section class="member-identity-card"
-                 aria-labelledby="member-name">
-            <div class="member-identity-mark" aria-hidden="true">
-                {{ member.first_name|first|upper }}{{ member.last_name|first|upper }}
+    <button class="member-drawer-backdrop" type="button" data-member-drawer-close aria-label="Close navigation menu" tabindex="-1"></button>
+
+    <div class="member-workspace">
+        <header class="member-topbar">
+            <div class="member-topbar__left">
+                <button class="member-menu-toggle" type="button" data-member-drawer-toggle aria-controls="member-navigation" aria-expanded="false" aria-label="Open member navigation">☰</button>
+                <a href="{{ portal_urls.dashboard }}" class="member-topbar__brand">
+                    <img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="42" height="42">
+                    <span><strong>M.O.D. NIGERIA</strong><small>Nsukka Diocese</small></span>
+                </a>
             </div>
-
-            <div class="member-identity-copy">
-                <p class="member-card-label">IDENTITY MATCH CONFIRMED</p>
-                <h2 id="member-name">{{ member.full_name }}</h2>
-                <p>{{ parish_name }} · {{ station_name }}</p>
-                <p>{{ deanery_name }} · {{ diocese_name }}</p>
-                <p>Permanent Membership ID: {{ permanent_membership_id }}</p>
-                {% if active_office_identity %}
-                    <p>Current Diocesan office: {{ active_office_identity.office_title }}</p>
-                {% endif %}
-                <p>Uniform ID: {{ identity_record.uniform_id }}</p>
+            <div class="member-topbar__actions">
+                <a class="member-notification-button" href="{{ portal_urls.notifications }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}">
+                    <span aria-hidden="true">♧</span>{% if unread_notification_count %}<b>{{ unread_notification_count }}</b>{% endif %}
+                </a>
+                <a class="member-account-chip" href="{{ portal_urls.profile }}">
+                    {% if profile_photo_url %}<img src="{{ profile_photo_url }}" alt="" class="member-avatar member-avatar--small">
+                    {% else %}<span class="member-avatar member-avatar--initials member-avatar--small" aria-hidden="true">{{ avatar_initials }}</span>{% endif %}
+                    <span>{{ member.full_name }}</span><span aria-hidden="true">⌄</span>
+                </a>
             </div>
+        </header>
 
-            <span class="member-status member-status-{{ member.status|slugify }}">
-                {{ member.get_status_display }}
-            </span>
-        </section>
+        <div class="member-main" id="member-main">
+            {% if active_section == "dashboard" %}
+                <section class="member-welcome" aria-labelledby="welcome-heading">
+                    {% if profile_photo_url %}<img src="{{ profile_photo_url }}" alt="Profile photo of {{ member.full_name }}" class="member-welcome__photo">
+                    {% else %}<span class="member-welcome__photo member-avatar--initials" aria-label="{{ member.full_name }}">{{ avatar_initials }}</span>{% endif %}
+                    <div class="member-welcome__copy">
+                        <p>One Body. One Faith. One Mission.</p>
+                        <h1 id="welcome-heading">Welcome back,<br><strong>{{ member.full_name }}</strong></h1>
+                        <div class="member-welcome__meta">
+                            <span>M.O.D. Member{% if identity_record %} · {{ identity_record.official_membership_id }}{% endif %}</span>
+                            <span class="member-status-pill member-status-pill--{{ member.status|slugify }}"><span aria-hidden="true">●</span> {{ member.get_status_display }}</span>
+                        </div>
+                    </div>
+                    <div class="member-welcome__crest" aria-hidden="true">M.O.D.</div>
+                </section>
 
-        <section class="member-correction-notice">
-            <div>
-                <h2>Need to correct your information?</h2>
-                <p>
-                    Official profile corrections require identity verification
-                    and approval. The correction request service is not yet
-                    available through this portal.
-                </p>
-            </div>
-        </section>
+                <section class="member-identity-summary" aria-label="Membership identity summary">
+                    <span class="member-summary-icon" aria-hidden="true">▣</span>
+                    <div class="member-identity-summary__copy"><small>YOUR MEMBERSHIP ID</small><strong>{{ identity_record.official_membership_id|default:"Identity not yet allocated" }}</strong><span>{% if parish %}{{ parish.name }} · {% endif %}{% if deanery %}{{ deanery.name }} Deanery{% else %}{{ diocese.name|default:"Nsukka Diocese" }}{% endif %}</span></div>
+                    <a href="{{ portal_urls.identity }}" aria-label="View membership identity">›</a>
+                </section>
 
-        <p class="member-portal-footer">
-            This lookup confirms basic membership identity only. Private
-            contact information, emergency details, medical information,
-            and other restricted records are not displayed here.
-        </p>
-    {% endif %}
+                <section class="member-summary-grid" aria-label="Member summary">
+                    <a class="member-summary-card member-summary-card--events" href="{{ portal_urls.events }}"><span class="member-summary-card__icon" aria-hidden="true">▦</span><strong>{{ upcoming_event_count|stringformat:"02d" }}</strong><span>Upcoming Events</span><small>View events <b aria-hidden="true">→</b></small></a>
+                    <a class="member-summary-card member-summary-card--attendance" href="{{ portal_urls.registrations }}"><span class="member-summary-card__icon" aria-hidden="true">♧</span><strong>{{ attendance_count }}</strong><span>Attendance Records</span><small>View history <b aria-hidden="true">→</b></small></a>
+                    <a class="member-summary-card member-summary-card--finance" href="{{ portal_urls.dues }}"><span class="member-summary-card__icon" aria-hidden="true">₦</span><strong>—</strong><span>Finance Records</span><small>View details <b aria-hidden="true">→</b></small></a>
+                    <a class="member-summary-card member-summary-card--status" href="{{ portal_urls.identity }}"><span class="member-summary-card__icon" aria-hidden="true">✓</span><strong>{{ member.get_status_display }}</strong><span>Membership Status</span><small>View details <b aria-hidden="true">→</b></small></a>
+                </section>
+
+                <div class="member-dashboard-grid member-dashboard-grid--feature">
+                    <section class="member-panel member-events-panel" id="member-events" aria-labelledby="upcoming-heading">
+                        <header class="member-panel__heading"><div><span class="member-panel__icon" aria-hidden="true">▦</span><div><p>ACTIVITIES & PARTICIPATION</p><h2 id="upcoming-heading">Upcoming Activities &amp; Events</h2></div></div><a href="{{ portal_urls.events }}">View all events <span aria-hidden="true">→</span></a></header>
+                        {% for event in upcoming_events %}
+                            <article class="member-event-row">
+                                {% with public_event=event.public_linked_event %}{% if public_event and public_event.poster %}<img class="member-event-row__poster" src="{% url 'public_events:event-poster' public_event.slug %}" alt="Poster for {{ public_event.title }}" loading="lazy">{% endif %}{% endwith %}
+                                <span class="member-event-row__date"><strong>{{ event.starts_at|date:"d" }}</strong><small>{{ event.starts_at|date:"M" }}</small></span>
+                                <div class="member-event-row__copy"><h3>{{ event.name }}</h3><p>{{ event.get_scope_label }}{% if event.venue %} · {{ event.venue }}{% endif %}</p><time datetime="{{ event.starts_at|date:'c' }}">{{ event.starts_at|date:"D, j M Y · g:i A" }}</time></div>
+                                {% if event.member_is_registered %}<span class="member-event-status">Registered</span>{% elif event.public_linked_event and event.public_linked_event.registration_url %}<a class="member-small-action" href="{% url 'public_events:event-detail' event.public_linked_event.slug %}">Details</a>{% endif %}
+                            </article>
+                        {% empty %}<p class="member-empty-state">There are no upcoming events for your organization right now.</p>{% endfor %}
+                    </section>
+                    <section class="member-panel member-announcements-panel" aria-labelledby="updates-heading">
+                        <header class="member-panel__heading member-panel__heading--dark"><div><span class="member-panel__icon" aria-hidden="true">⚑</span><div><p>OFFICIAL DIOCESAN EVENTS</p><h2 id="updates-heading">Organizational Updates</h2></div></div><a href="{{ portal_urls.announcements }}">View all <span aria-hidden="true">→</span></a></header>
+                        <div class="member-update-list">
+                            {% for update in organizational_updates %}<a class="member-update-row" href="{% url 'public_events:event-detail' update.slug %}"><span aria-hidden="true">⚑</span><span><strong>{{ update.title }}</strong><small>{{ update.short_description|truncatechars:105 }}</small></span><time datetime="{{ update.starts_at|date:'c' }}">{{ update.starts_at|date:"j M" }}</time></a>
+                            {% empty %}<p class="member-empty-state">There are no published Diocese updates at this time.</p>{% endfor %}
+                        </div>
+                    </section>
+                </div>
+
+                <div class="member-dashboard-grid member-dashboard-grid--lower">
+                    <section class="member-panel" aria-labelledby="activity-heading"><header class="member-panel__heading"><div><span class="member-panel__icon" aria-hidden="true">◷</span><div><p>YOUR RECORD</p><h2 id="activity-heading">My Recent Activity</h2></div></div><a href="{{ portal_urls.registrations }}">View all <span aria-hidden="true">→</span></a></header>
+                        {% for activity in recent_activity %}<div class="member-activity-row"><span class="member-activity-row__icon" aria-hidden="true">{{ activity.icon }}</span><span><strong>{{ activity.label }}</strong><small>{{ activity.detail }}</small></span><time datetime="{{ activity.when|date:'c' }}">{{ activity.when|date:"j M Y" }}</time></div>
+                        {% empty %}<p class="member-empty-state">Your event registrations and attendance records will appear here.</p>{% endfor %}
+                    </section>
+                    <section class="member-panel member-finance-panel" aria-labelledby="finance-heading"><header class="member-panel__heading"><div><span class="member-panel__icon" aria-hidden="true">₦</span><div><p>FINANCIAL SERVICES</p><h2 id="finance-heading">Finance Summary</h2></div></div></header><div class="member-finance-unavailable"><strong>Finance records are not available in this portal yet.</strong><p>No balance or payment amount is shown until an authorized finance service is connected.</p></div><a class="member-panel-action" href="{{ portal_urls.dues }}">Finance details <span aria-hidden="true">→</span></a></section>
+                </div>
+            {% elif active_section == "events" %}
+                <section class="member-page-heading"><p>ACTIVITIES &amp; PARTICIPATION</p><h1>Events &amp; Programmes</h1><span>Events published for your Diocese, Deanery, Parish, or assigned Station.</span></section><section class="member-panel"><p class="member-event-scope-note">Event visibility follows your own current organizational placement. Registration is available only when the event authority enables it.</p>{% for event in all_member_events %}<article class="member-event-row">{% with public_event=event.public_linked_event %}{% if public_event and public_event.poster %}<img class="member-event-row__poster" src="{% url 'public_events:event-poster' public_event.slug %}" alt="Poster for {{ public_event.title }}" loading="lazy">{% endif %}{% endwith %}<span class="member-event-row__date"><strong>{{ event.starts_at|date:"d" }}</strong><small>{{ event.starts_at|date:"M" }}</small></span><div class="member-event-row__copy"><h2>{{ event.name }}</h2><p>{{ event.get_scope_label }}{% if event.venue %} · {{ event.venue }}{% endif %}</p>{% if event.description %}<p>{{ event.description|truncatechars:180 }}</p>{% endif %}<time datetime="{{ event.starts_at|date:'c' }}">{{ event.starts_at|date:"D, j M Y · g:i A" }}</time></div>{% if event.member_is_registered %}<span class="member-event-status">Registered</span>{% elif event.public_linked_event and event.public_linked_event.registration_url %}<a class="member-small-action" href="{% url 'public_events:event-detail' event.public_linked_event.slug %}">Registration details</a>{% endif %}</article>{% empty %}<p class="member-empty-state">There are no current or upcoming attendance events for your organization.</p>{% endfor %}<p class="member-event-scope-note">Browse publicly published Diocese events and programmes on the <a href="{{ portal_urls.events }}">public events page</a>.</p></section>
+            {% elif active_section == "profile" %}
+                <section class="member-page-heading"><p>MEMBERSHIP SERVICES</p><h1>My Profile</h1><span>Official member details are read-only in this portal.</span></section>
+                <section class="member-panel member-detail-panel"><div class="member-profile-heading">{% if profile_photo_url %}<img src="{{ profile_photo_url }}" alt="Profile photo of {{ member.full_name }}">{% else %}<span class="member-avatar member-avatar--initials">{{ avatar_initials }}</span>{% endif %}<div><h2>{{ member.full_name }}</h2><span class="member-status-pill member-status-pill--{{ member.status|slugify }}">{{ member.get_status_display }}</span></div></div>
+                    <dl class="member-readonly-grid"><div><dt>Permanent Membership ID</dt><dd>{{ identity_record.official_membership_id|default:"Not allocated" }}</dd></div><div><dt>Registration date</dt><dd>{{ registration_date|date:"j F Y" }}</dd></div><div><dt>Parish</dt><dd>{{ parish.name|default:"Not assigned" }}</dd></div><div><dt>Deanery</dt><dd>{{ deanery.name|default:"Not assigned" }}</dd></div><div><dt>Diocese</dt><dd>{{ diocese.name|default:"Nsukka Diocese" }}</dd></div>{% if profile.email %}<div><dt>Email</dt><dd>{{ profile.email }}</dd></div>{% endif %}{% if profile.phone_number %}<div><dt>Phone</dt><dd>{{ profile.phone_number }}</dd></div>{% endif %}{% if profile.current_rank %}<div><dt>Current rank</dt><dd>{{ profile.current_rank }}</dd></div>{% endif %}{% if profile.category %}<div><dt>Membership category</dt><dd>{{ profile.category }}</dd></div>{% endif %}</dl>
+                </section>
+            {% elif active_section == "identity" or active_section == "verification" or active_section == "card" %}
+                <section class="member-page-heading"><p>MEMBERSHIP SERVICES</p><h1>{% if active_section == "identity" %}Membership Identity{% elif active_section == "card" %}Digital Membership Card{% else %}Membership Verification{% endif %}</h1><span>Your own official identity details and card status.</span></section>
+                <section class="member-identity-detail"><span class="member-summary-icon" aria-hidden="true">▣</span><div><small>PERMANENT MEMBERSHIP ID</small><strong>{{ identity_record.official_membership_id|default:"Not allocated" }}</strong><span>{{ member.full_name }} · {{ parish.name|default:"Organization pending" }}</span></div><span class="member-status-pill member-status-pill--{{ member.status|slugify }}">{{ member.get_status_display }}</span></section>
+                <section class="member-panel member-detail-panel"><h2>Physical card status</h2>{% if active_card %}<dl class="member-readonly-grid"><div><dt>Card status</dt><dd>{{ active_card.get_status_display }}</dd></div><div><dt>Date issued</dt><dd>{{ active_card.issued_at|date:"j F Y" }}</dd></div><div><dt>Card number</dt><dd>{{ active_card.card_number }}</dd></div></dl><p>The secure verification page and QR credential remain available through your separate card record.</p><a class="member-panel-action" href="{% url 'identity_cards_web:public-membership-profile' active_card.verification_token %}">Open card verification <span aria-hidden="true">→</span></a>{% else %}<p>No active physical card is recorded for your membership.</p>{% endif %}</section>
+            {% elif active_section == "organization" %}
+                <section class="member-page-heading"><p>MEMBERSHIP SERVICES</p><h1>My Organization</h1><span>Your current placement in the Diocese structure.</span></section><section class="member-panel member-detail-panel"><dl class="member-readonly-grid"><div><dt>Diocese</dt><dd>{{ diocese.name|default:"Nsukka Diocese" }}</dd></div><div><dt>Deanery</dt><dd>{{ deanery.name|default:"Not assigned" }}</dd></div><div><dt>Parish</dt><dd>{{ parish.name|default:"Not assigned" }}</dd></div><div><dt>Station</dt><dd>{{ member.station.name|default:"Not assigned" }}</dd></div></dl></section>
+            {% elif active_section == "registrations" %}
+                <section class="member-page-heading"><p>ACTIVITIES &amp; PARTICIPATION</p><h1>My Event Registrations</h1><span>Registration records linked to your member identity.</span></section><section class="member-panel">{% for registration in member_registrations %}<article class="member-event-row"><span class="member-event-row__date"><strong>{{ registration.registered_at|date:"d" }}</strong><small>{{ registration.registered_at|date:"M" }}</small></span><div class="member-event-row__copy"><h2>{{ registration.event.name }}</h2><p>{{ registration.event.get_scope_label }}</p><time datetime="{{ registration.registered_at|date:'c' }}">Registered {{ registration.registered_at|date:"j M Y" }}</time></div><span class="member-event-status">{{ registration.get_status_display }}</span></article>{% empty %}<p class="member-empty-state">No event registrations are recorded for your membership.</p>{% endfor %}</section>
+            {% elif active_section == "notifications" %}
+                <section class="member-page-heading"><p>COMMUNICATION</p><h1>Notifications</h1><span>Notifications addressed to your signed-in account.</span></section><section class="member-panel">{% for notification in notifications %}<article class="member-notification-row"><span aria-hidden="true">♧</span><div><h2>{{ notification.title }}</h2><p>{{ notification.message }}</p><time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|date:"j M Y · g:i A" }}</time></div>{% if not notification.read_at %}<b>New</b>{% endif %}</article>{% empty %}<p class="member-empty-state">You have no notifications.</p>{% endfor %}</section>
+            {% elif active_section == "announcements" %}
+                <section class="member-page-heading"><p>COMMUNICATION</p><h1>Announcements &amp; Organizational Updates</h1><span>Published public Diocese events and notices.</span></section><section class="member-panel">{% for update in organizational_updates %}<article class="member-event-row"><span class="member-event-row__date"><strong>{{ update.starts_at|date:"d" }}</strong><small>{{ update.starts_at|date:"M" }}</small></span><div class="member-event-row__copy"><h2>{{ update.title }}</h2><p>{{ update.short_description }}</p><time datetime="{{ update.starts_at|date:'c' }}">{{ update.starts_at|date:"j M Y · g:i A" }}</time></div><a class="member-small-action" href="{% url 'public_events:event-detail' update.slug %}">Read</a></article>{% empty %}<p class="member-empty-state">There are no published Diocese updates at this time.</p>{% endfor %}</section>
+            {% elif active_section == "corrections" %}
+                <section class="member-page-heading"><p>MEMBERSHIP SERVICES</p><h1>Profile Correction Requests</h1><span>Official membership details remain read-only.</span></section><section class="member-panel member-unavailable-panel"><span aria-hidden="true">☷</span><h2>Member correction requests are not available in the portal yet</h2><p>The database contains correction request and proposal records, but member submission, authorized review screens, and the approved update workflow are not connected. Contact your Parish Commander to submit a correction through the authorized office while this workflow is completed.</p></section>
+            {% elif active_section == "dues" or active_section == "payment" or active_section == "payment-history" or active_section == "receipts" %}
+                <section class="member-page-heading"><p>FINANCIAL SERVICES</p><h1>{% if active_section == "dues" %}My Dues{% elif active_section == "payment" %}Make Payment{% elif active_section == "payment-history" %}Payment History{% else %}Receipts{% endif %}</h1><span>Member-specific financial information.</span></section><section class="member-panel member-unavailable-panel"><span aria-hidden="true">₦</span><h2>Finance services are not connected to this portal</h2><p>No balances, payment links, receipts, or transaction records are fabricated or shown here. This page will use the platform's authorized finance service when one is available.</p></section>
+            {% elif active_section == "support" %}
+                <section class="member-page-heading"><p>COMMUNICATION</p><h1>Help &amp; Support</h1><span>Get assistance through your established M.O.D. organizational channels.</span></section><section class="member-panel member-unavailable-panel"><h2>Contact your Parish or Deanery leadership</h2><p>The platform does not currently have a member support ticket service.</p></section>
+            {% elif active_section == "account" %}
+                <section class="member-page-heading"><p>ACCOUNT MANAGEMENT</p><h1>Account Settings</h1><span>Manage login and communication preferences separately from official membership details.</span></section><section class="member-panel member-account-actions"><a href="{{ portal_urls.account }}"><strong>Account security</strong><span>Manage your login username and recovery options.</span>→</a><a href="{{ portal_urls.account }}"><strong>Change password</strong><span>Update the password used to sign in.</span>→</a><a href="{{ portal_urls.account }}"><strong>Communication settings</strong><span>Manage notification preferences for your saved contact.</span>→</a></section>
+            {% endif %}
+        </div>
+    </div>
+
+    <nav class="member-bottom-navigation" aria-label="Mobile quick navigation">
+        <a href="{{ portal_urls.dashboard }}"{% if active_section == "dashboard" %} aria-current="page"{% endif %}><span aria-hidden="true">⌂</span><small>Home</small></a>
+        <a href="{{ portal_urls.events }}"{% if active_section == "events" %} aria-current="page"{% endif %}><span aria-hidden="true">▦</span><small>Activities</small></a>
+        <a href="{{ portal_urls.identity }}"{% if active_section == "identity" %} aria-current="page"{% endif %}><span aria-hidden="true">▣</span><small>Membership</small></a>
+        <a href="{{ portal_urls.dues }}"{% if active_section == "dues" %} aria-current="page"{% endif %}><span aria-hidden="true">₦</span><small>Finance</small></a>
+        <a href="{{ portal_urls.profile }}"{% if active_section == "profile" %} aria-current="page"{% endif %}><span aria-hidden="true">●</span><small>Profile</small></a>
+    </nav>
 </div>
 {% endblock %}
+
+{% block page_js %}<script src="{% static 'js/pages/member-portal.js' %}?v=20261207" defer></script>{% endblock %}

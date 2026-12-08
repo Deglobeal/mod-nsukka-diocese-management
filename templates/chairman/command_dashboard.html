@@ -66,7 +66,7 @@
         </article>
         <article class="chairman-stat-card">
             <span class="chairman-stat-card__icon" aria-hidden="true">▤</span>
-            <div><h2>Pending applications</h2><p>{{ pending_count }}</p></div>
+            <div><h2>Applications under review</h2><p>{{ applications_in_review_count }}</p></div>
         </article>
         <article class="chairman-stat-card">
             <span class="chairman-stat-card__icon" aria-hidden="true">✓</span>
@@ -79,6 +79,7 @@
     </section>
 
     <nav class="chairman-dashboard-actions" aria-label="Quick actions">
+        <a href="{% url 'chairman:dashboard' %}#applications-in-progress"><span aria-hidden="true">▤</span><strong>All pending applications</strong></a>
         <a href="{% url 'chairman:audit-history' %}"><span aria-hidden="true">▥</span><strong>View activity</strong></a>
         <a href="#download-centre"><span aria-hidden="true">↓</span><strong>Forms and documents</strong></a>
         {% if can_manage_diocesan_events %}<a href="{% url 'chairman:event-dashboard' %}"><span aria-hidden="true">◷</span><strong>Manage events</strong></a>{% endif %}
@@ -188,6 +189,8 @@
             {% endif %}
         </section>
     </div>
+
+    {% include "chairman/components/applications_in_progress.html" %}
 
     {% include "chairman/components/membership_application_queue.html" %}
 
