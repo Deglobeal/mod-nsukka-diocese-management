@@ -90,7 +90,7 @@ not the person's permanent membership identity.
 It must support:
 
 - Office account creation.
-- Unique username.
+- Owner-selected unique username during initial activation.
 - Independent password creation and secure password storage.
 - Appointment-specific account identity.
 - Invitation and activation.
@@ -103,7 +103,14 @@ It must support:
 - Security and audit history.
 - Appointment-linked account lifecycle.
 
+An invited Office Account must not have a username or password assigned
+by an administrator.
+
+The office holder must choose their own unique username and password
+through the secure initial activation process.
+
 Each Office Account must belong to exactly one office appointment.
+
 
 ### 2.3 Multiple Offices
 
@@ -171,7 +178,11 @@ Every account must have its own identity and authentication credentials.
 The account system must provide:
 
 - Unique account identifiers.
-- Unique usernames.
+- Unique usernames for activated accounts.
+- No username assignment to an invited Office Account before activation.
+- Username selection by the Office Account owner during initial activation.
+- Case-insensitive username uniqueness.
+- Mandatory username validation before account activation.
 - Secure password hashing using established framework security mechanisms.
 - Password validation.
 - Password change.
@@ -224,16 +235,22 @@ The process must support:
 
 - Office definition selection.
 - Appointment identity.
-- Account creation.
-- Unique username assignment.
+- Independent account creation.
+- Creation in INVITED status.
+- No administrator-assigned username.
+- No password credential before initial activation.
 - Account invitation.
-- Secure password setup.
-- Account activation.
+- Owner-selected unique username during activation.
+- Secure password setup by the account owner.
+- Account activation after successful credential setup.
 - Permission assignment.
 - Recording of provisioning and activation events.
 
 Office account creation must not depend on creating or activating a
 Personal Member Account.
+
+Every new appointment must receive a completely new Office Account.
+
 
 ### 6.3 Invitations
 
@@ -248,7 +265,25 @@ They must support:
 - Activation status tracking.
 - Audit history.
 
+An invitation must allow the intended office holder to establish their
+own account credentials.
+
+During initial activation, the office holder must:
+
+1. Open the valid invitation link.
+2. Choose an available username.
+3. Create and confirm a password.
+4. Complete the required activation checks.
+5. Activate the Office Account.
+
+The system must validate username uniqueness before activation.
+
+Administrators must not choose, assign, or set passwords for Office Account
+owners.
+
 A new appointment must receive a new invitation for its new Office Account.
+Previous appointment invitations must never be reused.
+
 
 ## 7. Password Management and Recovery
 
@@ -344,18 +379,22 @@ The system must support appropriate states, including:
 
 Lifecycle transitions must be controlled and recorded.
 
+
 ### Office Account Lifecycle
 
 1. An approved appointment is created.
-2. A new Office Account is provisioned.
-3. An invitation is issued.
-4. The office holder establishes credentials.
-5. The Office Account becomes active.
-6. The account remains associated with that appointment.
-7. When the appointment ends, its Office Account is deactivated.
-8. The account and its history remain available for authorized audit purposes.
+2. A new Office Account is provisioned with INVITED status.
+3. The account has no username or password credential.
+4. An invitation is issued to the intended office holder.
+5. The office holder chooses a unique username and creates a password.
+6. The system validates the credentials and activates the Office Account.
+7. The account remains associated with that appointment.
+8. When the appointment ends, its Office Account is deactivated.
+9. The account and its history remain available for authorized audit purposes.
 
-A later reappointment creates a completely new account.
+A later reappointment creates a completely new account and invitation.
+The previous appointment's account must never be reused or reactivated.
+
 
 ### Personal Account Lifecycle
 
@@ -633,6 +672,7 @@ reason, and agreed decision.
 | 2026-12-08 | Confirmed one new Office Account for every appointment, including reappointments. |
 | 2026-12-08 | Confirmed independent development before platform integration. |
 | 2026-12-08 | Confirmed that existing account workflows must not be dependencies during initial development. |
+| 2026-12-08 | Confirmed that Office Account owners choose their own usernames and passwords during initial activation; administrators do not assign credentials. |
 
 ---
 
