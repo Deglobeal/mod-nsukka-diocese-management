@@ -3,7 +3,7 @@ from email.message import EmailMessage
 from importlib.util import find_spec
 from types import SimpleNamespace
 from unittest import skipUnless
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.contrib import admin
@@ -44,9 +44,11 @@ from apps.notifications.services.gmail_api import (
     GmailConfigurationError,
     GmailOutcomeUnknownError,
     GmailQuotaError,
+    GmailRecipientError,
     _load_credentials,
     build_mime_message,
 )
+from apps.notifications.services.gmail_smtp import GmailSMTPTransientError
 from apps.notifications.services.sponsor_lookup import find_active_sponsor
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
@@ -472,21 +474,303 @@ class EmailOutboxTests(TestCase):
         self.assertEqual(notification.status, EmailNotification.Status.SIMULATED)
         self.assertEqual(result["simulated"], 1)
 
-    @override_settings(GMAIL_API_ENABLED=False)
-    def test_real_processing_is_disabled_without_an_explicit_setting(self):
+    @override_settings(GMAIL_API_ENABLED=False, GMAIL_SMTP_ENABLED=False)
+    def test_false_api_override_does_not_silently_skip_outbox_processing(self):
         notification = EmailNotification.objects.create(
             application=self.application,
             kind=EmailNotification.Kind.PARISH_VERIFIED,
             recipient_email="submitted@example.test",
             subject="Parish verified",
-            idempotency_key="disabled-send-test",
+            idempotency_key="api-override-does-not-skip-test",
         )
-        with patch("apps.notifications.services.email_outbox.send_gmail_message") as send:
-            with self.assertRaisesMessage(RuntimeError, "Gmail delivery is disabled"):
-                process_email_outbox(simulate=False)
-        send.assert_not_called()
+        with patch(
+            "apps.notifications.services.email_outbox.send_gmail_message",
+            side_effect=GmailConfigurationError("API credentials are unavailable."),
+        ) as send:
+            result = process_email_outbox(simulate=False)
+        send.assert_called_once()
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, EmailNotification.Status.FAILED)
+        self.assertIn("Gmail SMTP fallback is disabled", notification.last_error)
+        self.assertEqual(result["failed"], 1)
+
+    @override_settings(GMAIL_SMTP_ENABLED=True)
+    def test_api_success_does_not_call_smtp_and_records_api_provider(self):
+        notification = EmailNotification.objects.create(
+            application=self.application,
+            kind=EmailNotification.Kind.PARISH_VERIFIED,
+            recipient_email="submitted@example.test",
+            subject="Parish verified",
+            idempotency_key="api-primary-provider-test",
+        )
+        with (
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_message",
+                return_value="api-message-id",
+            ) as api_send,
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_smtp_message",
+            ) as smtp_send,
+        ):
+            result = process_email_outbox(simulate=False)
+
+        notification.refresh_from_db()
+        api_send.assert_called_once()
+        smtp_send.assert_not_called()
+        self.assertEqual(notification.status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(
+            notification.delivery_provider,
+            EmailNotification.DeliveryProvider.GMAIL_API,
+        )
+        self.assertEqual(notification.gmail_message_id, "api-message-id")
+        self.assertEqual(result["accepted_by_gmail"], 1)
+        self.assertEqual(result["accepted_by_smtp"], 0)
+
+    @override_settings(GMAIL_SMTP_ENABLED=True)
+    def test_oauth_failure_falls_back_to_smtp_and_records_provider(self):
+        notification = EmailNotification.objects.create(
+            application=self.application,
+            kind=EmailNotification.Kind.REGISTRATION_RECEIVED,
+            recipient_email="submitted@example.test",
+            subject="Registration received",
+            idempotency_key="oauth-smtp-fallback-test",
+        )
+        with (
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_message",
+                side_effect=GmailAuthenticationError(
+                    "Gmail OAuth refresh failed; authorize the sending account again."
+                ),
+            ) as api_send,
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_smtp_message",
+                return_value="",
+            ) as smtp_send,
+        ):
+            result = process_email_outbox(simulate=False)
+
+        notification.refresh_from_db()
+        api_send.assert_called_once()
+        smtp_send.assert_called_once()
+        self.assertEqual(notification.status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(
+            notification.delivery_provider,
+            EmailNotification.DeliveryProvider.GMAIL_SMTP,
+        )
+        self.assertEqual(notification.gmail_message_id, "")
+        self.assertIn("Gmail OAuth refresh failed", notification.last_error)
+        self.assertEqual(result["accepted_by_smtp"], 1)
+
+    @override_settings(GMAIL_SMTP_ENABLED=True)
+    def test_missing_api_credentials_fall_back_to_smtp(self):
+        notification = EmailNotification.objects.create(
+            application=self.application,
+            kind=EmailNotification.Kind.PARISH_VERIFIED,
+            recipient_email="submitted@example.test",
+            subject="Parish verified",
+            idempotency_key="missing-api-credentials-smtp-fallback-test",
+        )
+        with (
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_message",
+                side_effect=GmailConfigurationError(
+                    "Gmail OAuth credential or token file is unavailable."
+                ),
+            ),
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_smtp_message",
+                return_value="",
+            ) as smtp_send,
+        ):
+            result = process_email_outbox(simulate=False)
+
+        notification.refresh_from_db()
+        smtp_send.assert_called_once()
+        self.assertEqual(notification.status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(
+            notification.delivery_provider,
+            EmailNotification.DeliveryProvider.GMAIL_SMTP,
+        )
+        self.assertIn("Gmail OAuth credential or token file is unavailable", notification.last_error)
+        self.assertEqual(result["accepted_by_smtp"], 1)
+
+    @override_settings(GMAIL_SMTP_ENABLED=True)
+    def test_two_definite_provider_failures_keep_both_safe_errors_and_retry(self):
+        notification = EmailNotification.objects.create(
+            application=self.application,
+            kind=EmailNotification.Kind.PARISH_VERIFIED,
+            recipient_email="submitted@example.test",
+            subject="Parish verified",
+            idempotency_key="two-provider-failures-test",
+        )
+        with (
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_message",
+                side_effect=GmailAuthenticationError("API authorization failed."),
+            ),
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_smtp_message",
+                side_effect=GmailSMTPTransientError(
+                    "SMTP connection failed before message submission.",
+                    retryable=True,
+                ),
+            ),
+        ):
+            result = process_email_outbox(simulate=False)
+
         notification.refresh_from_db()
         self.assertEqual(notification.status, EmailNotification.Status.QUEUED)
+        self.assertEqual(notification.attempt_count, 1)
+        self.assertIn("API authorization failed.", notification.last_error)
+        self.assertIn("SMTP connection failed", notification.last_error)
+        self.assertEqual(result["retry_scheduled"], 1)
+
+    @override_settings(GMAIL_SMTP_ENABLED=True)
+    def test_uncertain_api_acceptance_never_calls_smtp(self):
+        notification = EmailNotification.objects.create(
+            application=self.application,
+            kind=EmailNotification.Kind.PARISH_VERIFIED,
+            recipient_email="submitted@example.test",
+            subject="Parish verified",
+            idempotency_key="uncertain-api-no-smtp-test",
+        )
+        with (
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_message",
+                side_effect=GmailOutcomeUnknownError("Gmail outcome is unknown."),
+            ),
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_smtp_message",
+            ) as smtp_send,
+        ):
+            result = process_email_outbox(simulate=False)
+
+        notification.refresh_from_db()
+        smtp_send.assert_not_called()
+        self.assertEqual(notification.status, EmailNotification.Status.NEEDS_REVIEW)
+        self.assertEqual(result["send_outcome_unknown"], 1)
+
+    @override_settings(GMAIL_SMTP_ENABLED=True)
+    def test_recipient_rejection_does_not_use_smtp_fallback(self):
+        notification = EmailNotification.objects.create(
+            application=self.application,
+            kind=EmailNotification.Kind.PARISH_VERIFIED,
+            recipient_email="submitted@example.test",
+            subject="Parish verified",
+            idempotency_key="recipient-rejection-no-smtp-test",
+        )
+        with (
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_message",
+                side_effect=GmailRecipientError("Gmail rejected the recipient."),
+            ),
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_smtp_message",
+            ) as smtp_send,
+        ):
+            result = process_email_outbox(simulate=False)
+
+        notification.refresh_from_db()
+        smtp_send.assert_not_called()
+        self.assertEqual(notification.status, EmailNotification.Status.FAILED)
+        self.assertEqual(notification.last_error, "Gmail rejected the recipient.")
+        self.assertEqual(result["failed"], 1)
+
+    def test_accepted_message_is_not_claimed_or_sent_again(self):
+        notification = EmailNotification.objects.create(
+            application=self.application,
+            kind=EmailNotification.Kind.PARISH_VERIFIED,
+            recipient_email="submitted@example.test",
+            subject="Parish verified",
+            idempotency_key="accepted-once-test",
+        )
+        with patch(
+            "apps.notifications.services.email_outbox.send_gmail_message",
+            return_value="accepted-once-message-id",
+        ) as send:
+            first = process_email_outbox(simulate=False)
+            second = process_email_outbox(simulate=False)
+
+        notification.refresh_from_db()
+        self.assertEqual(send.call_count, 1)
+        self.assertEqual(first["accepted_by_gmail"], 1)
+        self.assertEqual(second["processed"], 0)
+        self.assertEqual(notification.status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(
+            notification.delivery_provider,
+            EmailNotification.DeliveryProvider.GMAIL_API,
+        )
+
+    @override_settings(GMAIL_SMTP_ENABLED=True)
+    def test_sponsor_verification_uses_the_shared_dual_provider_delivery(self):
+        sponsor = Member.objects.create(
+            first_name="Sam", last_name="Fallback Sponsor", parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        verification = SponsorVerification.objects.create(
+            application=self.application,
+            sponsor=sponsor,
+            official_membership_id="MOD-SPONSOR-FALLBACK",
+            recipient_phone="+2348012345678",
+            token_hash="b" * 64,
+            expires_at=timezone.now() + timedelta(hours=48),
+        )
+        notification = queue_sponsor_verification_email(
+            application=self.application,
+            verification=verification,
+            sponsor_email="sponsor@example.test",
+            response_url="https://example.test/notifications/sponsor/test-token/",
+        )
+        with (
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_message",
+                side_effect=GmailConfigurationError("API credentials unavailable."),
+            ),
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_smtp_message",
+                return_value="",
+            ) as smtp_send,
+        ):
+            result = process_email_outbox(
+                simulate=False,
+                notification_ids=(notification.pk,),
+            )
+
+        notification.refresh_from_db()
+        smtp_send.assert_called_once()
+        self.assertEqual(result["accepted_by_smtp"], 1)
+        self.assertEqual(notification.status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(
+            notification.delivery_provider,
+            EmailNotification.DeliveryProvider.GMAIL_SMTP,
+        )
+
+    @override_settings(GMAIL_SMTP_ENABLED=True)
+    def test_registration_confirmation_uses_the_shared_dual_provider_delivery(self):
+        notification = queue_registration_email(application=self.application)
+        with (
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_message",
+                side_effect=GmailConfigurationError("API credentials unavailable."),
+            ),
+            patch(
+                "apps.notifications.services.email_outbox.send_gmail_smtp_message",
+                return_value="",
+            ) as smtp_send,
+        ):
+            result = process_email_outbox(
+                simulate=False,
+                notification_ids=(notification.pk,),
+            )
+
+        notification.refresh_from_db()
+        smtp_send.assert_called_once()
+        self.assertEqual(result["accepted_by_smtp"], 1)
+        self.assertEqual(notification.status, EmailNotification.Status.ACCEPTED)
+        self.assertEqual(
+            notification.delivery_provider,
+            EmailNotification.DeliveryProvider.GMAIL_SMTP,
+        )
 
     @override_settings(
         GMAIL_OAUTH_CREDENTIALS_FILE="",
@@ -498,6 +782,33 @@ class EmailOutboxTests(TestCase):
         self.assertEqual(
             str(raised.exception),
             "Gmail OAuth credential and token file paths are not configured.",
+        )
+
+    @skipUnless(find_spec("google.oauth2.credentials"), "Google Gmail client is installed")
+    @override_settings(
+        GMAIL_OAUTH_CREDENTIALS_JSON='{"installed": {}}',
+        GMAIL_OAUTH_TOKEN_JSON='{"refresh_token": "test-only"}',
+    )
+    def test_expired_gmail_refresh_token_fails_with_safe_reauthorization_message(self):
+        from google.auth.exceptions import RefreshError
+
+        credentials = Mock()
+        credentials.has_scopes.return_value = True
+        credentials.valid = False
+        credentials.expired = True
+        credentials.refresh_token = "test-only"
+        credentials.refresh.side_effect = RefreshError("provider detail")
+
+        with patch(
+            "google.oauth2.credentials.Credentials.from_authorized_user_info",
+            return_value=credentials,
+        ):
+            with self.assertRaises(GmailAuthenticationError) as raised:
+                _load_credentials()
+
+        self.assertEqual(
+            str(raised.exception),
+            "Gmail OAuth refresh failed; authorize the sending account again.",
         )
 
     @override_settings(GMAIL_API_ENABLED=True)
@@ -524,7 +835,8 @@ class EmailOutboxTests(TestCase):
         self.assertIn(safe_reason, "\n".join(captured.output))
         notification.refresh_from_db()
         self.assertEqual(notification.status, EmailNotification.Status.FAILED)
-        self.assertEqual(notification.last_error, safe_reason)
+        self.assertIn(safe_reason, notification.last_error)
+        self.assertIn("Gmail SMTP fallback is disabled", notification.last_error)
 
     def test_member_account_setup_email_is_idempotent(self):
         setup = self.create_member_account_setup("idempotent")

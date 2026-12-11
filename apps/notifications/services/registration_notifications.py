@@ -3,7 +3,6 @@
 import logging
 from functools import partial
 
-from django.conf import settings
 from django.db import transaction
 
 from apps.members.models import MemberProfile
@@ -26,14 +25,6 @@ logger = logging.getLogger(__name__)
 
 def _send_registration_emails(application_id):
     """Deliver this registration's queued email notices after commit."""
-    if not getattr(settings, "GMAIL_API_ENABLED", False):
-        logger.warning(
-            "Registration emails remain queued because Gmail delivery is disabled "
-            "application_id=%s",
-            application_id,
-        )
-        return
-
     try:
         from apps.notifications.services.email_outbox import process_email_outbox
 

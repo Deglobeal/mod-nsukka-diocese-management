@@ -4,7 +4,6 @@ import logging
 from datetime import timedelta
 from datetime import datetime
 
-from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import F, Q
 from django.utils import timezone
@@ -12,10 +11,12 @@ from django.utils import timezone
 from apps.members.models import Member
 from apps.notifications.models import EmailNotification
 from apps.notifications.services.gmail_api import (
-    GmailOutcomeUnknownError,
+    EmailDeliveryOutcomeUnknownError,
     GmailSendError,
     send_gmail_message,
 )
+from apps.notifications.services.gmail_smtp import send_gmail_smtp_message
+from apps.notifications.services.email_delivery import send_email_notification
 from apps.notifications.services.registration_pdf_bundle import (
     build_registration_pdf_bundle,
 )
@@ -169,11 +170,12 @@ def _prepare_parish_chairman_setup(notification, now):
         return setup.is_pending
 
 
-def _complete(notification_id, *, status, now, message_id="", error=""):
+def _complete(notification_id, *, status, now, message_id="", provider="", error=""):
     with transaction.atomic():
         notification = EmailNotification.objects.select_for_update().get(pk=notification_id)
         notification.status = status
         notification.gmail_message_id = message_id
+        notification.delivery_provider = provider
         notification.accepted_at = now if status == EmailNotification.Status.ACCEPTED else None
         notification.processing_started_at = None
         notification.last_error = error[:500]
@@ -183,7 +185,7 @@ def _complete(notification_id, *, status, now, message_id="", error=""):
             notification.template_context.pop("verification_url", None)
             notification.template_context.pop("submission_url", None)
         notification.save(update_fields=(
-            "status", "gmail_message_id", "accepted_at", "processing_started_at",
+            "status", "gmail_message_id", "delivery_provider", "accepted_at", "processing_started_at",
             "last_error", "template_context", "updated_at",
         ))
         if (
@@ -350,9 +352,6 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
         raise ValueError("batch_size must be between 1 and 250.")
     if lease_minutes < 1:
         raise ValueError("lease_minutes must be at least 1.")
-    if not simulate and not getattr(settings, "GMAIL_API_ENABLED", False):
-        raise RuntimeError("Gmail delivery is disabled; set GMAIL_API_ENABLED=True to enable it.")
-
     now = now or timezone.now()
     recovered = _recover_stale_claims(now, lease_minutes)
     EmailNotification.objects.filter(
@@ -364,7 +363,7 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
         updated_at=now,
     )
 
-    processed = simulated_count = accepted = failed = retried = outcome_unknown = 0
+    processed = simulated_count = accepted = accepted_smtp = failed = retried = outcome_unknown = 0
     while processed < batch_size:
         notification_id = _claim_next(
             now,
@@ -466,25 +465,37 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
 
         try:
             attachments = _attachments_for(notification)
-            message_id = send_gmail_message(
-                notification=notification, attachments=attachments,
+            delivery = send_email_notification(
+                notification=notification,
+                attachments=attachments,
+                api_sender=send_gmail_message,
+                smtp_sender=send_gmail_smtp_message,
             )
             _complete(
                 notification_id,
                 status=EmailNotification.Status.ACCEPTED,
                 now=timezone.now(),
-                message_id=message_id,
+                message_id=(
+                    delivery.provider_message_id
+                    if delivery.provider == EmailNotification.DeliveryProvider.GMAIL_API
+                    else ""
+                ),
+                provider=delivery.provider,
+                error=delivery.safe_error,
             )
-            accepted += 1
+            if delivery.provider == EmailNotification.DeliveryProvider.GMAIL_SMTP:
+                accepted_smtp += 1
+            else:
+                accepted += 1
         except GmailSendError as exc:
             _record_failure(
                 notification_id,
                 now=now,
                 message=exc.safe_message,
                 retryable=exc.retryable,
-                needs_review=isinstance(exc, GmailOutcomeUnknownError),
+                needs_review=isinstance(exc, EmailDeliveryOutcomeUnknownError),
             )
-            if isinstance(exc, GmailOutcomeUnknownError):
+            if isinstance(exc, EmailDeliveryOutcomeUnknownError):
                 outcome_unknown += 1
                 logger.warning(
                     "Email send outcome unknown kind=%s application_id=%s",
@@ -524,6 +535,7 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
         "processed": processed,
         "simulated": simulated_count,
         "accepted_by_gmail": accepted,
+        "accepted_by_smtp": accepted_smtp,
         "failed": failed,
         "retry_scheduled": retried,
         "send_outcome_unknown": outcome_unknown,

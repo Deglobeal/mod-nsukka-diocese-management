@@ -5,6 +5,10 @@ from django.utils import timezone
 
 
 class EmailNotification(models.Model):
+    class DeliveryProvider(models.TextChoices):
+        GMAIL_API = "gmail_api", "Gmail API"
+        GMAIL_SMTP = "gmail_smtp", "Gmail SMTP"
+
     class Kind(models.TextChoices):
         REGISTRATION_RECEIVED = "registration_received", "Registration received"
         SPONSOR_VERIFICATION = "sponsor_verification", "Sponsor verification"
@@ -83,6 +87,12 @@ class EmailNotification(models.Model):
     idempotency_key = models.CharField(max_length=180, unique=True)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.QUEUED,
+    )
+    delivery_provider = models.CharField(
+        max_length=20,
+        choices=DeliveryProvider.choices,
+        blank=True,
+        default="",
     )
     attempt_count = models.PositiveSmallIntegerField(default=0)
     max_attempts = models.PositiveSmallIntegerField(default=5)

@@ -322,7 +322,8 @@ class ChairmanActivationTests(TestCase):
 
         notification = EmailNotification.objects.get(chairman_activation=activation)
         self.assertEqual(notification.status, EmailNotification.Status.FAILED)
-        self.assertEqual(notification.last_error, "Gmail OAuth environment is invalid.")
+        self.assertIn("Gmail OAuth environment is invalid.", notification.last_error)
+        self.assertIn("Gmail SMTP fallback is disabled", notification.last_error)
         self.assertEqual(activation.deliveries.get(channel="email").status, "failed")
         self.assertIsNone(activation.notification_sent_at)
         self.assertNotIn(self.token_for(activation), "\n".join(logs.output))
@@ -410,8 +411,15 @@ class ChairmanActivationTests(TestCase):
                 password="A-strong-chairman-password-901!",
             )
 
-    @override_settings(SENDAR_ENABLED=False, GMAIL_API_ENABLED=False)
-    def test_disabled_channels_report_pending_and_do_not_make_link_redeemable(self):
+    @override_settings(
+        SENDAR_ENABLED=False,
+        GMAIL_API_ENABLED=False,
+        GMAIL_SMTP_ENABLED=False,
+    )
+    def test_unavailable_email_and_disabled_sms_do_not_make_link_redeemable(self):
+        self.gmail_mock.side_effect = GmailConfigurationError(
+            "Gmail OAuth credentials are unavailable."
+        )
         activation, user = self.issue()
 
         self.assertFalse(user.is_active)
@@ -419,7 +427,7 @@ class ChairmanActivationTests(TestCase):
         self.assertIsNone(activation.expires_at)
         self.assertIsNone(activation_state("unknown-token"))
         self.assertIsNone(activation_state(self.token_for(activation)))
-        self.assertEqual(activation.deliveries.get(channel="email").status, "queued")
+        self.assertEqual(activation.deliveries.get(channel="email").status, "failed")
         notification = EmailNotification.objects.get(chairman_activation=activation)
         self.assertNotIn(self.token_for(activation), str(notification.template_context))
         self.assertEqual(

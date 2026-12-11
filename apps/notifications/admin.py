@@ -14,7 +14,7 @@ from apps.notifications.services.email_outbox import process_email_outbox
 class EmailNotificationAdmin(admin.ModelAdmin):
     list_display = (
         "created_at", "kind", "recipient_email", "parish_chairman_assignment",
-        "status", "attempt_count", "next_attempt_at", "accepted_at",
+        "status", "delivery_provider", "attempt_count", "next_attempt_at", "accepted_at",
     )
     list_filter = ("kind", "status", "created_at")
     search_fields = (
@@ -26,7 +26,7 @@ class EmailNotificationAdmin(admin.ModelAdmin):
     readonly_fields = (
         "application", "sponsor_verification", "kind", "recipient_email",
         "parish_chairman_assignment", "subject", "idempotency_key", "status", "attempt_count",
-        "max_attempts", "next_attempt_at", "processing_started_at",
+        "delivery_provider", "max_attempts", "next_attempt_at", "processing_started_at",
         "last_error", "gmail_message_id", "accepted_at", "created_at",
         "updated_at",
     )
@@ -92,18 +92,19 @@ class EmailNotificationAdmin(admin.ModelAdmin):
         except RuntimeError:
             self.message_user(
                 request,
-                f"Requeued {retried} notification(s), but Gmail delivery is disabled. They remain queued.",
+                f"Requeued {retried} notification(s), but delivery could not start. They remain queued.",
                 level=messages.ERROR,
             )
             return
 
         self.message_user(
             request,
-            f"Retried {retried} notification(s): accepted by Gmail={result['accepted_by_gmail']}, "
+            f"Retried {retried} notification(s): Gmail API accepted={result['accepted_by_gmail']}, "
+            f"Gmail SMTP accepted={result['accepted_by_smtp']}, "
             f"retry scheduled={result['retry_scheduled']}, failed={result['failed']}.",
             level=(
                 messages.SUCCESS
-                if result["accepted_by_gmail"]
+                if result["accepted_by_gmail"] or result["accepted_by_smtp"]
                 else messages.WARNING
             ),
         )
