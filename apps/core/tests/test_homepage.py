@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import AnonymousUser
@@ -134,6 +136,16 @@ class PublicHomepageTests(TestCase):
 
 
 class PublicHomepageContentTests(SimpleTestCase):
+    def test_vercel_function_bundle_includes_django_templates(self):
+        config = json.loads(
+            (Path(__file__).resolve().parents[3] / "vercel.json").read_text()
+        )
+
+        self.assertEqual(
+            config["functions"]["config/wsgi.py"]["includeFiles"],
+            "templates/**",
+        )
+
     def render_homepage(self):
         request = RequestFactory().get("/")
         request.user = AnonymousUser()
