@@ -2,15 +2,24 @@
 
 import logging
 import re
+from threading import Lock
+from time import monotonic
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.exceptions import DisallowedHost
+from django.core.exceptions import ImproperlyConfigured
+from django.db import DatabaseError
+from django.http import JsonResponse
 from django.middleware.csrf import CsrfViewMiddleware
+from django.urls import Resolver404, resolve
 from django.utils.module_loading import import_string
+
+from apps.core.services.database_schema import essential_database_tables
 
 
 logger = logging.getLogger("django.security.csrf")
+readiness_logger = logging.getLogger("apps.core.readiness")
 _SAFE_LABEL = re.compile(r"[^a-zA-Z0-9_.:-]")
 
 
@@ -75,3 +84,73 @@ class SafeCsrfViewMiddleware(CsrfViewMiddleware):
             origin_host,
         )
         return response
+
+
+class DatabaseSchemaReadinessMiddleware:
+    """Gate registered application routes on essential database readiness.
+
+    Static assets are served by WhiteNoise, the favicon is file-backed, and
+    unknown routes need no database. The probe itself is exempt so it can
+    report readiness on every request. Successful checks are cached per worker;
+    failed checks are briefly cached to avoid catalog queries on every request.
+    """
+
+    readiness_path = "/health/ready/"
+    favicon_path = "/favicon.ico"
+    failed_check_cache_seconds = 5
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self._ready = False
+        self._unavailable_until = 0.0
+        self._lock = Lock()
+
+    def __call__(self, request):
+        if not self._requires_database_readiness(request):
+            return self.get_response(request)
+
+        if self._ready:
+            return self.get_response(request)
+
+        with self._lock:
+            if self._ready:
+                pass
+            elif monotonic() < self._unavailable_until:
+                return self._unavailable_response()
+            else:
+                try:
+                    missing_tables = essential_database_tables()
+                except (DatabaseError, ImproperlyConfigured):
+                    readiness_logger.warning("Application schema readiness check failed.")
+                    self._cache_failed_check()
+                    return self._unavailable_response()
+
+                if missing_tables:
+                    readiness_logger.error("Application schema is missing essential tables.")
+                    self._cache_failed_check()
+                    return self._unavailable_response()
+                self._ready = True
+
+        return self.get_response(request)
+
+    def _requires_database_readiness(self, request):
+        path = request.path_info
+        if path == self.readiness_path or path == self.favicon_path:
+            return False
+
+        static_path = urlsplit(settings.STATIC_URL).path
+        if static_path and path.startswith(static_path):
+            return False
+
+        try:
+            resolve(path)
+        except Resolver404:
+            return False
+        return True
+
+    def _cache_failed_check(self):
+        self._unavailable_until = monotonic() + self.failed_check_cache_seconds
+
+    @staticmethod
+    def _unavailable_response():
+        return JsonResponse({"status": "not_ready"}, status=503)
