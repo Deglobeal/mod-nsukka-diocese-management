@@ -1,0 +1,16 @@
+.email-recovery-page { display: grid; gap: 18px; width: 100%; min-width: 0; }
+.email-recovery-page__heading { padding: clamp(20px, 3vw, 30px); border-radius: 12px; background: linear-gradient(110deg, #0b2d20, #194d37); color: #fff; }
+.email-recovery-page__eyebrow { margin: 0 0 7px; color: #d4af5a; font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.email-recovery-page__heading h1 { margin: 0 0 8px; color: #fff; font-size: clamp(1.55rem, 3vw, 2.1rem); }
+.email-recovery-page__heading > p:last-child { max-width: 850px; margin: 0; color: rgb(255 255 255 / 84%); line-height: 1.55; }
+.email-recovery-page__form { display: grid; gap: 16px; min-width: 0; padding: clamp(18px, 3vw, 28px); border: 1px solid #dce4dd; border-radius: 12px; background: #fff; box-shadow: 0 5px 16px rgb(20 49 34 / 5%); }
+.email-recovery-page__field { display: grid; gap: 6px; min-width: 0; }
+.email-recovery-page__field label { color: #202820; font-size: .88rem; font-weight: 700; }
+.email-recovery-page__field input, .email-recovery-page__field select, .email-recovery-page__field textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #c5d1c7; border-radius: 8px; background: #fff; color: #202820; font: inherit; }
+.email-recovery-page__field textarea { min-height: 130px; resize: vertical; }
+.email-recovery-page__field small { color: #66736b; font-size: .82rem; line-height: 1.45; }
+.email-recovery-page__field .email-recovery-page__error, .email-recovery-page__errors { color: #912018; }
+.email-recovery-page__errors ul { margin: 0; padding-left: 20px; }
+.email-recovery-page__form button { justify-self: start; min-height: 42px; padding: 9px 16px; border: 0; border-radius: 8px; background: #0b2d20; color: #fff; font: inherit; font-weight: 750; cursor: pointer; }
+.email-recovery-page__form button:hover { background: #236747; }
+.email-recovery-page__form :focus-visible { outline: 3px solid #d4af5a; outline-offset: 2px; }

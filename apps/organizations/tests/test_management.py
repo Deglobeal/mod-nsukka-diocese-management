@@ -100,6 +100,21 @@ class OrganizationManagementTests(TestCase):
         self.assertContains(response, "Nsukka Diocese")
         self.assertEqual(list(response.context["dioceses"]), [self.diocese])
 
+    def test_parish_and_deanery_management_pages_keep_their_office_shells(self):
+        for user, expected_label in (
+            (self.parish_admin, "Parish Commander Dashboard"),
+            (self.deanery_admin, "Deanery Commander Dashboard"),
+        ):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(self.url)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(
+                    response, "layouts/base_office_dashboard.html"
+                )
+                self.assertContains(response, expected_label)
+
     def test_generic_management_does_not_expose_creation_forms(self):
         for user in (
             self.superuser,

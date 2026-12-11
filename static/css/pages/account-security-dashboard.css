@@ -1,0 +1,14 @@
+.account-security-page { display: grid; gap: 18px; width: min(100%, 820px); margin-inline: auto; }
+.account-security-page__heading { margin-bottom: 2px; }
+.account-security-page__eyebrow { margin: 0 0 6px; color: var(--color-gold-700); font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.account-security-page__heading h1 { margin: 0 0 8px; color: var(--mod-shell-green); font-size: clamp(1.6rem, 3vw, 2.1rem); }
+.account-security-page__heading p:last-child { max-width: 720px; margin: 0; color: var(--mod-shell-muted); line-height: 1.55; }
+.account-security-page__form { display: grid; gap: 14px; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--mod-shell-border); border-radius: 12px; background: #fff; box-shadow: 0 5px 16px rgb(20 49 34 / 5%); }
+.account-security-page__form p { display: grid; gap: 6px; margin: 0; }
+.account-security-page__form label { color: var(--mod-shell-ink); font-size: .88rem; font-weight: 700; }
+.account-security-page__form input, .account-security-page__form select, .account-security-page__form textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--mod-shell-border); border-radius: 8px; background: #fff; color: var(--mod-shell-ink); font: inherit; }
+.account-security-page__form textarea { min-height: 110px; resize: vertical; }
+.account-security-page__form ul.errorlist { margin: 0; padding-left: 18px; color: var(--color-danger-text); font-size: .82rem; }
+.account-security-page__form button { justify-self: start; min-height: 42px; padding: 9px 16px; border: 0; border-radius: 8px; background: var(--mod-shell-green); color: #fff; font: inherit; font-weight: 750; cursor: pointer; }
+.account-security-page__form button:hover { background: var(--mod-shell-green-active); }
+.account-security-page__form :focus-visible { outline: 3px solid var(--mod-shell-gold); outline-offset: 2px; }

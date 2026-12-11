@@ -1,14 +1,14 @@
-{% extends "base.html" %}
+{% extends "layouts/base_office_dashboard.html" %}
 {% load static %}
 
 {% block title %}{{ dashboard_title }}{% endblock %}
 
-{% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}?v=20261203">
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}?v=20261210">
 {% endblock %}
 
-{% block content %}
-<main class="review-dashboard">
+{% block dashboard_content %}
+<section class="review-dashboard">
     <header class="review-dashboard__header">
         <p class="review-dashboard__eyebrow">M.O.D. NSUKKA DIOCESE</p>
         <h1>{{ dashboard_title }}</h1>
@@ -21,14 +21,6 @@
             {% endfor %}
         </div>
     </header>
-
-    {% if messages %}
-        <section class="review-dashboard__messages" aria-label="Notifications">
-            {% for message in messages %}
-                <p class="review-message {{ message.tags }}">{{ message }}</p>
-            {% endfor %}
-        </section>
-    {% endif %}
 
     <section class="review-dashboard__stats" aria-label="Dashboard summary">
         <article class="review-stat">
@@ -214,5 +206,5 @@
             <a href="{% url 'identity_cards_web:dashboard' %}">Open identity-card dashboard</a>
         </p>
     {% endif %}
-</main>
+</section>
 {% endblock %}

@@ -1,0 +1,38 @@
+{% extends "layouts/base_office_dashboard.html" %}
+{% load static %}
+
+{% block page_title %}{{ office_account.appointment.office.title }} | Office Account{% endblock %}
+
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/account-system.css' %}">{% endblock %}
+
+{% block hero_content %}
+    {% include "components/mod/hero_header.html" with hero_eyebrow=hero_eyebrow hero_heading=hero_heading hero_subtitle=hero_subtitle hero_identity=hero_identity hero_status=hero_status hero_background_image=hero_background_image %}
+{% endblock %}
+
+{% block dashboard_content %}
+<section class="mod-content-card" aria-labelledby="office-appointment-heading">
+    <header class="mod-content-card__heading">
+        <p>Appointment-linked account</p>
+        <h2 id="office-appointment-heading">Your assigned office</h2>
+    </header>
+    <dl class="office-account-assignment">
+        <div><dt>Office</dt><dd>{{ office_account.appointment.office.title }}</dd></div>
+        <div><dt>Organizational scope</dt><dd>{{ office_account.appointment.organizational_unit.name }}</dd></div>
+        <div><dt>Appointment status</dt><dd>{{ office_account.appointment.get_status_display }}</dd></div>
+        <div><dt>Effective from</dt><dd><time datetime="{{ office_account.appointment.starts_at|date:'c' }}">{{ office_account.appointment.starts_at|date:"j F Y, H:i" }}</time></dd></div>
+        {% if office_account.appointment.ends_at %}<div><dt>Effective until</dt><dd><time datetime="{{ office_account.appointment.ends_at|date:'c' }}">{{ office_account.appointment.ends_at|date:"j F Y, H:i" }}</time></dd></div>{% endif %}
+    </dl>
+</section>
+
+<section class="mod-content-card office-account-access-note" aria-labelledby="office-access-note-heading">
+    <header class="mod-content-card__heading">
+        <p>Access status</p>
+        <h2 id="office-access-note-heading">Appointment authority</h2>
+    </header>
+    {% if appointment_commenced %}
+        <p>This Office Account is linked to this appointment and assigned scope. Protected office operations continue to enforce appointment status, effective dates, capabilities, and organizational scope when each operation is requested.</p>
+    {% else %}
+        <p>This appointment has not commenced. You can sign in and review this appointment, but office operations remain unavailable until the appointment is active and within its effective dates.</p>
+    {% endif %}
+</section>
+{% endblock %}

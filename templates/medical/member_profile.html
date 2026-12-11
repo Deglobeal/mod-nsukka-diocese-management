@@ -1,11 +1,14 @@
-{% extends "base.html" %}
+{% extends "layouts/base_dashboard.html" %}
+{% load static %}
 
 {% block title %}My Emergency Medical Profile | M.O.D.{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/medical-records.css' %}">{% endblock %}
 
-{% block content %}
-<main class="container" style="margin: 2rem 0; padding: 1rem 0;">
-  <h1>My Emergency Medical Profile</h1>
-  <p>Only you and specifically authorized Medical Staff can access these private emergency details.</p>
+{% block dashboard_content %}
+<section class="container medical-profile-page">
+  <header class="medical-profile-page__heading mod-subpage-header">
+    <div><p class="medical-profile-page__eyebrow">PRIVATE MEMBER RECORD</p><h1>My Emergency Medical Profile</h1><p>Only you and specifically authorized Medical Staff can access these private emergency details.</p></div>
+  </header>
   <form method="post">
     {% csrf_token %}
     {{ form.as_p }}
@@ -24,5 +27,5 @@
       <p>No prior emergency profile changes.</p>
     {% endfor %}
   </section>
-</main>
+</section>
 {% endblock %}

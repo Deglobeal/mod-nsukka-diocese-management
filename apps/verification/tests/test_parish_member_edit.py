@@ -107,6 +107,8 @@ class ParishMemberEditTests(TestCase):
         response = self.client.get(self.edit_url())
 
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "layouts/base_office_dashboard.html")
+        self.assertContains(response, "Parish Commander Dashboard")
         self.assertContains(response, "Edit Member Details")
         self.assertContains(response, "Ada")
         self.assertContains(response, "Save Member Details")

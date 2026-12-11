@@ -23,6 +23,7 @@ TEMPLATES = (
     "diocese_approved",
     "diocese_rejected",
     "additional_information_required",
+    "office_account_invitation",
 )
 
 PREVIEW_CONTEXT = {
@@ -43,6 +44,10 @@ PREVIEW_CONTEXT = {
     "submission_url": "https://example.invalid/dummy-submission",
     "verification_url": "https://example.invalid/dummy-sponsor-verification",
     "expires_at": "1 January 2099 at 12:00 UTC",
+    "recipient_name": "Sample Office Holder (Dummy Data)",
+    "office_title": "Parish Commander",
+    "organizational_unit_name": "Sample Parish",
+    "activation_url": "https://example.invalid/dummy-office-account-invitation",
 }
 
 

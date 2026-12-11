@@ -1,0 +1,1 @@
+<nav class="mod-breadcrumb" aria-label="Breadcrumb"><ol>{% for item in breadcrumbs %}<li>{% if not forloop.last and item.href %}<a href="{{ item.href }}">{{ item.label }}</a>{% else %}<span aria-current="page">{{ item.label }}</span>{% endif %}</li>{% endfor %}</ol></nav>

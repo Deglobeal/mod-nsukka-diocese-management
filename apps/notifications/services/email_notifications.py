@@ -64,6 +64,8 @@ SUBJECTS = {
         "M.O.D. Nsukka Diocese – Parish Commander Appointment",
     EmailNotification.Kind.ACCOUNT_SECURITY:
         "M.O.D. Nsukka Diocese – Account Security",
+    EmailNotification.Kind.OFFICE_ACCOUNT_INVITATION:
+        "M.O.D. Nsukka Diocese – Office Account Invitation",
 }
 
 

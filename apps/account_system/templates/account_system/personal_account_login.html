@@ -1,0 +1,29 @@
+{% extends "layouts/base_public_page.html" %}
+{% load static %}
+
+{% block page_title %}Personal Account sign in | M.O.D. Nsukka Diocese{% endblock %}
+
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/account-system.css' %}">{% endblock %}
+
+{% block hero_content %}
+    {% include "components/mod/hero_header.html" with hero_eyebrow=hero_eyebrow hero_heading=hero_heading hero_subtitle=hero_subtitle hero_background_image=hero_background_image %}
+{% endblock %}
+
+{% block page_content %}
+<section class="mod-content-card personal-account-login" aria-labelledby="personal-login-heading">
+    <header class="mod-content-card__heading">
+        <p>Independent Personal Member Account</p>
+        <h2 id="personal-login-heading">Sign in</h2>
+    </header>
+    {% if error %}<p class="personal-account-login__error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" class="personal-account-login__form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <label for="personal-username">Username</label>
+        <input id="personal-username" name="username" autocomplete="username" required>
+        <label for="personal-password">Password</label>
+        <input id="personal-password" type="password" name="password" autocomplete="current-password" required>
+        <button type="submit">Sign in</button>
+    </form>
+</section>
+{% endblock %}

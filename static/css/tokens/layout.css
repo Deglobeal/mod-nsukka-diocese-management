@@ -12,6 +12,15 @@
     /* Structural dimensions */
     --header-height: 76px;
     --navigation-height: 64px;
-    --sidebar-width: 260px;
+    --sidebar-width-expanded: clamp(240px, 30%, 340px);
     --sidebar-width-collapsed: 76px;
+    --header-height-mobile: 58px;
+    --drawer-width-max: 340px;
+    --z-index-header: 30;
+    --z-index-sidebar: 20;
+    --z-index-dropdown: 40;
+    --z-index-drawer: 90;
+    --z-index-drawer-backdrop: 80;
+    --z-index-bottom-navigation: 60;
+    --z-index-skip-link: 120;
 }

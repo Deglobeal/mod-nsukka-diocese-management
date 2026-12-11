@@ -6,6 +6,44 @@
     color: var(--color-text, #202124);
 }
 
+.member-dashboard-page { display: grid; gap: 18px; }
+.member-dashboard-identity { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 16px 20px; border: 1px solid var(--mod-shell-border); border-radius: 14px; background: #fff; color: var(--mod-shell-ink); text-decoration: none; box-shadow: 0 4px 14px rgb(19 47 33 / 5%); }
+.member-dashboard-identity__icon { display: grid; flex: 0 0 52px; width: 52px; height: 52px; place-items: center; border-radius: 12px; background: #edf5ef; color: var(--mod-shell-green-active); font-size: 1.4rem; }
+.member-dashboard-identity__copy { display: grid; min-width: 0; gap: 4px; }
+.member-dashboard-identity__copy small, .member-dashboard-panel__heading small { color: var(--mod-shell-muted); font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.member-dashboard-identity__copy strong { overflow-wrap: anywhere; }
+.member-dashboard-identity__copy > span { color: var(--mod-shell-muted); font-size: .84rem; }
+.member-dashboard-identity__arrow { margin-left: auto; color: var(--mod-shell-green); font-size: 1.8rem; }
+.member-dashboard-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.member-dashboard-summary__card { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 104px; padding: 14px; border-radius: 14px; }
+.member-dashboard-summary__card--green { background: #e9f3ec; }
+.member-dashboard-summary__card--blue { background: #e8f3f8; }
+.member-dashboard-summary__card--gold { background: #faf5e9; }
+.member-dashboard-summary__card--status { background: #edf5e9; }
+.member-dashboard-summary__icon { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 12px; background: rgb(255 255 255 / 78%); color: var(--mod-shell-green-active); font-size: 1.3rem; }
+.member-dashboard-summary__card > div { display: grid; gap: 3px; min-width: 0; }
+.member-dashboard-summary__card strong { overflow-wrap: anywhere; font-size: 1.12rem; }
+.member-dashboard-summary__card > div span { color: var(--mod-shell-muted); font-size: .78rem; }
+.member-dashboard-summary__card > a { grid-column: 2; justify-self: end; color: var(--mod-shell-green); font-size: .76rem; font-weight: 700; text-decoration: none; }
+.member-dashboard-panels { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .9fr); gap: 14px; align-items: stretch; }
+.member-dashboard-panel { min-width: 0; padding: 18px; border: 1px solid var(--mod-shell-border); border-radius: 14px; background: #fff; box-shadow: 0 5px 18px rgb(19 47 33 / 5%); }
+.member-dashboard-panel__heading { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.member-dashboard-panel__heading > div { min-width: 0; }
+.member-dashboard-panel__heading h2 { margin: 2px 0 0; color: var(--mod-shell-ink); font-size: 1.12rem; }
+.member-dashboard-panel__heading > a { margin-left: auto; color: var(--mod-shell-green-active); font-size: .78rem; font-weight: 700; text-decoration: none; }
+.member-dashboard-panel__icon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border-radius: 10px; background: #edf5ef; color: var(--mod-shell-green-active); }
+.member-dashboard-panel__heading--dark { margin: -18px -18px 0; padding: 16px 18px; border-radius: 13px 13px 0 0; background: var(--mod-shell-green); color: #fff; }
+.member-dashboard-panel__heading--dark h2, .member-dashboard-panel__heading--dark small { color: #fff; }
+.member-dashboard-panel__heading--dark .member-dashboard-panel__icon { background: rgb(255 255 255 / 14%); color: #fff; }
+.member-dashboard-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.member-dashboard-details > div { min-width: 0; padding: 12px 8px; border-bottom: 1px solid var(--mod-shell-border); }
+.member-dashboard-details dt { margin-bottom: 4px; color: var(--mod-shell-muted); font-size: .73rem; }
+.member-dashboard-details dd { margin: 0; overflow-wrap: anywhere; font-size: .86rem; font-weight: 650; }
+.member-dashboard-service-list { display: grid; padding-top: 8px; }
+.member-dashboard-service-list a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--mod-shell-border); color: var(--mod-shell-ink); font-size: .85rem; font-weight: 600; text-decoration: none; }
+.member-dashboard-service-list a:last-child { border-bottom: 0; }
+.member-dashboard-service-list a span:last-child { color: var(--mod-shell-green-active); font-size: 1.1rem; }
+
 .member-portal-header,
 .member-identity-card,
 .member-correction-notice,
@@ -176,6 +214,24 @@
     }
 }
 
+@media (max-width: 920px) {
+    .member-dashboard-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .member-dashboard-panels { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+    .member-dashboard-identity { gap: 10px; padding: 12px; }
+    .member-dashboard-identity__icon { flex-basis: 42px; width: 42px; height: 42px; }
+    .member-dashboard-summary { gap: 8px; }
+    .member-dashboard-summary__card { grid-template-columns: 38px minmax(0, 1fr); gap: 7px; min-height: 100px; padding: 10px; }
+    .member-dashboard-summary__icon { width: 38px; height: 38px; }
+    .member-dashboard-summary__card strong { font-size: .96rem; }
+    .member-dashboard-summary__card > div span { font-size: .72rem; }
+    .member-dashboard-panel { padding: 14px; }
+    .member-dashboard-details { grid-template-columns: minmax(0, 1fr); }
+    .member-dashboard-panel__heading--dark { margin: -14px -14px 0; padding: 14px; }
+}
+
 .member-section-heading {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -315,3 +371,12 @@
         width: 100%;
     }
 }
+.mod-app .member-portal { padding: 0; }
+.mod-app .member-profile-section,
+.mod-app .member-identity-card,
+.mod-app .member-correction-notice { border-color: var(--color-border); border-radius: 12px; box-shadow: 0 5px 16px rgb(20 49 34 / 5%); }
+.mod-app .member-identity-mark { background: var(--color-primary-active); }
+.mod-app .member-status { border-color: var(--color-success-border); border-radius: 999px; background: var(--color-success-background); color: var(--color-success-text); }
+.mod-app .member-lookup-field input { border-radius: 8px; }
+.mod-app .member-portal-primary-button { border-radius: 8px; background: var(--color-primary); }
+.mod-app .member-portal-error { border-radius: 8px; }

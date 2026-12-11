@@ -187,6 +187,8 @@ class WindowWorkflowTests(TestCase):
         response = self.client.get(reverse("attendance:event-detail", args=(self.event.pk,)))
 
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "layouts/base_office_dashboard.html")
+        self.assertContains(response, "Parish Commander Dashboard")
         self.assertContains(response, "Scheduled programme")
         self.assertContains(response, "Actual programme")
         self.assertContains(response, "Open Check-in")

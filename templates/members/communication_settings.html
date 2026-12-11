@@ -1,15 +1,15 @@
-{% extends "base.html" %}
+{% extends "layouts/base_dashboard.html" %}
 {% load static %}
 
 {% block title %}Communication Settings | M.O.D. Nsukka Diocese{% endblock %}
 
-{% block page_css %}
+{% block page_styles %}
 <link rel="stylesheet" href="{% static 'css/pages/member-communication-settings.css' %}?v=responsive98-1">
 {% endblock %}
 
-{% block content %}
+{% block dashboard_content %}
 <section class="member-communication-settings">
-    <header class="communication-settings-header">
+    <header class="communication-settings-header mod-subpage-header">
         <p class="communication-settings-eyebrow">MAN OF ORDER AND DISCIPLINE</p>
         <h1>Communication settings</h1>
         <p>Manage WhatsApp notifications sent to you when someone uses your membership ID as a sponsor.</p>

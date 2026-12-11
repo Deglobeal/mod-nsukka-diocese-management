@@ -1,0 +1,31 @@
+.verify-wrap { width: 100%; max-width: none; margin: 2rem 0; padding: 1rem 0; color: var(--color-text); }
+.verify-card { overflow: hidden; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); box-shadow: var(--shadow-surface); }
+.verify-brand { padding: 1.25rem; border-bottom: 4px solid var(--color-accent); background: var(--color-primary); color: var(--color-on-primary); text-align: center; }
+.verify-brand__logo { width: 64px; height: 64px; object-fit: contain; }
+.verify-brand h1 { margin: .2rem; font-size: 1.2rem; }
+.verify-brand p { margin: .2rem; }
+.verify-status { padding: 1.4rem; background: var(--color-surface-muted); text-align: center; }
+.verify-status .symbol { display: inline-grid; width: 76px; height: 76px; place-items: center; border-radius: 50%; background: var(--color-success); color: var(--color-on-primary); font-size: 3.5rem; font-weight: 800; line-height: 1; }
+.verify-status h2 { margin: .7rem 0 0; font-size: 1.65rem; }
+.verify-status.suspended .symbol, .verify-status.revoked .symbol, .verify-status.rejected .symbol, .verify-status.expired .symbol, .verify-status.invalid-card .symbol { background: var(--color-danger); }
+.verify-status.pending .symbol { background: var(--color-warning); }
+.verify-body { padding: 1.25rem; }
+.verify-person { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+.verify-photo { width: 112px; height: 132px; border-radius: 10px; background: var(--color-surface-muted); object-fit: cover; }
+.verify-name { margin: 0; font-size: 1.5rem; }
+.verify-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .8rem; }
+.verify-field { padding: .8rem; border: 1px solid var(--color-border); border-radius: 9px; }
+.verify-field dt { color: var(--color-text-muted); font-size: .8rem; }
+.verify-field dd { margin: .2rem 0 0; overflow-wrap: anywhere; font-weight: 650; }
+.verify-confirm { margin-top: 1.2rem; padding: 1rem; border-left: 4px solid var(--color-success); background: var(--color-success-background); }
+.verify-foot { margin-top: 1rem; color: var(--color-text-muted); font-size: .9rem; }
+.public-state-page { width: 100%; max-width: none; margin: 3rem 0; padding: 1rem 0; }
+.public-state-card { padding: 1.5rem; border: 1px solid var(--color-border); border-top: 5px solid var(--color-success); border-radius: 14px; background: var(--color-surface); box-shadow: var(--shadow-surface); }
+.public-state-card > p:first-child { color: var(--color-accent-text); font-weight: 700; }
+.public-state-page--unavailable .public-state-card { border-color: var(--color-danger-border); border-top-color: var(--color-danger); box-shadow: none; }
+@media (max-width: 480px) {
+    .verify-wrap { margin: .5rem 0; padding: .5rem 0; }
+    .verify-person { align-items: flex-start; }
+    .verify-photo { width: 84px; height: 102px; }
+    .verify-name { font-size: 1.2rem; }
+}

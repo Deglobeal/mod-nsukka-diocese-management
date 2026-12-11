@@ -1,0 +1,4 @@
+<a class="mod-notification" href="{{ notification_url }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}">
+    <span aria-hidden="true">♧</span>
+    {% if unread_notification_count %}<b>{{ unread_notification_count }}</b>{% endif %}
+</a>

@@ -1,11 +1,14 @@
-{% extends "base.html" %}
+{% extends "layouts/base_dashboard.html" %}
+{% load static %}
 
-{% block title %}Secure Medical Profile | M.O.D.{% endblock %}
+{% block page_title %}Secure Medical Profile | M.O.D.{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/medical-records.css' %}">{% endblock %}
 
-{% block content %}
-<main class="container" style="margin: 2rem 0; padding: 1rem 0;">
-  <h1>Secure Medical Profile</h1>
-  <p>Confidential record for {{ profile.member.full_name }}. Access is recorded.</p>
+{% block dashboard_content %}
+<section class="medical-records-page">
+  <header class="medical-records-page__heading mod-subpage-header">
+    <div><p class="medical-records-page__eyebrow">CONFIDENTIAL RECORD</p><h1>Secure Medical Profile</h1><p>Confidential record for {{ profile.member.full_name }}. Access is recorded.</p></div>
+  </header>
   <section aria-labelledby="emergency-profile-title">
     <h2 id="emergency-profile-title">Emergency information</h2>
     <form method="post">
@@ -62,5 +65,5 @@
     </form>
     <p><a href="{% url 'medical:member-profile' %}">Open member emergency profile</a></p>
   </section>
-</main>
+</section>
 {% endblock %}

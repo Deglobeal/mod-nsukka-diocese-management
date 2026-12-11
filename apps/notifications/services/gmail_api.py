@@ -224,6 +224,23 @@ def build_mime_message(*, notification, attachments=()):
     elif notification.kind == "account_security":
         from apps.accounts.services.account_security import security_email_context
         context.update(security_email_context(notification.account_security_token))
+    elif notification.kind == "office_account_invitation":
+        if not notification.office_account_invitation_id:
+            raise GmailConfigurationError(
+                "Office Account invitation email is missing its invitation record."
+            )
+        from apps.account_system.services.office_account_invitations import (
+            prepare_office_account_invitation_email,
+        )
+
+        try:
+            invitation_context = prepare_office_account_invitation_email(
+                invitation_id=notification.office_account_invitation_id,
+                recipient_email=notification.recipient_email,
+            )
+        except ValidationError as exc:
+            raise GmailConfigurationError("; ".join(exc.messages)) from exc
+        context.update(invitation_context)
     context["logo_cid"] = LOGO_CID
     context["coat_cid"] = COAT_CID
     name = notification.kind
@@ -244,6 +261,13 @@ def build_mime_message(*, notification, attachments=()):
     elif name == "account_security":
         plain_body = render_to_string("notifications/email/account_security.txt", context)
         html_body = render_to_string("notifications/email/account_security.html", context)
+    elif name == "office_account_invitation":
+        plain_body = render_to_string(
+            "notifications/email/office_account_invitation.txt", context
+        )
+        html_body = render_to_string(
+            "notifications/email/office_account_invitation.html", context
+        )
     else:
         plain_body = render_to_string(f"notifications/email/{name}.txt", context)
         html_body = render_to_string(f"notifications/email/{name}.html", context)

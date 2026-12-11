@@ -1,4 +1,5 @@
 from django.urls import path
+from django.urls import include
 
 from apps.chairman.views.command_dashboard_view import (
     chairman_audit_history,
@@ -39,6 +40,7 @@ app_name = "chairman"
 
 urlpatterns = [
     path("", command_dashboard, name="dashboard"),
+    path("announcements/", include("apps.announcements.urls")),
     path("transition/<int:task_id>/complete/", complete_chairman_transition_task, name="transition-task-complete"),
     path("ranks/", manage_ranks, name="manage-ranks"),
     path("parish-chaplains/", manage_parish_chaplain_appointments, name="parish-chaplains"),

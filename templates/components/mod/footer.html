@@ -1,0 +1,6 @@
+{% if show_application_footer %}
+<footer class="mod-app-footer">
+    <span>M.O.D. Nigeria · Nsukka Diocese</span>
+    {% if footer_navigation %}<nav aria-label="Footer navigation">{% for item in footer_navigation %}<a href="{{ item.href }}">{{ item.label }}</a>{% endfor %}</nav>{% endif %}
+</footer>
+{% endif %}

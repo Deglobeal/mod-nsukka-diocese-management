@@ -13,10 +13,6 @@ body {
     overflow-wrap: anywhere;
 }
 
-nav {
-    font-size: var(--font-size-nav);
-}
-
 table {
     font-size: var(--font-size-table);
 }
@@ -29,15 +25,4 @@ input,
 select,
 textarea {
     font-size: inherit;
-}
-
-button,
-.button {
-    font-size: var(--font-size-button);
-}
-
-small,
-figcaption,
-caption {
-    font-size: var(--font-size-caption);
 }

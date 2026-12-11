@@ -8,6 +8,7 @@
 {% block page_css %}
 <link rel="stylesheet" href="{% static 'css/pages/home.css' %}?v=20261206-audit1">
 <link rel="stylesheet" href="{% static 'css/components/public-home-hero.css' %}?v=20261206">
+<link rel="stylesheet" href="{% static 'css/pages/home-themes.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -274,8 +275,17 @@
     </div>
     <span class="home-footer-copy">M.O.D. Nsukka Diocese · Order · Discipline · Service</span>
 </footer>
+<button class="home-theme-toggle home-theme-toggle-compact"
+        id="home-theme-switch"
+        type="button"
+        aria-label="Switch to Command &amp; Discipline theme"
+        aria-pressed="false"
+        title="Switch theme">
+    <span class="home-theme-toggle-indicator" aria-hidden="true">◐</span>
+</button>
 {% endblock %}
 
 {% block page_js %}
 <script src="{% static 'js/pages/public-home-hero.js' %}" defer></script>
+<script src="{% static 'js/pages/home-theme.js' %}" defer></script>
 {% endblock %}

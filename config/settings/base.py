@@ -91,6 +91,7 @@ INSTALLED_APPS = [
     "apps.audit.apps.AuditConfig",
     "apps.notifications.apps.NotificationsConfig",
     "apps.account_system.apps.AccountSystemConfig",
+    "apps.announcements.apps.AnnouncementsConfig",
 ]
 
 MIDDLEWARE = [

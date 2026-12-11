@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.members.views.member_dashboard_view import member_dashboard
+from apps.members.views.member_dashboard_view import member_dashboard, member_portal
 from apps.members.views.communication_settings_view import communication_settings
 
 from apps.members.views.registration_pdf_view import membership_registration_pdf
@@ -26,7 +26,8 @@ from apps.members.views.application_correction_view import application_correctio
 app_name = "members"
 
 urlpatterns = [
-    path("portal/", member_dashboard, name="portal"),
+    path("portal/", member_portal, name="portal"),
+    path("dashboard/", member_dashboard, name="dashboard"),
     path("communication-settings/", communication_settings, name="communication_settings"),
     path("register/", membership_registration, name="register"),
     path("register/corrections/<str:token>/", application_correction, name="application_correction"),

@@ -15,7 +15,7 @@ class OrganizationalUnit(models.Model):
         editable=False,
     )
     name = models.CharField(max_length=150)
-    code = models.SlugField(max_length=80, unique=True)
+    code = models.SlugField(max_length=80)
     unit_type = models.CharField(
         max_length=20,
         choices=UnitType.choices,
@@ -40,6 +40,10 @@ class OrganizationalUnit(models.Model):
             ),
         ]
         constraints = [
+            models.UniqueConstraint(
+                fields=["unit_type", "code"],
+                name="acct_org_type_code_uniq",
+            ),
             models.UniqueConstraint(
                 fields=["unit_type"],
                 condition=models.Q(unit_type="diocese"),

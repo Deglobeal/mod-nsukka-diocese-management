@@ -16,12 +16,19 @@ from apps.accounts.services.office_authorization import (
 from apps.chairman.selectors.command_dashboard import (
     get_chairman_shell_data,
 )
+from apps.chairman.navigation import (
+    chairman_application_shell_context,
+    chairman_navigation_context,
+)
 from apps.verification.models import MembershipApplication, MembershipReview
 from apps.members.views.registration_pdf_view import (
     _build_membership_registration_pdf,
 )
 from apps.verification.selectors.membership_review_queue import (
     get_membership_review_queue,
+)
+from apps.verification.views.membership_review_dashboard_view import (
+    office_review_shell_context,
 )
 from apps.organizations.models import Diocese
 from apps.identity_cards.models import MembershipCard
@@ -361,10 +368,29 @@ def membership_application_detail(request, application_id):
         application_deanery = application.member.deanery
 
     chairman_shell_data = {}
+    chairman_shell_navigation = {}
+    office_shell_navigation = {}
     if config["level"] == MembershipReview.ReviewLevel.DIOCESE:
+        diocese_ids = authorize_diocese_chairman(user=request.user)
         chairman_shell_data = get_chairman_shell_data(
-            diocese_ids=authorize_diocese_chairman(user=request.user),
+            diocese_ids=diocese_ids,
             user=request.user,
+        )
+        chairman_shell_navigation = {
+            **chairman_navigation_context(
+                chairman_shell_data, active_section="members"
+            ),
+            **chairman_application_shell_context(
+                chairman_shell_data,
+                user=request.user,
+                active_section="members",
+            ),
+        }
+    else:
+        office_shell_navigation = office_review_shell_context(
+            request,
+            dashboard_level=config["dashboard"].split(":")[-1],
+            active_page="application",
         )
 
     return render(
@@ -376,11 +402,15 @@ def membership_application_detail(request, application_id):
         ),
         {
             **chairman_shell_data,
+            **chairman_shell_navigation,
+            **office_shell_navigation,
             "active_section": (
-                "applications"
+                "members"
                 if config["level"] == MembershipReview.ReviewLevel.DIOCESE
                 else ""
             ),
+            "page_title": "Membership Application",
+            "page_description": "Review application details and recorded approval progress.",
             "dashboard_scopes": (
                 [application_parish.deanery.diocese.name]
                 if application_parish

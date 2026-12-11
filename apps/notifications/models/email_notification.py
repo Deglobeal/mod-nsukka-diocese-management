@@ -19,6 +19,10 @@ class EmailNotification(models.Model):
             "Parish Commander appointment",
         )
         ACCOUNT_SECURITY = "account_security", "Account security"
+        OFFICE_ACCOUNT_INVITATION = (
+            "office_account_invitation",
+            "Office Account invitation",
+        )
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
@@ -59,6 +63,13 @@ class EmailNotification(models.Model):
     account_security_token = models.ForeignKey(
         "accounts.AccountSecurityToken", on_delete=models.PROTECT,
         related_name="email_notifications", null=True, blank=True,
+    )
+    office_account_invitation = models.ForeignKey(
+        "account_system.OfficeAccountInvitation",
+        on_delete=models.PROTECT,
+        related_name="email_notifications",
+        null=True,
+        blank=True,
     )
     kind = models.CharField(max_length=40, choices=Kind.choices)
     recipient_email = models.EmailField(blank=True, default="")

@@ -1,3 +1,14 @@
-{% extends "base.html" %}{% block title %}Change username{% endblock %}{% block content %}
-<main><h1>Change username</h1><p>Confirm your current password to change your sign-in username.</p><form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Save username</button></form></main>
+{% extends dashboard_template|default:"layouts/base_office_dashboard.html" %}
+{% load static %}
+{% block title %}Change username{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/pages/account-security-dashboard.css' %}?v=20261210-1">{% endblock %}
+{% block dashboard_content %}
+<section class="account-security-page">
+    <header class="account-security-page__heading mod-subpage-header">
+        <p class="account-security-page__eyebrow">Account security</p>
+        <h1>Change username</h1>
+        <p>Confirm your current password to change your sign-in username.</p>
+    </header>
+    <form class="account-security-page__form" method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Save username</button></form>
+</section>
 {% endblock %}

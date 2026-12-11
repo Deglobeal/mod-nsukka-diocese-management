@@ -1,0 +1,39 @@
+{% extends "chairman/layout.html" %}
+{% load static %}
+
+{% block title %}{% if is_create %}Create announcement{% else %}Edit announcement{% endif %} | M.O.D. Nsukka Diocese{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/pages/announcement-management.css' %}?v=20261210-announcement-management-1">{% endblock %}
+
+{% block dashboard_content %}
+<section class="announcement-editor" aria-labelledby="announcement-editor-heading">
+    <p class="announcement-editor__back"><a href="{% url 'chairman:announcements' %}">← Announcements &amp; News</a></p>
+    <div class="announcement-editor__columns">
+        <form class="announcement-editor__form" method="post">
+            {% csrf_token %}
+            <h2 id="announcement-editor-heading">{% if is_create %}Create announcement{% else %}Edit announcement{% endif %}</h2>
+            <p>Drafts and previews are visible only in this management area. Publish when the wording and audience are ready.</p>
+            {{ form.non_field_errors }}
+            {% for field in form %}
+                <div class="announcement-field{% if field.errors %} has-errors{% endif %}">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+            <div class="announcement-editor__actions">
+                <button class="chairman-secondary-button" type="submit" name="action" value="preview">Preview</button>
+                <button class="chairman-primary-button" type="submit" name="action" value="save">Save draft</button>
+            </div>
+        </form>
+        {% if preview_announcement %}
+            <aside class="announcement-preview" aria-labelledby="announcement-preview-heading">
+                <p>Preview · {{ preview_announcement.get_priority_display }} · {{ preview_announcement.get_audience_display }}</p>
+                <h2 id="announcement-preview-heading">{{ preview_announcement.title }}</h2>
+                <div>{{ preview_announcement.message|linebreaksbr }}</div>
+                {% if preview_announcement.details %}<details><summary>Full details</summary><div>{{ preview_announcement.details|linebreaksbr }}</div></details>{% endif %}
+            </aside>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

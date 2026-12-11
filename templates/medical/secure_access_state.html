@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ title }} | M.O.D. Nsukka Diocese{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-membership.css' %}">{% endblock %}
 {% block content %}
-<main style="margin:3rem 0;padding:1rem 0">
-  <section style="background:#fff;border:1px solid #d7e4da;border-top:5px solid #147342;border-radius:14px;padding:1.5rem;box-shadow:0 8px 28px #12361c18">
-    <p style="color:#9a7410;font-weight:700">M.O.D. NSUKKA DIOCESE</p>
+<main class="public-state-page public-state-page--secure">
+  <section class="public-state-card">
+    <p>M.O.D. NSUKKA DIOCESE</p>
     <h1>{{ title }}</h1>
     <p>{{ message }}</p>
     {% if login_url %}<p><a href="{{ login_url }}">Sign in to request medical access</a></p>{% endif %}

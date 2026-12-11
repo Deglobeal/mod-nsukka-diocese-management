@@ -1,12 +1,12 @@
-{% extends "base.html" %}
+{% extends "layouts/base_office_dashboard.html" %}
 {% load static %}
 
 {% block title %}Member Profile — M.O.D. Nsukka Diocese{% endblock %}
 
-{% block page_css %}
+{% block page_styles %}
 <link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}">
 {% endblock %}
 
-{% block content %}
+{% block dashboard_content %}
     {% include "verification/_membership_application_detail_content.html" %}
 {% endblock %}

@@ -1,51 +1,48 @@
-{% extends "base.html" %}
+{% extends "chairman/layout.html" %}
 {% load static %}
 
 {% block title %}Membership Identity Records | M.O.D. Nsukka Diocese{% endblock %}
 
-{% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/diocese-dashboard.css' %}?v=20261203">
+{% block page_styles %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/pages/membership-identity-records.css' %}?v=20261210-1">
 {% endblock %}
 
-{% block content %}
-<main class="review-dashboard">
-    <header class="review-dashboard__header">
-        <p class="review-dashboard__eyebrow">M.O.D. NSUKKA DIOCESE</p>
+{% block dashboard_content %}
+<section class="identity-records-page">
+    <header class="identity-records-page__heading mod-subpage-header">
+        <p class="identity-records-page__eyebrow">M.O.D. NSUKKA DIOCESE</p>
         <h1>Membership Identity Records</h1>
-        <p class="review-dashboard__description">
+        <p>
             Official membership identifiers allocated after final Diocese approval.
         </p>
-        <div class="review-dashboard__scope">
-            <span>Authorized Diocese</span>
-            <strong>{{ diocese.name }}</strong>
-            <span>{{ identity_count }} record{{ identity_count|pluralize }}</span>
-        </div>
+        <span class="identity-records-page__count">{{ identity_count }} record{{ identity_count|pluralize }}</span>
     </header>
 
     <p>
-        <a href="{% url 'chairman:dashboard' %}">
+        <a class="identity-records-page__return" href="{% url 'chairman:dashboard' %}">
             Return to Diocesan Commander Dashboard
         </a>
     </p>
 
-    <section class="review-panel" aria-labelledby="identity-records-heading">
-        <div class="review-panel__heading">
+    <section class="mod-content-card identity-records-page__panel" aria-labelledby="identity-records-heading">
+        <header class="mod-content-card__heading">
             <h2 id="identity-records-heading">Permanent member identities</h2>
             <p>Each row is one registered member's permanent identity. Current reserved office identities and historical transitions are shown separately.</p>
-        </div>
+        </header>
 
         {% for identity in identities %}
-            <article class="review-application">
-                <header class="review-application__header">
+            <article class="identity-records-page__record">
+                <header class="identity-records-page__record-heading">
                     <div>
                         <h3>{{ identity.member.full_name }}</h3>
                         <p>Permanent personal ID: <strong>{{ identity.official_membership_id }}</strong></p>
                         {% if identity.member.active_office_title %}<p>Current reserved office ID: <strong>{{ identity.member.active_official_membership_id }}</strong></p><p>Current appointment: {{ identity.member.active_office_title }}</p>{% else %}<p>Current reserved office ID: <strong>None</strong></p>{% endif %}
                     </div>
-                    <span class="review-stage">Allocated</span>
+                    <span class="mod-status-badge">Allocated</span>
                 </header>
 
-                <dl class="review-application__details">
+                <dl class="identity-records-page__details">
                     <div>
                         <dt>Uniform lookup ID</dt>
                         <dd>{{ identity.uniform_id }}</dd>
@@ -70,34 +67,34 @@
                 </p>
             </article>
         {% empty %}
-            <div class="review-empty">
+            <div class="mod-empty-state">
                 <h3>No membership identities allocated yet</h3>
                 <p>Records will appear here after final Diocese approval.</p>
             </div>
         {% endfor %}
     </section>
 
-    <section class="review-panel" aria-labelledby="identity-history-heading">
-        <div class="review-panel__heading">
+    <section class="mod-content-card identity-records-page__panel" aria-labelledby="identity-history-heading">
+        <header class="mod-content-card__heading">
             <h2 id="identity-history-heading">Historical identity transitions</h2>
             <p>Appointment identity activations and restorations remain in the audit history and do not create extra member records.</p>
-        </div>
+        </header>
         {% for event in identity_history %}
-            <article class="review-application">
-                <header class="review-application__header">
+            <article class="identity-records-page__record">
+                <header class="identity-records-page__record-heading">
                     <div>
                         <h3>{{ event.get_action_display }}</h3>
                         <p>{{ event.created_at|date:"j M Y, H:i" }} · {{ event.actor_name_snapshot|default:"System" }}</p>
                     </div>
                 </header>
-                <dl class="review-application__details">
+                <dl class="identity-records-page__details">
                     <div><dt>Permanent membership ID</dt><dd>{{ event.metadata.permanent_membership_id|default:"—" }}</dd></div>
                     <div><dt>Previous effective identity</dt><dd>{{ event.metadata.previous_active_identity|default:"—" }}</dd></div>
                     <div><dt>New effective identity</dt><dd>{{ event.metadata.new_active_identity|default:"—" }}</dd></div>
                     <div><dt>Reserved office</dt><dd>{{ event.metadata.reserved_office_id|default:"—" }}</dd></div>
                 </dl>
             </article>
-        {% empty %}<div class="review-empty"><p>No identity transitions recorded.</p></div>{% endfor %}
+        {% empty %}<div class="mod-empty-state"><p>No identity transitions recorded.</p></div>{% endfor %}
     </section>
-</main>
+</section>
 {% endblock %}

@@ -4,8 +4,9 @@ import time
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.forms.account_security_forms import (
@@ -19,6 +20,73 @@ from apps.accounts.services.account_security import (
 )
 
 RECOVERY_RESPONSE_FLOOR_SECONDS = 1.0
+
+
+def _account_security_shell_context(request):
+    try:
+        from apps.chairman.navigation import diocesan_dashboard_shell_context
+
+        return {
+            "dashboard_template": "chairman/layout.html",
+            **diocesan_dashboard_shell_context(
+            request, active_section="settings"
+            ),
+        }
+    except PermissionDenied:
+        pass
+
+    from apps.accounts.models import OfficeAssignment
+    from apps.verification.views.membership_review_dashboard_view import (
+        office_review_shell_context,
+    )
+    assignment = OfficeAssignment.objects.filter(
+        user=request.user, is_active=True,
+        role__in=(OfficeAssignment.Role.PARISH_ADMIN, OfficeAssignment.Role.DEANERY_ADMIN),
+    ).order_by("role", "diocese_id").first()
+    if assignment:
+        dashboard_level = (
+            "parish" if assignment.role == OfficeAssignment.Role.PARISH_ADMIN
+            else "deanery"
+        )
+        return {
+            "dashboard_template": "layouts/base_office_dashboard.html",
+            **office_review_shell_context(
+                request, dashboard_level=dashboard_level, active_page="settings"
+            ),
+        }
+
+    from apps.members.models import Member, MemberAccount
+    member_account = MemberAccount.objects.select_related("member").filter(
+        user=request.user, is_active=True, member__status=Member.Status.ACTIVE,
+    ).first()
+    if member_account:
+        from apps.members.presentation.dashboard_shell import (
+            member_dashboard_shell_context,
+        )
+
+        return {
+            "dashboard_template": "layouts/base_dashboard.html",
+            **member_dashboard_shell_context(
+                request=request,
+                member=member_account.member,
+                active_page="settings",
+            ),
+        }
+
+    return {
+            "dashboard_template": "layouts/base_application.html",
+            "shell_variant": "office",
+            "shell_sidebar_id": "account-security-nav",
+            "shell_home_url": reverse("accounts:login"),
+            "sidebar_label": "Account security",
+            "shell_heading": None,
+            "page_title": None,
+            "navigation_groups": [{"label": "Account", "items": [
+                {"label": "Account Security", "icon": "⚙", "href": reverse("accounts:username-change"), "active": True},
+            ]}],
+            "bottom_navigation": [],
+            "show_application_footer": True,
+        }
 
 
 @require_http_methods(["GET", "POST"])
@@ -70,7 +138,9 @@ def username_change(request):
         else:
             messages.success(request, "Your username has been changed.")
             return redirect("accounts:login")
-    return render(request, "accounts/username_change.html", {"form": form})
+    return render(request, "accounts/username_change.html", {
+        **_account_security_shell_context(request), "form": form,
+    })
 
 
 @login_required
@@ -90,4 +160,6 @@ def authorized_email_recovery(request):
         else:
             messages.success(request, "Manual recovery was authorized. A notice and fresh reset link were queued for the new registered address.")
             return redirect("accounts:account-email-recovery")
-    return render(request, "accounts/email_recovery.html", {"form": form})
+    return render(request, "accounts/email_recovery.html", {
+        **_account_security_shell_context(request), "form": form,
+    })

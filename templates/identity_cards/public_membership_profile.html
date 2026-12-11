@@ -1,27 +1,11 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Membership Verification | M.O.D. Nsukka Diocese{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-membership.css' %}">{% endblock %}
 {% block content %}
-<style>
-  .verify-wrap{max-width:none;width:100%;margin:2rem 0;padding:1rem 0;color:#173326}
-  .verify-card{background:#fff;border:1px solid #dce8df;border-radius:18px;overflow:hidden;box-shadow:0 12px 35px #153b251a}
-  .verify-brand{background:#07552f;color:#fff;padding:1.25rem;text-align:center;border-bottom:4px solid #e3b828}
-  .verify-brand h1{font-size:1.2rem;margin:.2rem}.verify-brand p{margin:.2rem}
-  .verify-status{text-align:center;padding:1.4rem;background:#f5f8f5}
-  .verify-status .symbol{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:50%;font-size:3.5rem;font-weight:800;line-height:1;background:#16834b;color:white}
-  .verify-status h2{font-size:1.65rem;margin:.7rem 0 0}
-  .verify-status.suspended .symbol,.verify-status.revoked .symbol,.verify-status.rejected .symbol,.verify-status.expired .symbol,.verify-status.invalid-card .symbol{background:#b42318}
-  .verify-status.pending .symbol{background:#bd7c00}
-  .verify-body{padding:1.25rem}.verify-person{display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem}
-  .verify-photo{width:112px;height:132px;object-fit:cover;border-radius:10px;background:#edf2ee}.verify-name{font-size:1.5rem;margin:0}
-  .verify-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.8rem}
-  .verify-field{padding:.8rem;border:1px solid #e2e9e3;border-radius:9px}.verify-field dt{font-size:.8rem;color:#52645a}.verify-field dd{font-weight:650;margin:.2rem 0 0;overflow-wrap:anywhere}
-  .verify-confirm{margin-top:1.2rem;padding:1rem;background:#eef7f0;border-left:4px solid #16834b}.verify-foot{font-size:.9rem;color:#52645a;margin-top:1rem}
-  @media(max-width:480px){.verify-wrap{margin:.5rem 0;padding:.5rem 0}.verify-person{align-items:flex-start}.verify-photo{width:84px;height:102px}.verify-name{font-size:1.2rem}}
-</style>
 <main class="verify-wrap">
   <article class="verify-card">
-    <header class="verify-brand"><img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="M.O.D. emblem" width="64" height="64" style="object-fit:contain"><h1>MAN OF ORDER AND DISCIPLINE</h1><p>Movement of Nigeria · {{ diocese_name }}</p></header>
+    <header class="verify-brand"><img class="verify-brand__logo" src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="M.O.D. emblem" width="64" height="64"><h1>MAN OF ORDER AND DISCIPLINE</h1><p>Movement of Nigeria · {{ diocese_name }}</p></header>
     <section class="verify-status {{ status_key }}" aria-live="polite">
       <span class="symbol" aria-hidden="true">{{ status_symbol }}</span>
       <h2>{{ status_label }}</h2>

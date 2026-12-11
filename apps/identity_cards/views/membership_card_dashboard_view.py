@@ -31,6 +31,7 @@ from apps.identity_cards.selectors.membership_card_dashboard import (
 from apps.identity_cards.services.membership_card_issuance import (
     issue_membership_card,
 )
+from apps.chairman.navigation import diocesan_dashboard_shell_context
 
 
 def _get_active_chairman_assignment(user):
@@ -203,6 +204,9 @@ def membership_card_dashboard(request):
         member.card_history = cards_by_member.get(member.pk, [])
 
     context = {
+        **diocesan_dashboard_shell_context(
+            request, active_section="members", active_path="membership-cards"
+        ),
         "diocese": diocese,
         "form": form,
         "eligible_member_count": eligible_members_for_card_issuance(

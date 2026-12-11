@@ -1,40 +1,23 @@
-{% extends "base.html" %}
+{% extends "layouts/base_office_dashboard.html" %}
 {% load static %}
 
-{% block title %}{{ dashboard_title }}{% endblock %}
+{% block title %}{{ dashboard_title }} | M.O.D. Nsukka Diocese{% endblock %}
 
-{% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/deanery-dashboard.css' %}?v=20261203">
+{% block application_classes %} office-review-app office-review-app--{{ dashboard_level }}{% endblock %}
+{% block header_classes %} office-review-topbar{% endblock %}
+
+{% block page_styles %}
+    <link rel="stylesheet" href="{% static 'css/layouts/office-review-shell.css' %}?v=20261210-office-review-header-1">
+    <link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}?v=20261209-shared-header-restore">
+    <link rel="stylesheet" href="{% static 'css/pages/deanery-dashboard.css' %}?v=20261209-shared-header-restore">
 {% endblock %}
 
-{% block content %}
-<main class="review-dashboard deanery-dashboard-page">
-    <header class="review-dashboard__header">
-        <p class="review-dashboard__eyebrow">M.O.D. NSUKKA DIOCESE</p>
-        <h1>{{ dashboard_title }}</h1>
-        <p class="review-dashboard__description">{{ dashboard_description }}</p>
+{% block hero_content %}
+    {% include "components/mod/hero_header.html" with hero_eyebrow=hero_eyebrow hero_heading=hero_heading hero_subtitle=hero_subtitle hero_scope_items=hero_scope_items hero_scope_label=hero_scope_label hero_actions=hero_actions %}
+{% endblock %}
 
-        <div class="review-dashboard__scope">
-            <span>Authorized scope</span>
-            {% for scope in scope_labels %}
-                <strong>{{ scope }}</strong>
-            {% endfor %}
-        </div>
-
-        <p class="review-dashboard__footer">
-            <a href="{% url 'organizations:manage' %}">
-                Create and Manage Parishes
-            </a>
-        </p>
-    </header>
-
-    {% if messages %}
-        <section class="review-dashboard__messages" aria-label="Notifications">
-            {% for message in messages %}
-                <p class="review-message {{ message.tags }}">{{ message }}</p>
-            {% endfor %}
-        </section>
-    {% endif %}
+{% block dashboard_content %}
+<div class="review-dashboard deanery-dashboard-page leadership-dashboard">
 
     <section class="review-dashboard__stats" aria-label="Dashboard summary">
         <article class="review-stat">
@@ -44,7 +27,7 @@
     </section>
 
 
-    <section class="review-panel">
+    <section class="review-panel" id="membership-review-queue">
         <header class="review-panel__heading">
             <h2>Membership review queue</h2>
             <p>Review each application and record your decision.</p>
@@ -145,5 +128,5 @@
             <a href="{% url 'identity_cards_web:dashboard' %}">Open identity-card dashboard</a>
         </p>
     {% endif %}
-</main>
+</div>
 {% endblock %}

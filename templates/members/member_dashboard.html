@@ -1,119 +1,83 @@
-{% extends "base.html" %}
+{% extends "layouts/base_dashboard.html" %}
 {% load static %}
 
-{% block title %}Member Portal | M.O.D. Nsukka Diocese{% endblock %}
+{% block page_title %}Member Dashboard | M.O.D. Nsukka Diocese{% endblock %}
 
-{% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/member-dashboard.css' %}?v=20261203">
+{% block page_styles %}
+    <link rel="stylesheet" href="{% static 'css/pages/member-dashboard.css' %}?v=20261209-shared-header-restore">
 {% endblock %}
 
-{% block content %}
-<div class="member-portal">
-    <header class="member-portal-header">
-        <div>
-            <p class="member-portal-eyebrow">MAN OF ORDER AND DISCIPLINE</p>
-            <h1>Member portal</h1>
-            <p class="member-portal-intro">
-                Verify your official membership identity to continue.
-            </p>
-        </div>
-        <a href="{% url 'members:communication_settings' %}">Communication settings</a>
-        {% if user.is_authenticated %}<a href="{% url 'medical:member-profile' %}">Emergency medical profile</a>{% endif %}
-    </header>
+{% block top_navigation_actions %}
+    <a href="{% url 'members:communication_settings' %}">Communication settings</a>
+    <a href="{% url 'medical:member-profile' %}">Emergency medical profile</a>
+{% endblock %}
 
-    <section class="member-profile-section" aria-labelledby="lookup-heading">
-        <div class="member-section-heading">
-            <div>
-                <h2 id="lookup-heading">Find your membership record</h2>
-                <p>Enter your official membership ID and Uniform ID.</p>
-            </div>
-        </div>
+{% block hero_content %}
+    {% include "components/mod/hero_header.html" with hero_eyebrow="One Body. One Faith. One Mission." hero_heading=hero_heading hero_subtitle="Your membership at a glance." hero_identity=hero_identity hero_status=hero_status hero_background_image="images/branding/st_theresa.jpeg" %}
+{% endblock %}
 
-        {% if error_message %}
-            <div class="member-portal-error" role="alert">
-                {{ error_message }}
-            </div>
-        {% endif %}
+{% block dashboard_content %}
+<div class="member-dashboard-page">
+    <a class="member-dashboard-identity" href="{% url 'members:portal' %}">
+        <span class="member-dashboard-identity__icon" aria-hidden="true">▣</span>
+        <span class="member-dashboard-identity__copy">
+            <small>Your Membership ID</small>
+            <strong>{{ permanent_membership_id|default:"Not available" }}</strong>
+            <span>{{ parish_name }} · {{ deanery_name }}</span>
+        </span>
+        <span class="member-dashboard-identity__arrow" aria-hidden="true">›</span>
+    </a>
 
-        <form method="post" action="{% url 'members:portal' %}"
-              class="member-lookup-form">
-            {% csrf_token %}
-
-            <div class="member-lookup-field">
-                <label for="official_membership_id">
-                    Official membership ID
-                </label>
-                <input
-                    id="official_membership_id"
-                    name="official_membership_id"
-                    type="text"
-                    maxlength="80"
-                    autocomplete="off"
-                    value="{{ request.POST.official_membership_id|default:'' }}"
-                    required
-                >
-            </div>
-
-            <div class="member-lookup-field">
-                <label for="uniform_id">Uniform tag ID</label>
-                <input
-                    id="uniform_id"
-                    name="uniform_id"
-                    type="text"
-                    maxlength="8"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    value="{{ request.POST.uniform_id|default:'' }}"
-                    required
-                >
-            </div>
-
-            <button class="member-portal-primary-button" type="submit">
-                Verify membership
-            </button>
-        </form>
+    <section class="member-dashboard-summary" aria-label="Membership summary">
+        <article class="member-dashboard-summary__card member-dashboard-summary__card--green">
+            <span class="member-dashboard-summary__icon" aria-hidden="true">▣</span>
+            <div><strong>{{ membership_id_status }}</strong><span>Membership Identity</span></div>
+            <a href="{% url 'members:portal' %}">View details <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="member-dashboard-summary__card member-dashboard-summary__card--blue">
+            <span class="member-dashboard-summary__icon" aria-hidden="true">♧</span>
+            <div><strong>Settings</strong><span>Communication preferences</span></div>
+            <a href="{% url 'members:communication_settings' %}">Manage <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="member-dashboard-summary__card member-dashboard-summary__card--gold">
+            <span class="member-dashboard-summary__icon" aria-hidden="true">✚</span>
+            <div><strong>Emergency</strong><span>Medical profile</span></div>
+            <a href="{% url 'medical:member-profile' %}">View details <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="member-dashboard-summary__card member-dashboard-summary__card--status">
+            <span class="member-dashboard-summary__icon" aria-hidden="true">✓</span>
+            <div><strong>{{ member.get_status_display }}</strong><span>Membership Status</span></div>
+            <a href="{% url 'members:portal' %}">View details <span aria-hidden="true">→</span></a>
+        </article>
     </section>
 
-    {% if identity_record and member %}
-        <section class="member-identity-card"
-                 aria-labelledby="member-name">
-            <div class="member-identity-mark" aria-hidden="true">
-                {{ member.first_name|first|upper }}{{ member.last_name|first|upper }}
+    <section class="member-dashboard-panels">
+        <article class="member-dashboard-panel" aria-labelledby="member-details-heading">
+            <header class="member-dashboard-panel__heading">
+                <span class="member-dashboard-panel__icon" aria-hidden="true">▦</span>
+                <div><small>Your record</small><h2 id="member-details-heading">Membership Details</h2></div>
+                <a href="{% url 'members:portal' %}">View identity →</a>
+            </header>
+            <dl class="member-dashboard-details">
+                <div><dt>Full name</dt><dd>{{ member.full_name }}</dd></div>
+                <div><dt>Membership ID</dt><dd>{{ permanent_membership_id|default:"Not available" }}</dd></div>
+                <div><dt>Parish</dt><dd>{{ parish_name }}</dd></div>
+                <div><dt>Deanery</dt><dd>{{ deanery_name }}</dd></div>
+                <div><dt>Diocese</dt><dd>{{ diocese_name }}</dd></div>
+                {% if active_office_identity %}<div><dt>Current office</dt><dd>{{ active_office_identity.office_title }}</dd></div>{% endif %}
+            </dl>
+        </article>
+        <article class="member-dashboard-panel member-dashboard-panel--updates" aria-labelledby="member-services-heading">
+            <header class="member-dashboard-panel__heading member-dashboard-panel__heading--dark">
+                <span class="member-dashboard-panel__icon" aria-hidden="true">⚑</span>
+                <div><small>Member services</small><h2 id="member-services-heading">Your Account</h2></div>
+            </header>
+            <div class="member-dashboard-service-list">
+                <a href="{% url 'members:communication_settings' %}"><span>Communication settings</span><span aria-hidden="true">→</span></a>
+                <a href="{% url 'medical:member-profile' %}"><span>Emergency medical profile</span><span aria-hidden="true">→</span></a>
+                <a href="{% url 'members:portal' %}"><span>Public membership verification</span><span aria-hidden="true">→</span></a>
             </div>
-
-            <div class="member-identity-copy">
-                <p class="member-card-label">IDENTITY MATCH CONFIRMED</p>
-                <h2 id="member-name">{{ member.full_name }}</h2>
-                <p>{{ parish_name }} · {{ station_name }}</p>
-                <p>{{ deanery_name }} · {{ diocese_name }}</p>
-                <p>Permanent Membership ID: {{ permanent_membership_id }}</p>
-                {% if active_office_identity %}
-                    <p>Current Diocesan office: {{ active_office_identity.office_title }}</p>
-                {% endif %}
-                <p>Uniform ID: {{ identity_record.uniform_id }}</p>
-            </div>
-
-            <span class="member-status member-status-{{ member.status|slugify }}">
-                {{ member.get_status_display }}
-            </span>
-        </section>
-
-        <section class="member-correction-notice">
-            <div>
-                <h2>Need to correct your information?</h2>
-                <p>
-                    Official profile corrections require identity verification
-                    and approval. The correction request service is not yet
-                    available through this portal.
-                </p>
-            </div>
-        </section>
-
-        <p class="member-portal-footer">
-            This lookup confirms basic membership identity only. Private
-            contact information, emergency details, medical information,
-            and other restricted records are not displayed here.
-        </p>
-    {% endif %}
+        </article>
+    </section>
 </div>
 {% endblock %}

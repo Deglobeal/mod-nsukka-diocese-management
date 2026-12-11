@@ -1,14 +1,14 @@
-{% extends "base.html" %}
+{% extends "layouts/base_office_dashboard.html" %}
 {% load static %}
 
 {% block title %}Edit Parish Member{% endblock %}
 
-{% block page_css %}
+{% block page_styles %}
 <link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}">
 {% endblock %}
 
-{% block content %}
-<main class="review-dashboard">
+{% block dashboard_content %}
+<section class="review-dashboard">
     <header class="review-dashboard__header">
         <p class="review-dashboard__eyebrow">M.O.D. NSUKKA DIOCESE</p>
         <h1>Edit Member Details</h1>
@@ -115,5 +115,5 @@
             </a>
         </form>
     </section>
-</main>
+</section>
 {% endblock %}

@@ -1,4 +1,7 @@
 {% extends "chairman/layout.html" %}
+{% load static %}
+
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/pages/chairman-events.css' %}?v=20261210-event-page-isolation-1">{% endblock %}
 
 {% block dashboard_content %}
 <section class="chairman-panel event-management-panel" aria-labelledby="events-dashboard-heading">

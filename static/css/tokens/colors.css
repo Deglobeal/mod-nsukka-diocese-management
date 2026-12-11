@@ -141,6 +141,16 @@
     --color-theme-toggle-text: var(--color-text);
     --color-theme-toggle-border: var(--color-border-strong);
     --color-theme-toggle-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+
+    /* Shared application-shell semantic aliases. */
+    --mod-shell-green: var(--color-brand-950);
+    --mod-shell-green-mid: var(--color-brand-800);
+    --mod-shell-green-active: var(--color-brand-700);
+    --mod-shell-gold: var(--color-gold-500);
+    --mod-shell-ink: var(--color-text);
+    --mod-shell-muted: var(--color-text-muted);
+    --mod-shell-border: var(--color-border);
+    --mod-shell-canvas: var(--color-page);
 }
 
 /* Command & Discipline theme palette */

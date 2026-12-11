@@ -1,0 +1,5 @@
+{% if bottom_navigation %}
+<nav class="mod-bottom-navigation chairman-bottom-nav" aria-label="Mobile quick navigation">
+    {% for item in bottom_navigation %}<a href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}><span aria-hidden="true">{{ item.icon|default:"•" }}</span><small>{{ item.label }}</small></a>{% endfor %}
+</nav>
+{% endif %}

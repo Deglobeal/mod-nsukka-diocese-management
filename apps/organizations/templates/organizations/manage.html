@@ -1,14 +1,15 @@
-{% extends "base.html" %}
+{% extends dashboard_template|default:"layouts/base_office_dashboard.html" %}
 {% load static %}
 
 {% block title %}Organization Management | M.O.D. Nsukka Diocese{% endblock %}
-{% block page_css %}
+{% block page_styles %}
+{{ block.super }}
 <link rel="stylesheet" href="{% static 'css/pages/organization-management.css' %}?v=4">
 {% endblock %}
 
-{% block content %}
+{% block dashboard_content %}
 <div class="organization-page">
-    <header class="organization-header">
+    <header class="organization-header mod-subpage-header">
         <div>
             <p class="organization-eyebrow">M.O.D. NSUKKA DIOCESE</p>
             <h1>Organization Management</h1>

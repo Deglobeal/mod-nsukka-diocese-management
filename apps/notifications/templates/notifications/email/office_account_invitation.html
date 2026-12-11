@@ -1,0 +1,8 @@
+{% extends "notifications/email/base.html" %}
+{% block content %}
+<p>Hello {{ recipient_name }},</p>
+<p>You have been appointed to <strong>{{ office_title }}</strong> at {{ organizational_unit_name }}.</p>
+<p>Use the secure link below to choose a username and password for your independent Office Account.</p>
+<p><a href="{{ activation_url }}">Activate Office Account</a></p>
+<p>This link expires at {{ expires_at }} and can be used once. If you did not expect this invitation, contact the Diocese office.</p>
+{% endblock %}

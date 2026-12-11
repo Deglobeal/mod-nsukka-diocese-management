@@ -30,6 +30,20 @@ class OfficeAppointment(models.Model):
         on_delete=models.PROTECT,
         related_name="office_appointments",
     )
+    verification_review = models.ForeignKey(
+        "account_system.PersonVerificationReview",
+        on_delete=models.PROTECT,
+        related_name="eligible_appointments",
+        null=True,
+        blank=True,
+    )
+    leadership_authorization = models.ForeignKey(
+        "account_system.DiocesanLeadershipAppointmentAuthorization",
+        on_delete=models.PROTECT,
+        related_name="appointments",
+        null=True,
+        blank=True,
+    )
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -67,6 +81,19 @@ class OfficeAppointment(models.Model):
                     | models.Q(ends_at__gte=models.F("starts_at"))
                 ),
                 name="acct_appt_valid_dates",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        verification_review__isnull=False,
+                        leadership_authorization__isnull=True,
+                    )
+                    | models.Q(
+                        verification_review__isnull=True,
+                        leadership_authorization__isnull=False,
+                    )
+                ),
+                name="acct_appt_one_eligibility_basis",
             ),
         ]
 

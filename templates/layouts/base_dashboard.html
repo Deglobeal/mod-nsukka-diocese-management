@@ -1,0 +1,11 @@
+{% extends "layouts/base_application.html" %}
+{% load announcement_tags %}
+
+{% block title %}{% block page_title %}M.O.D. Dashboard{% endblock %}{% endblock %}
+{% block meta_description %}M.O.D. Nsukka Diocese dashboard.{% endblock %}
+{% block global_announcement_ticker %}{% dashboard_announcement_ticker %}{% endblock %}
+{% block hero_content %}
+    {% if show_dashboard_hero %}
+        {% include "components/mod/hero_header.html" %}
+    {% endif %}
+{% endblock %}

@@ -1,4 +1,8 @@
 :root {
+    /* Canonical shell breakpoints. CSS media queries use these same pixel values. */
+    --breakpoint-shell-mobile: 760px;
+    --breakpoint-shell-tablet: 1000px;
+    --breakpoint-mobile-compact: 420px;
     /* Responsive defaults: desktop */
     --page-gutter: 1%;
     --space-section: var(--space-12);
@@ -9,7 +13,6 @@
     --font-size-h3: var(--font-size-2xl);
 
     --card-padding: var(--space-6);
-    --header-height: 76px;
 }
 
 /* Tablet */
@@ -24,7 +27,6 @@
         --font-size-h3: 1.2031rem;
 
         --card-padding: var(--space-5);
-        --header-height: 68px;
     }
 }
 
@@ -40,6 +42,5 @@
         --font-size-h3: 1.0938rem;
 
         --card-padding: var(--space-4);
-        --header-height: 60px;
     }
 }

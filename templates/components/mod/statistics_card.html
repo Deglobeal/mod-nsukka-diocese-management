@@ -1,0 +1,5 @@
+<article class="mod-stat-card{% if variant %} mod-stat-card--{{ variant }}{% endif %}">
+    {% if icon %}<span class="mod-stat-card__icon" aria-hidden="true">{{ icon }}</span>{% endif %}
+    <div><strong>{{ value }}</strong><span>{{ label }}</span></div>
+    {% if href %}<a href="{{ href }}">{{ link_label|default:"View details" }} <span aria-hidden="true">→</span></a>{% endif %}
+</article>

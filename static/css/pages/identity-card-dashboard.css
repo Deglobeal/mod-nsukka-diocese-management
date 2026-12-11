@@ -1,5 +1,5 @@
 .card-dashboard {
-    padding: var(--space-8) 0 48px;
+    min-width: 0;
 }
 
 .dashboard-header {
@@ -25,30 +25,6 @@
     max-width: 680px;
     margin: 0;
     color: var(--color-page-text-muted);
-}
-
-.diocese-label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    margin-top: var(--space-6);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-}
-
-.diocese-label-caption {
-    color: var(--color-text-muted);
-    font-size: 11px;
-}
-
-.diocese-label strong {
-    font-size: 14px;
-}
-
-.dashboard-messages {
-    margin-bottom: var(--space-6);
 }
 
 .dashboard-message {
@@ -368,10 +344,6 @@
 }
 
 @media (max-width: 720px) {
-    .card-dashboard {
-        padding-top: var(--space-6);
-    }
-
     .dashboard-stats {
         grid-template-columns: 1fr;
     }
