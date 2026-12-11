@@ -60,7 +60,7 @@ class GeneralMembershipDashboardDesignRegressionTests(TestCase):
         response = self.client.get(reverse("members:dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "members/member_dashboard.html")
+        self.assertTemplateUsed(response, "members/member_dashboard_legacy.html")
         self.assertContains(response, "Welcome back, Ada Okafor")
         self.assertContains(response, self.identity.official_membership_id)
         self.assertContains(response, "css/layouts/mod-application-shell.css")

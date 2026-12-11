@@ -50,7 +50,7 @@ def get_chairman_navigation(
         {"label": "Command Overview", "icon": "⌂", "items": [dashboard]},
         {"label": "Command Approval Centre", "icon": "✓", "prominent": True,
          "items": items([
-             "All Pending Approvals", "All Pending Applications", "Membership Applications",
+             "All Pending Approvals", "Membership Applications",
              "Membership Status Decisions", "Profile Corrections",
              "Membership Transfers", "Rank Changes and Promotions",
              "Leadership Appointments", "Organization Approvals",
@@ -61,10 +61,6 @@ def get_chairman_navigation(
              "Membership Applications": link(
                  "Membership Applications", "chairman:dashboard", section="overview",
                  fragment="membership-applications",
-             ),
-             "All Pending Applications": link(
-                 "All Pending Applications", "chairman:dashboard", section="overview",
-                 fragment="applications-in-progress",
              ),
          })},
         {"label": "Membership Management", "icon": "♧", "items": items([

@@ -795,15 +795,6 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertTrue(pending_items)
         self.assertTrue(all(item.get("href") is None for item in pending_items))
         self.assertContains(response, "Programme Management")
-        approval_items = response.context["chairman_navigation"][1]["items"]
-        pending_applications_link = next(
-            item for item in approval_items
-            if item["label"] == "All Pending Applications"
-        )
-        self.assertEqual(
-            pending_applications_link["href"],
-            f'{reverse("chairman:dashboard")}#applications-in-progress',
-        )
         self.assertContains(
             response,
             f'href="{reverse("chairman:dashboard")}#applications-in-progress"',
