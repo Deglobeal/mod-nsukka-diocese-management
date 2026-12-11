@@ -81,12 +81,12 @@ def _personal_home_shell_context(personal_account):
             {"label": "Dashboard", "icon": "▦", "href": home_url, "active": True},
         ]}, {
             "label": "Membership Services", "items": [
-                {"label": "Public membership lookup", "icon": "▣", "href": reverse("members:portal")},
+                {"label": "Public membership lookup", "icon": "▣", "href": reverse("members:identity_lookup")},
             ],
         }],
         "bottom_navigation": [
             {"label": "Home", "icon": "⌂", "href": home_url, "active": True},
-            {"label": "Identity", "icon": "▣", "href": reverse("members:portal")},
+            {"label": "Identity", "icon": "▣", "href": reverse("members:identity_lookup")},
         ],
         "shell_heading": "Personal Member Portal",
         "page_title": "Personal Member Portal",

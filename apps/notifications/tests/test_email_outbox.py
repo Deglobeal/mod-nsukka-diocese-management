@@ -14,14 +14,23 @@ from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import OfficeAppointment, ReservedOffice
-from apps.members.models import Member, MemberAccount, MemberProfile
+from apps.members.models import (
+    Member,
+    MemberAccount,
+    MemberAccountSetup,
+    MemberProfile,
+)
 from apps.notifications.models import (
     EmailNotification,
     SponsorVerification,
 )
 from apps.notifications.services.email_notifications import (
+    queue_member_account_setup_email,
     queue_registration_email,
     queue_sponsor_verification_email,
+)
+from apps.members.services.member_account_activation import (
+    provision_member_account,
 )
 from apps.notifications.services.email_outbox import process_email_outbox
 from apps.notifications.services.registration_pdf_bundle import (
@@ -95,6 +104,32 @@ class EmailOutboxTests(TestCase):
             member=commander_member,
             linked_by=cls.reviewer,
         )
+
+    def create_member_account_setup(self, suffix="setup"):
+        member = Member.objects.create(
+            first_name="Grace",
+            last_name=f"Member {suffix}",
+            parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        application = MembershipApplication.objects.create(
+            member=member,
+            first_name="Grace",
+            last_name=f"Member {suffix}",
+            email=f"grace-{suffix}@example.test",
+            parish=self.parish,
+            deanery=self.deanery,
+            stage=MembershipApplication.Stage.APPROVED,
+        )
+        result = provision_member_account(
+            application=application,
+            actor=self.reviewer,
+        )
+        self.assertIsNotNone(result.member_account)
+        self.assertIsNotNone(result.setup)
+        self.assertFalse(result.member_account.is_active)
+        self.assertFalse(result.member_account.user.is_active)
+        return result.setup
 
     def test_registration_email_uses_actual_submitted_email_and_is_idempotent(self):
         first = queue_registration_email(application=self.application)
@@ -315,6 +350,13 @@ class EmailOutboxTests(TestCase):
             application=self.application,
             kind=EmailNotification.Kind.DEANERY_VERIFIED,
         ).exists())
+        self.assertFalse(MemberAccount.objects.filter(
+            member=self.application.member,
+        ).exists())
+        self.assertFalse(EmailNotification.objects.filter(
+            application=self.application,
+            kind=EmailNotification.Kind.MEMBER_ACCOUNT_SETUP,
+        ).exists())
 
     def test_all_three_approval_transitions_queue_the_matching_messages(self):
         for level in ("parish", "deanery", "diocese"):
@@ -325,22 +367,59 @@ class EmailOutboxTests(TestCase):
                 decision="approved",
                 comments="Verified.",
             )
+
+        notifications = EmailNotification.objects.filter(
+            application=self.application
+        )
         self.assertEqual(
-            list(EmailNotification.objects.filter(application=self.application)
-                 .order_by("kind").values_list("kind", flat=True)),
+            list(notifications.order_by("kind").values_list("kind", flat=True)),
             sorted((
                 EmailNotification.Kind.PARISH_VERIFIED,
                 EmailNotification.Kind.DEANERY_VERIFIED,
                 EmailNotification.Kind.DIOCESE_APPROVED,
+                EmailNotification.Kind.MEMBER_ACCOUNT_SETUP,
             )),
         )
-        approved = EmailNotification.objects.get(
-            application=self.application,
+
+        approved = notifications.get(
             kind=EmailNotification.Kind.DIOCESE_APPROVED,
         )
         self.assertEqual(
             approved.template_context["membership_id"],
             self.application.member.membership_identity.official_membership_id,
+        )
+
+        member = self.application.member
+        member.refresh_from_db()
+        account = MemberAccount.objects.get(member=member)
+        setup = MemberAccountSetup.objects.get(
+            member_account=account,
+            application=self.application,
+        )
+        setup_email = notifications.get(
+            kind=EmailNotification.Kind.MEMBER_ACCOUNT_SETUP,
+        )
+
+        self.assertFalse(member.status != Member.Status.ACTIVE)
+        self.assertFalse(account.is_active)
+        self.assertFalse(account.user.is_active)
+        self.assertFalse(account.user.has_usable_password())
+        self.assertEqual(account.linked_by, self.reviewer)
+        self.assertEqual(setup.created_by, self.reviewer)
+        self.assertEqual(setup_email.member_account_setup, setup)
+        self.assertEqual(
+            setup_email.recipient_email,
+            "submitted@example.test",
+        )
+        self.assertEqual(
+            setup_email.status,
+            EmailNotification.Status.QUEUED,
+        )
+        self.assertEqual(
+            notifications.filter(
+                kind=EmailNotification.Kind.MEMBER_ACCOUNT_SETUP
+            ).count(),
+            1,
         )
 
     def test_diocesan_rejection_uses_recorded_reason(self):
@@ -447,6 +526,114 @@ class EmailOutboxTests(TestCase):
         self.assertEqual(notification.status, EmailNotification.Status.FAILED)
         self.assertEqual(notification.last_error, safe_reason)
 
+    def test_member_account_setup_email_is_idempotent(self):
+        setup = self.create_member_account_setup("idempotent")
+        first = queue_member_account_setup_email(setup=setup)
+        second = queue_member_account_setup_email(setup=setup)
+
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(first.member_account_setup_id, setup.pk)
+        self.assertEqual(
+            EmailNotification.objects.filter(
+                member_account_setup=setup
+            ).count(),
+            1,
+        )
+        setup.refresh_from_db()
+        self.assertIsNone(setup.notification_sent_at)
+        self.assertIsNone(setup.expires_at)
+
+    def test_member_account_setup_simulation_does_not_start_expiry(self):
+        setup = self.create_member_account_setup("simulation")
+        notification = queue_member_account_setup_email(setup=setup)
+
+        result = process_email_outbox(
+            simulate=True,
+            notification_ids=(notification.pk,),
+        )
+
+        setup.refresh_from_db()
+        self.assertEqual(result["simulated"], 1)
+        self.assertIsNone(setup.notification_sent_at)
+        self.assertIsNone(setup.expires_at)
+
+    @override_settings(GMAIL_API_ENABLED=True)
+    def test_accepted_member_setup_email_starts_48_hour_expiry(self):
+        setup = self.create_member_account_setup("accepted")
+        notification = queue_member_account_setup_email(setup=setup)
+
+        with patch(
+            "apps.notifications.services.email_outbox.send_gmail_message",
+            return_value="member-setup-accepted-id",
+        ):
+            result = process_email_outbox(
+                simulate=False,
+                notification_ids=(notification.pk,),
+            )
+
+        setup.refresh_from_db()
+        notification.refresh_from_db()
+        self.assertEqual(result["accepted_by_gmail"], 1)
+        self.assertEqual(
+            notification.status,
+            EmailNotification.Status.ACCEPTED,
+        )
+        self.assertIsNotNone(setup.notification_sent_at)
+        self.assertEqual(
+            setup.expires_at,
+            setup.notification_sent_at + timedelta(hours=48),
+        )
+
+    @override_settings(GMAIL_API_ENABLED=True)
+    def test_uncertain_member_setup_email_requires_review(self):
+        setup = self.create_member_account_setup("uncertain")
+        notification = queue_member_account_setup_email(setup=setup)
+
+        with patch(
+            "apps.notifications.services.email_outbox.send_gmail_message",
+            side_effect=GmailOutcomeUnknownError("unknown"),
+        ):
+            result = process_email_outbox(
+                simulate=False,
+                notification_ids=(notification.pk,),
+            )
+
+        setup.refresh_from_db()
+        notification.refresh_from_db()
+        self.assertEqual(result["send_outcome_unknown"], 1)
+        self.assertEqual(
+            notification.status,
+            EmailNotification.Status.NEEDS_REVIEW,
+        )
+        self.assertIsNotNone(setup.attention_required_at)
+        self.assertIsNone(setup.notification_sent_at)
+        self.assertIsNone(setup.expires_at)
+
+    def test_stale_member_setup_email_requires_review(self):
+        setup = self.create_member_account_setup("stale")
+        notification = queue_member_account_setup_email(setup=setup)
+        notification.status = EmailNotification.Status.PROCESSING
+        notification.processing_started_at = timezone.now() - timedelta(hours=1)
+        notification.save(
+            update_fields=("status", "processing_started_at", "updated_at")
+        )
+
+        result = process_email_outbox(
+            simulate=True,
+            notification_ids=(notification.pk,),
+        )
+
+        setup.refresh_from_db()
+        notification.refresh_from_db()
+        self.assertEqual(result["stale_claims_needing_review"], 1)
+        self.assertEqual(
+            notification.status,
+            EmailNotification.Status.NEEDS_REVIEW,
+        )
+        self.assertIsNotNone(setup.attention_required_at)
+        self.assertIsNone(setup.notification_sent_at)
+        self.assertIsNone(setup.expires_at)
+
     def test_stale_processing_row_is_quarantined_for_review(self):
         notification = EmailNotification.objects.create(
             application=self.application,
@@ -510,6 +697,87 @@ class EmailOutboxTests(TestCase):
         self.assertEqual(notification.status, EmailNotification.Status.NEEDS_REVIEW)
         self.assertEqual(result["send_outcome_unknown"], 1)
         self.assertEqual(result["retry_scheduled"], 0)
+
+    def test_member_account_setup_mime_rejects_unavailable_setup_links(self):
+        invalidations = (
+            ("expired", "expires_at", timezone.now() - timedelta(seconds=1)),
+            ("attention", "attention_required_at", timezone.now()),
+            ("revoked", "revoked_at", timezone.now()),
+            ("accepted", "accepted_at", timezone.now()),
+        )
+
+        for suffix, field, value in invalidations:
+            with self.subTest(state=suffix):
+                setup = self.create_member_account_setup(f"mime-{suffix}")
+                notification = queue_member_account_setup_email(setup=setup)
+                setattr(setup, field, value)
+                setup.save(update_fields=(field,))
+
+                with self.assertRaises(GmailConfigurationError):
+                    build_mime_message(notification=notification)
+
+        setup = self.create_member_account_setup("mime-active-account")
+        notification = queue_member_account_setup_email(setup=setup)
+        setup.member_account.is_active = True
+        setup.member_account.save(update_fields=("is_active",))
+        with self.assertRaises(GmailConfigurationError):
+            build_mime_message(notification=notification)
+
+        setup = self.create_member_account_setup("mime-usable-password")
+        notification = queue_member_account_setup_email(setup=setup)
+        setup.member_account.user.set_password("temporary-test-password")
+        setup.member_account.user.save(update_fields=("password",))
+        with self.assertRaises(GmailConfigurationError):
+            build_mime_message(notification=notification)
+
+    @override_settings(
+        PUBLIC_BASE_URL="https://modnsukkadiocese.vercel.app",
+    )
+    def test_member_account_setup_mime_contains_derived_token_not_stored_hash(self):
+        import hashlib
+
+        from apps.members.services.member_account_activation import (
+            member_account_setup_token_for,
+        )
+
+        setup = self.create_member_account_setup("mime")
+        notification = queue_member_account_setup_email(setup=setup)
+
+        raw_token = member_account_setup_token_for(setup)
+        expected_url = (
+            "https://modnsukkadiocese.vercel.app/"
+            f"members/account-setup/{raw_token}/"
+        )
+
+        message = build_mime_message(notification=notification)
+        parts = list(message.walk())
+
+        plain_part = next(
+            part for part in parts
+            if part.get_content_type() == "text/plain"
+        )
+        html_part = next(
+            part for part in parts
+            if part.get_content_type() == "text/html"
+        )
+
+        plain_body = plain_part.get_content()
+        html_body = html_part.get_content()
+        combined_body = plain_body + html_body
+
+        self.assertIn(expected_url, plain_body)
+        self.assertIn(expected_url, html_body)
+        self.assertIn("48 hours after delivery", combined_body)
+
+        setup.refresh_from_db()
+        self.assertEqual(
+            hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            setup.token_hash,
+        )
+        self.assertNotEqual(raw_token, setup.token_hash)
+        self.assertNotIn(setup.token_hash, combined_body)
+        self.assertIsNone(setup.notification_sent_at)
+        self.assertIsNone(setup.expires_at)
 
     def test_mime_contains_alternative_bodies_inline_crest_and_pdf_attachment(self):
         notification = queue_registration_email(application=self.application)

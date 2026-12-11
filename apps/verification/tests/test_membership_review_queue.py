@@ -7,6 +7,7 @@ from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
 from apps.verification.selectors.membership_review_queue import (
+    get_diocese_applications_in_review,
     get_membership_review_queue,
 )
 
@@ -210,6 +211,23 @@ class MembershipReviewQueueSelectorTests(TestCase):
         self.assertEqual(
             self.application_ids(self.assignment_only_diocese_admin),
             set(),
+        )
+
+    def test_commander_oversight_includes_applications_at_each_review_stage(self):
+        applications = get_diocese_applications_in_review(
+            diocese_ids=(self.diocese.pk,),
+        )
+
+        self.assertEqual(
+            set(applications.values_list("pk", flat=True)),
+            {
+                self.parish_application.pk,
+                self.other_parish_application.pk,
+                self.deanery_application.pk,
+                self.other_deanery_application.pk,
+                self.diocese_application.pk,
+                self.other_diocese_application.pk,
+            },
         )
 
     def test_inactive_assignment_receives_no_applications(self):

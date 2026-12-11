@@ -1,0 +1,20 @@
+{% include "notifications/email/_institutional_header.txt" %}
+
+MEMBERSHIP APPROVED — ACCOUNT SETUP
+
+Your M.O.D. Membership Is Approved
+
+Dear {{ applicant_name }},
+
+Your membership application has been approved. Complete your member account setup using the secure, one-time link below.
+
+{% if membership_id %}Official Membership ID: {{ membership_id }}
+{% endif %}
+Set up your member account:
+{{ setup_url }}
+
+This link is valid for {{ expires_at|default:"48 hours after delivery" }} and can be used once. During setup, choose your own username and password.
+
+Keep this link private. Do not forward or share it with anyone.
+
+If you did not expect this message or cannot complete setup, contact an authorized M.O.D. Diocese administrator.

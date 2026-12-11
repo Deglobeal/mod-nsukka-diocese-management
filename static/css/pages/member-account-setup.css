@@ -1,0 +1,94 @@
+.member-setup-page {
+    display: grid;
+    min-height: min(78vh, 760px);
+    place-items: center;
+    padding: clamp(24px, 5vw, 64px) 18px;
+}
+
+.member-setup-card {
+    width: min(100%, 480px);
+    padding: clamp(24px, 5vw, 40px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card, 16px);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card, 0 12px 36px rgb(0 0 0 / 8%));
+}
+
+.member-setup-card h1 {
+    margin: 0 0 14px;
+    color: var(--color-text);
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    line-height: 1.2;
+}
+
+.member-setup-card > p {
+    color: var(--color-text-muted);
+    line-height: 1.65;
+}
+
+.member-setup-eyebrow {
+    margin: 0 0 10px;
+    color: var(--color-primary);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.member-setup-field {
+    margin-top: 20px;
+}
+
+.member-setup-field label {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.member-setup-field input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control, 8px);
+    background: var(--color-background, var(--color-surface));
+    color: var(--color-text);
+    font: inherit;
+}
+
+.member-setup-field input:focus {
+    border-color: var(--color-primary);
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+}
+
+.member-setup-error,
+.member-setup-errors {
+    color: var(--color-danger-text);
+    font-size: 0.82rem;
+}
+
+.member-setup-submit {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 26px;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: var(--radius-control, 8px);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.member-setup-submit:hover {
+    background: var(--color-primary-hover);
+}
+
+.member-setup-submit:focus-visible {
+    outline: 3px solid var(--color-focus-ring);
+    outline-offset: 3px;
+}

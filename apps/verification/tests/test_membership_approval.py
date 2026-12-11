@@ -13,8 +13,12 @@ from apps.identity_cards.models import (
     OfficeAppointment,
     ReservedOffice,
 )
-from apps.members.models import Member, MemberAccount, MemberProfile
-from apps.notifications.models import SponsorVerification, InAppNotification
+from apps.members.models import (
+    Member, MemberAccount, MemberAccountSetup, MemberProfile,
+)
+from apps.notifications.models import (
+    EmailNotification, SponsorVerification, InAppNotification,
+)
 from apps.organizations.models import Diocese, Deanery, Parish, Station
 from apps.verification.models import (
     MembershipApplication,
@@ -260,14 +264,20 @@ class MembershipApprovalServiceTests(TestCase):
         self.assertEqual(self.application.reviews.count(), 1)
 
     def test_full_approval_activates_member_only_at_diocese(self):
+        # Missing email must not prevent final membership approval.
+        self.application.email = ""
+        self.application.save(update_fields=("email",))
+
         self.review(
             MembershipReview.ReviewLevel.PARISH,
             MembershipReview.Decision.APPROVED,
         )
+        self.assertFalse(MemberAccount.objects.filter(member=self.member).exists())
         self.review(
             MembershipReview.ReviewLevel.DEANERY,
             MembershipReview.Decision.APPROVED,
         )
+        self.assertFalse(MemberAccount.objects.filter(member=self.member).exists())
 
         self.member.refresh_from_db()
         self.assertEqual(self.member.status, Member.Status.PENDING_REVIEW)
@@ -297,6 +307,24 @@ class MembershipApprovalServiceTests(TestCase):
         self.assertEqual(profile.email, self.application.email)
         self.assertTrue(self.member.membership_identity.official_membership_id)
         self.assertTrue(self.member.membership_identity.uniform_id)
+
+        account = MemberAccount.objects.get(member=self.member)
+        setup = MemberAccountSetup.objects.get(
+            member_account=account,
+            application=self.application,
+        )
+        self.assertFalse(account.is_active)
+        self.assertFalse(account.user.is_active)
+        self.assertFalse(account.user.has_usable_password())
+        self.assertEqual(account.linked_by, self.reviewer)
+        self.assertEqual(setup.created_by, self.reviewer)
+        self.assertIsNotNone(setup.attention_required_at)
+        self.assertTrue(setup.last_error)
+        self.assertFalse(EmailNotification.objects.filter(
+            application=self.application,
+            kind=EmailNotification.Kind.MEMBER_ACCOUNT_SETUP,
+        ).exists())
+
         medical_profile = self.member.medical_profile
         self.assertEqual(
             medical_profile.important_conditions,

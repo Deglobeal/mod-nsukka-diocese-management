@@ -1,0 +1,83 @@
+{% extends "layouts/base_dashboard.html" %}
+{% load static %}
+
+{% block page_title %}Member Dashboard | M.O.D. Nsukka Diocese{% endblock %}
+
+{% block page_styles %}
+    <link rel="stylesheet" href="{% static 'css/pages/member-dashboard.css' %}?v=20261209-shared-header-restore">
+{% endblock %}
+
+{% block top_navigation_actions %}
+    <a href="{% url 'members:communication_settings' %}">Communication settings</a>
+    <a href="{% url 'medical:member-profile' %}">Emergency medical profile</a>
+{% endblock %}
+
+{% block hero_content %}
+    {% include "components/mod/hero_header.html" with hero_eyebrow="One Body. One Faith. One Mission." hero_heading=hero_heading hero_subtitle="Your membership at a glance." hero_identity=hero_identity hero_status=hero_status hero_background_image="images/branding/st_theresa.jpeg" %}
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="member-dashboard-page">
+    <a class="member-dashboard-identity" href="{% url 'members:identity_lookup' %}">
+        <span class="member-dashboard-identity__icon" aria-hidden="true">▣</span>
+        <span class="member-dashboard-identity__copy">
+            <small>Your Membership ID</small>
+            <strong>{{ permanent_membership_id|default:"Not available" }}</strong>
+            <span>{{ parish_name }} · {{ deanery_name }}</span>
+        </span>
+        <span class="member-dashboard-identity__arrow" aria-hidden="true">›</span>
+    </a>
+
+    <section class="member-dashboard-summary" aria-label="Membership summary">
+        <article class="member-dashboard-summary__card member-dashboard-summary__card--green">
+            <span class="member-dashboard-summary__icon" aria-hidden="true">▣</span>
+            <div><strong>{{ membership_id_status }}</strong><span>Membership Identity</span></div>
+            <a href="{% url 'members:identity_lookup' %}">View details <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="member-dashboard-summary__card member-dashboard-summary__card--blue">
+            <span class="member-dashboard-summary__icon" aria-hidden="true">♧</span>
+            <div><strong>Settings</strong><span>Communication preferences</span></div>
+            <a href="{% url 'members:communication_settings' %}">Manage <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="member-dashboard-summary__card member-dashboard-summary__card--gold">
+            <span class="member-dashboard-summary__icon" aria-hidden="true">✚</span>
+            <div><strong>Emergency</strong><span>Medical profile</span></div>
+            <a href="{% url 'medical:member-profile' %}">View details <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="member-dashboard-summary__card member-dashboard-summary__card--status">
+            <span class="member-dashboard-summary__icon" aria-hidden="true">✓</span>
+            <div><strong>{{ member.get_status_display }}</strong><span>Membership Status</span></div>
+            <a href="{% url 'members:identity_lookup' %}">View details <span aria-hidden="true">→</span></a>
+        </article>
+    </section>
+
+    <section class="member-dashboard-panels">
+        <article class="member-dashboard-panel" aria-labelledby="member-details-heading">
+            <header class="member-dashboard-panel__heading">
+                <span class="member-dashboard-panel__icon" aria-hidden="true">▦</span>
+                <div><small>Your record</small><h2 id="member-details-heading">Membership Details</h2></div>
+                <a href="{% url 'members:identity_lookup' %}">View identity →</a>
+            </header>
+            <dl class="member-dashboard-details">
+                <div><dt>Full name</dt><dd>{{ member.full_name }}</dd></div>
+                <div><dt>Membership ID</dt><dd>{{ permanent_membership_id|default:"Not available" }}</dd></div>
+                <div><dt>Parish</dt><dd>{{ parish_name }}</dd></div>
+                <div><dt>Deanery</dt><dd>{{ deanery_name }}</dd></div>
+                <div><dt>Diocese</dt><dd>{{ diocese_name }}</dd></div>
+                {% if active_office_identity %}<div><dt>Current office</dt><dd>{{ active_office_identity.office_title }}</dd></div>{% endif %}
+            </dl>
+        </article>
+        <article class="member-dashboard-panel member-dashboard-panel--updates" aria-labelledby="member-services-heading">
+            <header class="member-dashboard-panel__heading member-dashboard-panel__heading--dark">
+                <span class="member-dashboard-panel__icon" aria-hidden="true">⚑</span>
+                <div><small>Member services</small><h2 id="member-services-heading">Your Account</h2></div>
+            </header>
+            <div class="member-dashboard-service-list">
+                <a href="{% url 'members:communication_settings' %}"><span>Communication settings</span><span aria-hidden="true">→</span></a>
+                <a href="{% url 'medical:member-profile' %}"><span>Emergency medical profile</span><span aria-hidden="true">→</span></a>
+                <a href="{% url 'members:identity_lookup' %}"><span>Public membership verification</span><span aria-hidden="true">→</span></a>
+            </div>
+        </article>
+    </section>
+</div>
+{% endblock %}

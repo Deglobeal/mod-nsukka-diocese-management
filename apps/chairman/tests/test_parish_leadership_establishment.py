@@ -23,7 +23,7 @@ from apps.identity_cards.models import (
     ParishChaplainAppointment,
     ReservedOffice,
 )
-from apps.members.models import Member, MemberAccount
+from apps.members.models import Member, MemberAccount, MemberAccountSetup
 from apps.notifications.models import EmailNotification
 from apps.notifications.services.email_outbox import process_email_outbox
 from apps.notifications.services.gmail_api import (
@@ -291,13 +291,34 @@ class ParishLeadershipEstablishmentTests(TestCase):
         )
         self.assertTrue(application.member.membership_identity)
 
+        member_account = MemberAccount.objects.get(member=application.member)
+        self.assertFalse(member_account.is_active)
+        self.assertFalse(member_account.user.is_active)
+        self.assertFalse(member_account.user.has_usable_password())
+
+        member_setup = MemberAccountSetup.objects.get(
+            member_account=member_account,
+            application=application,
+        )
+        self.assertTrue(member_setup.is_pending)
+        self.assertIsNone(member_setup.notification_sent_at)
+
+        member_setup_email = EmailNotification.objects.get(
+            member_account_setup=member_setup,
+            kind=EmailNotification.Kind.MEMBER_ACCOUNT_SETUP,
+        )
+        self.assertEqual(
+            member_setup_email.status,
+            EmailNotification.Status.QUEUED,
+        )
+
         assignment, account_created = appoint_established_parish_chairman(
             actor=self.chairman,
             establishment_id=establishment.pk,
             confirmed=True,
         )
         establishment.refresh_from_db()
-        self.assertTrue(account_created)
+        self.assertFalse(account_created)
         self.assertEqual(assignment.role, OfficeAssignment.Role.PARISH_ADMIN)
         self.assertEqual(assignment.parish, self.parish)
         self.assertEqual(establishment.appointment, assignment)
@@ -716,13 +737,19 @@ class ParishLeadershipEstablishmentTests(TestCase):
     def create_appointed_applicant(self):
         application = self.create_application(first_name="Outbox")
         establishment = self.establish(application)
-        record_membership_review(
-            application_id=application.pk,
-            reviewer=self.chairman,
-            review_level=MembershipReview.ReviewLevel.DIOCESE,
-            decision=MembershipReview.Decision.APPROVED,
-            comments="Approved.",
-        )
+        # Preserve this fixture for tests of the legacy Parish Commander
+        # setup-link lifecycle. Stage 4 provisioning is tested separately.
+        with patch(
+            "apps.verification.services.membership_approval."
+            "_provision_approved_member_account"
+        ):
+            record_membership_review(
+                application_id=application.pk,
+                reviewer=self.chairman,
+                review_level=MembershipReview.ReviewLevel.DIOCESE,
+                decision=MembershipReview.Decision.APPROVED,
+                comments="Approved.",
+            )
         assignment, _created = appoint_established_parish_chairman(
             actor=self.chairman,
             establishment_id=establishment.pk,

@@ -44,6 +44,7 @@ from apps.notifications.services.gmail_api import build_mime_message
 from apps.notifications.services.email_outbox import _claim_next
 
 
+@override_settings(PUBLIC_BASE_URL="https://accounts.example.test")
 class OfficeAccountInvitationTests(TestCase):
     def setUp(self):
         self.diocese = create_organizational_unit(

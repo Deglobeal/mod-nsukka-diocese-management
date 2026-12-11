@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Member Account Setup | M.O.D. Nsukka Diocese{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{% static 'css/pages/member-account-setup.css' %}">
+{% endblock %}
+
+{% block content %}
+<main class="member-setup-page">
+    <section class="member-setup-card" aria-labelledby="member-setup-title">
+        {% if unavailable %}
+            <h1 id="member-setup-title">Setup link unavailable</h1>
+            <p>
+                This account setup link is invalid, expired, or no longer
+                available. If you need assistance, contact the Diocese.
+            </p>
+            <p>
+                For your security, this page does not disclose membership
+                or account details.
+            </p>
+        {% else %}
+            <p class="member-setup-eyebrow">M.O.D. Nsukka Diocese</p>
+            <h1 id="member-setup-title">Set up your member account</h1>
+            <p>
+                Your membership has been approved. Choose a username and
+                create a secure password to activate your online account.
+            </p>
+            <p>
+                Use a username you can remember. Keep your password private
+                and do not share this setup link.
+            </p>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="member-setup-errors" role="alert">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                {% for field in form %}
+                    <div class="member-setup-field">
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {% for error in field.errors %}
+                            <p class="member-setup-error" role="alert">
+                                {{ error }}
+                            </p>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+
+                <button class="member-setup-submit" type="submit">
+                    Activate my account
+                </button>
+            </form>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}

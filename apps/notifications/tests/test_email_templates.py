@@ -13,6 +13,7 @@ TEMPLATE_NAMES = (
     "additional_information_required",
     "parish_chairman_appointment",
     "office_account_invitation",
+    "member_account_setup",
 )
 
 CONTEXT = {
@@ -80,7 +81,11 @@ class EmailTemplateTests(SimpleTestCase):
                 self.assertIn("#173D32", html)
                 self.assertIn("#A47B35", html)
                 self.assertIn("#F4F1E9", html)
-                if name not in ("parish_chairman_appointment", "office_account_invitation"):
+                if name not in (
+                    "parish_chairman_appointment",
+                    "office_account_invitation",
+                    "member_account_setup",
+                ):
                     self.assertIn("MOD-2026-001", html)
                     self.assertIn("MOD-2026-001", text)
 
@@ -134,6 +139,44 @@ class EmailTemplateTests(SimpleTestCase):
             self.assertNotIn("token_hash", content)
             self.assertNotIn("Password:", content)
             self.assertNotIn("Username:", content)
+
+    def test_member_account_setup_email_contains_only_the_secure_setup_link(self):
+        context = {
+            **CONTEXT,
+            "expires_at": "48 hours after delivery",
+        }
+        html = render_to_string(
+            "notifications/email/member_account_setup.html",
+            context,
+        )
+        text = render_to_string(
+            "notifications/email/member_account_setup.txt",
+            context,
+        )
+
+        for content in (html, text):
+            self.assertIn(
+                "https://example.test/account-setup/secure/",
+                content,
+            )
+            self.assertIn("48 hours after delivery", content)
+            self.assertIn("choose your own username and password", content.lower())
+            self.assertNotIn("Username:", content)
+            self.assertNotIn("Password:", content)
+            self.assertNotIn("token_hash", content)
+
+    def test_member_account_setup_email_hides_missing_membership_id(self):
+        context = {**CONTEXT, "membership_id": ""}
+        html = render_to_string(
+            "notifications/email/member_account_setup.html",
+            context,
+        )
+        text = render_to_string(
+            "notifications/email/member_account_setup.txt",
+            context,
+        )
+        self.assertNotIn("Official Membership ID", html)
+        self.assertNotIn("Official Membership ID", text)
 
     def test_html_and_plain_text_include_the_same_key_personalized_details(self):
         for name in TEMPLATE_NAMES:

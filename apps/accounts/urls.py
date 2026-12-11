@@ -1,4 +1,6 @@
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.urls import reverse_lazy
 from apps.accounts.views.login_view import RoleAwareLoginView
 from apps.accounts.views.parish_chairman_account_setup_view import (
     parish_chairman_account_setup,
@@ -10,6 +12,13 @@ from apps.accounts.views.account_security_view import (
 from django.urls import path
 
 app_name = "accounts"
+
+
+class AuthenticatedPasswordChangeView(
+    LoginRequiredMixin,
+    auth_views.PasswordChangeView,
+):
+    """Require a signed-in account before changing its password."""
 
 urlpatterns = [
     path("recover/", account_recovery_request, name="account-recovery"),
@@ -28,6 +37,14 @@ urlpatterns = [
             redirect_authenticated_user=True,
         ),
         name="login",
+    ),
+    path(
+        "security/password/",
+        AuthenticatedPasswordChangeView.as_view(
+            template_name="registration/password_change_form.html",
+            success_url=reverse_lazy("members:section", kwargs={"section": "account"}),
+        ),
+        name="password-change",
     ),
     path(
         "logout/",

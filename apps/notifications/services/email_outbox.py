@@ -9,6 +9,7 @@ from django.db import connection, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
+from apps.members.models import Member
 from apps.notifications.models import EmailNotification
 from apps.notifications.services.gmail_api import (
     GmailOutcomeUnknownError,
@@ -45,6 +46,28 @@ def _recover_stale_claims(now, lease_minutes):
         updated_at=now,
     )
     if recovered:
+        uncertain_setup_ids = list(
+            EmailNotification.objects.filter(
+                pk__in=ids,
+                member_account_setup__isnull=False,
+            ).values_list("member_account_setup_id", flat=True)
+        )
+        if uncertain_setup_ids:
+            from apps.members.models import MemberAccountSetup
+
+            MemberAccountSetup.objects.filter(
+                pk__in=uncertain_setup_ids,
+                accepted_at__isnull=True,
+                revoked_at__isnull=True,
+                attention_required_at__isnull=True,
+            ).update(
+                attention_required_at=now,
+                last_error=(
+                    "Worker lease expired; email delivery outcome is uncertain. "
+                    "Administrator review is required."
+                ),
+            )
+
         from apps.identity_cards.services.chairman_activation import (
             sync_chairman_email_delivery,
         )
@@ -103,12 +126,32 @@ def _prepare_parish_chairman_setup(notification, now):
     if assignment is None or not assignment.is_active:
         return False
     user = assignment.user
-    from apps.members.models import MemberAccount
+    from apps.members.models import MemberAccount, MemberAccountSetup
 
     account = MemberAccount.objects.filter(user_id=user.pk).first()
     if account is None:
         return False
     if user.is_active and account.is_active:
+        return True
+
+    member_setup = (
+        MemberAccountSetup.objects.filter(
+            member_account=account,
+            application__member=account.member,
+            application__stage="approved",
+            accepted_at__isnull=True,
+            revoked_at__isnull=True,
+            attention_required_at__isnull=True,
+        )
+        .filter(
+            Q(expires_at__isnull=True)
+            | Q(expires_at__gt=now)
+        )
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+    if member_setup is not None:
+        # Its own invitation email controls its expiry. Do not renew it here.
         return True
 
     from apps.accounts.models import ParishChairmanAccountSetup
@@ -204,6 +247,52 @@ def _complete(notification_id, *, status, now, message_id="", error=""):
                 used_at__isnull=True,
                 revoked_at__isnull=True,
             ).update(sent_at=now)
+        if (
+            status == EmailNotification.Status.ACCEPTED
+            and notification.member_account_setup_id
+        ):
+            from apps.members.models import MemberAccountSetup
+
+            setup = (
+                MemberAccountSetup.objects.select_for_update()
+                .select_related(
+                    "application",
+                    "member_account__member",
+                    "member_account__user",
+                )
+                .get(pk=notification.member_account_setup_id)
+            )
+            member_account = setup.member_account
+            member = member_account.member
+            user = member_account.user
+
+            if (
+                setup.is_pending
+                and setup.notification_sent_at is None
+                and not setup.is_expired
+                and setup.attention_required_at is None
+                and setup.application.stage == "approved"
+                and member.status == Member.Status.ACTIVE
+                and not member_account.is_active
+                and not user.is_active
+            ):
+                setup.notification_sent_at = now
+                setup.expires_at = now + timedelta(hours=48)
+                setup.save(update_fields=("notification_sent_at", "expires_at"))
+            else:
+                # Gmail has accepted the message, but the account state changed
+                # during delivery. Do not issue a usable activation window.
+                setup.attention_required_at = now
+                setup.last_error = (
+                    "Account state changed during email delivery; review required."
+                )
+                setup.save(update_fields=("attention_required_at", "last_error"))
+                notification.last_error = (
+                    "Gmail accepted the invitation, but account state changed; "
+                    "administrator review is required."
+                )
+                notification.save(update_fields=("last_error", "updated_at"))
+
         if notification.chairman_activation_id:
             from apps.identity_cards.services.chairman_activation import (
                 sync_chairman_email_delivery,
@@ -230,6 +319,18 @@ def _record_failure(notification_id, *, now, message, retryable,
             "processing_started_at", "last_error", "status", "next_attempt_at",
             "updated_at",
         ))
+        if needs_review and notification.member_account_setup_id:
+            from apps.members.models import MemberAccountSetup
+
+            setup = MemberAccountSetup.objects.select_for_update().get(
+                pk=notification.member_account_setup_id
+            )
+            if setup.is_pending:
+                setup.attention_required_at = now
+                setup.last_error = (
+                    "Email delivery outcome is uncertain; administrator review required."
+                )
+                setup.save(update_fields=("attention_required_at", "last_error"))
         if notification.chairman_activation_id:
             from apps.identity_cards.services.chairman_activation import (
                 sync_chairman_email_delivery,
@@ -283,6 +384,9 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             "parish_chairman_assignment__parish",
             "parish_chairman_assignment__user__member_account__member",
             "account_security_token__user",
+            "member_account_setup__application",
+            "member_account_setup__member_account__member",
+            "member_account_setup__member_account__user",
         ).get(pk=notification_id)
         if simulate:
             _complete(
@@ -327,6 +431,21 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
                 or security_token.expires_at <= now
                 or not security_token.user.is_active
             )
+        if notification.member_account_setup_id:
+            setup = notification.member_account_setup
+            member_account = setup.member_account
+            member = member_account.member
+            user = member_account.user
+            secure_link_expired = (
+                not setup.is_pending
+                or setup.notification_sent_at is not None
+                or setup.is_expired
+                or setup.attention_required_at is not None
+                or setup.application.stage != "approved"
+                or member.status != Member.Status.ACTIVE
+                or member_account.is_active
+                or user.is_active
+            )
         raw_expiry = notification.template_context.get("expires_at_iso")
         if raw_expiry:
             try:
@@ -353,7 +472,7 @@ def process_email_outbox(*, batch_size=25, simulate=True, now=None,
             _complete(
                 notification_id,
                 status=EmailNotification.Status.ACCEPTED,
-                now=now,
+                now=timezone.now(),
                 message_id=message_id,
             )
             accepted += 1

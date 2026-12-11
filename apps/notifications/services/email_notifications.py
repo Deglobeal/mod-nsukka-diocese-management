@@ -66,6 +66,8 @@ SUBJECTS = {
         "M.O.D. Nsukka Diocese – Account Security",
     EmailNotification.Kind.OFFICE_ACCOUNT_INVITATION:
         "M.O.D. Nsukka Diocese – Office Account Invitation",
+    EmailNotification.Kind.MEMBER_ACCOUNT_SETUP:
+        "M.O.D. Nsukka Diocese – Set Up Your Member Account",
 }
 
 
@@ -79,7 +81,8 @@ def _application_context(application):
 
 
 def _enqueue(*, application, kind, recipient, context, idempotency_key,
-             sponsor_verification=None, failure_reason=""):
+             sponsor_verification=None, member_account_setup=None,
+             failure_reason=""):
     context = {**institutional_branding_context(), **context}
     recipient = (recipient or "").strip()
     status = EmailNotification.Status.QUEUED
@@ -102,6 +105,7 @@ def _enqueue(*, application, kind, recipient, context, idempotency_key,
         defaults={
             "application": application,
             "sponsor_verification": sponsor_verification,
+            "member_account_setup": member_account_setup,
             "kind": kind,
             "recipient_email": recipient,
             "subject": SUBJECTS[kind],
@@ -209,6 +213,77 @@ def queue_verification_email(*, application, kind, review=None):
             else f"application:{application.pk}:{slugify(kind)}"
         ),
         failure_reason=configuration_failure,
+    )
+
+
+
+def queue_member_account_setup_email(*, setup):
+    """Queue one secure setup invitation for an ordinary approved member."""
+    from apps.members.models import MemberAccountSetup
+    from apps.identity_cards.models import MembershipIdentity
+
+    setup = (
+        MemberAccountSetup.objects
+        .select_related(
+            "application",
+            "member_account__member",
+            "member_account__user",
+        )
+        .get(pk=setup.pk)
+    )
+
+    idempotency_key = f"member-account-setup:{setup.pk}:email"
+    existing = EmailNotification.objects.filter(
+        idempotency_key=idempotency_key
+    ).first()
+    if existing:
+        return existing
+
+    if not setup.is_pending:
+        raise ValidationError("This member account setup is no longer pending.")
+
+    if setup.notification_sent_at is not None:
+        raise ValidationError("This member account setup invitation was already sent.")
+
+    if setup.is_expired:
+        raise ValidationError("This member account setup invitation has expired.")
+
+    application = setup.application
+    member_account = setup.member_account
+    member = member_account.member
+    user = member_account.user
+
+    if application.stage != MembershipApplication.Stage.APPROVED:
+        raise ValidationError("The membership application is not finally approved.")
+
+    if member.status != "active":
+        raise ValidationError("The member is not active.")
+
+    if member_account.is_active or user.is_active:
+        raise ValidationError("The member account is already active.")
+
+    if setup.attention_required_at:
+        raise ValidationError(
+            "This setup requires an administrator to correct the member's contact details."
+        )
+
+    identity = MembershipIdentity.objects.filter(member=member).first()
+    context = _application_context(application)
+    context.update({
+        "applicant_name": member.full_name,
+        "membership_id": (
+            identity.official_membership_id if identity else ""
+        ),
+        "account_setup_required": True,
+    })
+
+    return _enqueue(
+        application=application,
+        member_account_setup=setup,
+        kind=EmailNotification.Kind.MEMBER_ACCOUNT_SETUP,
+        recipient=user.email,
+        context=context,
+        idempotency_key=idempotency_key,
     )
 
 

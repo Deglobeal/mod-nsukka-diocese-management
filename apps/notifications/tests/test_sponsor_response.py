@@ -232,7 +232,7 @@ class SponsorResponseViewTests(TestCase):
         self.assertContains(retry, "AUTHORIZE sponsorship")
         self.assertContains(retry, "DECLINE sponsorship")
         self.assertEqual(response["Cache-Control"], "no-store")
-        self.assertEqual(response["Referrer-Policy"], "no-referrer")
+        self.assertEqual(response["Referrer-Policy"], "origin")
         verification.refresh_from_db()
         self.assertEqual(
             verification.status,

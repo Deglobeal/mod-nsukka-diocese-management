@@ -11,7 +11,7 @@ def member_dashboard_shell_context(*, request, member, active_page):
     home_url = reverse("members:dashboard")
     communication_url = reverse("members:communication_settings")
     medical_url = reverse("medical:member-profile")
-    portal_url = reverse("members:portal")
+    portal_url = reverse("members:identity_lookup")
     security_url = reverse("accounts:username-change")
     dashboard_item = {
         "label": "Dashboard", "icon": "▦", "href": home_url,

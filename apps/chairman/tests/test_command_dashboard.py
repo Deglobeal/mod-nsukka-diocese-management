@@ -232,6 +232,7 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertEqual(response.context["active_parish_count"], 2)
         self.assertEqual(response.context["active_station_count"], 2)
         self.assertEqual(response.context["pending_count"], 1)
+        self.assertEqual(response.context["applications_in_review_count"], 1)
         self.assertEqual(response.context["identity_record_count"], 1)
         self.assertEqual(response.context["issued_card_count"], 0)
         self.assertEqual(response.context["eligible_card_count"], 0)
@@ -245,6 +246,7 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertContains(response, "Active membership categories")
         self.assertContains(response, "Membership identity records")
         self.assertContains(response, "Applications awaiting final review")
+        self.assertContains(response, "Applications under review")
         self.assertContains(
             response,
             f'action="{reverse("chairman:dashboard")}"',
@@ -793,6 +795,19 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertTrue(pending_items)
         self.assertTrue(all(item.get("href") is None for item in pending_items))
         self.assertContains(response, "Programme Management")
+        approval_items = response.context["chairman_navigation"][1]["items"]
+        pending_applications_link = next(
+            item for item in approval_items
+            if item["label"] == "All Pending Applications"
+        )
+        self.assertEqual(
+            pending_applications_link["href"],
+            f'{reverse("chairman:dashboard")}#applications-in-progress',
+        )
+        self.assertContains(
+            response,
+            f'href="{reverse("chairman:dashboard")}#applications-in-progress"',
+        )
         self.assertContains(response, reverse("chairman:event-dashboard"))
         for label in (
             "Command Overview",
@@ -844,8 +859,11 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["can_manage_membership_cards"])
         self.assertContains(response, "Welcome back, command_non_staff_chairman.")
-        self.assertContains(response, "Pending applications")
-        self.assertContains(response, str(response.context["pending_count"]))
+        self.assertContains(response, "Applications under review")
+        self.assertContains(
+            response,
+            str(response.context["applications_in_review_count"]),
+        )
         for route_name in (
             "chairman:members",
             "chairman:audit-history",
@@ -1180,6 +1198,45 @@ class ChairmanCommandDashboardTests(TestCase):
             reverse("chairman:station-create"),
         )
         self.assertNotContains(response, "Parish Commander Dashboard")
+
+    def test_dashboard_tracks_new_applications_through_each_review_stage(self):
+        parish_application = MembershipApplication.objects.create(
+            first_name="New",
+            last_name="Parish Applicant",
+            category=MembershipApplication.Category.REGULAR_MEMBER,
+            parish=self.parish,
+            stage=MembershipApplication.Stage.PARISH_REVIEW,
+        )
+        deanery_application = MembershipApplication.objects.create(
+            first_name="New",
+            last_name="Deanery Applicant",
+            category=MembershipApplication.Category.REGULAR_MEMBER,
+            deanery=self.deanery,
+            stage=MembershipApplication.Stage.DEANERY_REVIEW,
+        )
+        self.client.force_login(self.chairman)
+
+        response = self.client.get(reverse("chairman:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["pending_count"], 1)
+        self.assertEqual(response.context["applications_in_review_count"], 3)
+        self.assertContains(response, parish_application.applicant_name)
+        self.assertContains(response, deanery_application.applicant_name)
+        self.assertContains(response, "Parish Review")
+        self.assertContains(response, "Deanery Review")
+        self.assertContains(
+            response,
+            "Parish and Deanery decisions remain with their respective Commanders",
+        )
+        self.assertNotContains(
+            response,
+            f'name="application_id" value="{parish_application.pk}"',
+        )
+        self.assertNotContains(
+            response,
+            f'name="application_id" value="{deanery_application.pk}"',
+        )
 
     def test_chairman_queue_uses_existing_approval_workflow(self):
         self.client.force_login(self.chairman)

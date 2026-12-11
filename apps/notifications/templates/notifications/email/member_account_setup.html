@@ -1,0 +1,23 @@
+{% extends "notifications/email/base.html" %}
+{% block title %}Set up your member account | M.O.D. Nsukka Diocese{% endblock %}
+{% block content %}
+<div style="margin: 0 0 18px; color: #A47B35; font-size: 12px; font-weight: 700; letter-spacing: 1.2px;">
+    MEMBERSHIP APPROVED · ACCOUNT SETUP
+</div>
+<h1 style="margin: 0 0 18px; color: #173D32; font-size: 26px; line-height: 1.25;">
+    Your M.O.D. Membership Is Approved
+</h1>
+<p>Dear {{ applicant_name }},</p>
+<p>Your membership application has been approved. Complete your member account setup using the secure, one-time link below.</p>
+{% if membership_id %}
+<p>Official Membership ID: <strong>{{ membership_id }}</strong></p>
+{% endif %}
+<p style="margin: 28px 0;">
+    <a href="{{ setup_url }}" style="display: inline-block; padding: 14px 22px; border-radius: 5px; background: #173D32; color: #ffffff; font-weight: 700; text-decoration: none;">
+        Set up your member account
+    </a>
+</p>
+<p>This link is valid for {{ expires_at|default:"48 hours after delivery" }} and can be used once. During setup, choose your own username and password.</p>
+<p><strong>Keep this link private.</strong> Do not forward or share it with anyone.</p>
+<p>If you did not expect this message or cannot complete setup, contact an authorized M.O.D. Diocese administrator.</p>
+{% endblock %}
