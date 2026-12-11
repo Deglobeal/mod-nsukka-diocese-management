@@ -237,6 +237,7 @@ def verify_registration_sponsor(request):
         "kind": verified.kind,
         "confirmation": verified.confirmation,
         "name": verified.sponsor_contact.member.full_name,
+        "office_title": verified.sponsor_contact.office_title,
         "registered_phone": masked_phone,
     })
 

@@ -22,13 +22,6 @@ logger = logging.getLogger(__name__)
 
 
 def _dispatch_parish_chairman_email(notification_id):
-    if not getattr(settings, "GMAIL_API_ENABLED", False):
-        logger.warning(
-            "Parish Commander appointment email remains queued because Gmail delivery is disabled "
-            "notification_id=%s",
-            notification_id,
-        )
-        return
     try:
         from apps.notifications.services.email_outbox import process_email_outbox
 

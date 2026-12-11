@@ -568,8 +568,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (result.kind === "ordinary_sponsor" &&
                     typeof result.name === "string" && result.name &&
                     typeof result.registered_phone === "string" && result.registered_phone) {
+                    const sponsorName = result.office_title
+                        ? result.office_title + " · " + result.name
+                        : result.name;
                     sponsorVerifyResult.textContent =
-                        "Verified sponsor: " + result.name +
+                        "Verified sponsor: " + sponsorName +
                         " · Registered phone: " + result.registered_phone;
                 } else if (result.kind === "first_member_bootstrap") {
                     sponsorVerifyResult.textContent =

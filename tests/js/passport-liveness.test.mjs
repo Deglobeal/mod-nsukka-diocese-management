@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getFaceMeasurements, LivenessSession, createChallengeSequence } from "../../static/js/registration/passport-liveness.mjs";
+import { getFaceMeasurements, LivenessSession } from "../../static/js/registration/passport-liveness.mjs";
 
 const box = { x: 0.3, y: 0.2, width: 0.4, height: 0.5 };
 const face = (overrides = {}) => ({
@@ -12,14 +12,9 @@ const face = (overrides = {}) => ({
     ...overrides
 });
 
-function prime(session) {
-    let result;
-    for (let now = 0; now < 800; now += 100) result = session.step(face(), now);
-    return result;
-}
-
-test("liveness uses an eye-blink challenge only", () => {
-    assert.deepEqual(createChallengeSequence(), ["blink"]);
+test("liveness asks the applicant to blink once", () => {
+    const session = new LivenessSession();
+    assert.deepEqual(session.step(face(), 0), { state: "challenge", challenge: "blink" });
 });
 
 test("face measurements estimate head roll from the eye line", () => {
@@ -43,48 +38,54 @@ test("face measurements estimate head roll from the eye line", () => {
     assert.ok(Math.abs(measurements.roll - Math.atan2(0.04, 0.2)) < 1e-12);
 });
 
-test("no face and multiple faces never pass or consume the challenge timeout", () => {
+test("liveness waits for one visible face and doesn't consume timeout before then", () => {
     const session = new LivenessSession({ timeoutMs: 10 });
     assert.equal(session.step(face({ faceCount: 0 }), 0).state, "no-face");
     assert.equal(session.step(face({ faceCount: 2 }), 1).state, "multiple-faces");
-    assert.equal(session.step(face(), 1000).state, "position");
+    assert.equal(session.step(face(), 1000).state, "challenge");
     assert.equal(session.complete, false);
+    assert.equal(session.step(face(), 1011).state, "timeout");
 });
 
-test("challenge timeout starts when the first liveness challenge begins", () => {
-    const session = new LivenessSession({ timeoutMs: 1000 });
-    let result;
-    for (let now = 0; now <= 800; now += 100) {
-        result = session.step(face(), now);
-    }
+test("blink check does not wait for a positioning or centering check", () => {
+    const session = new LivenessSession();
+    const result = session.step({ faceCount: 1, eyeAspect: 0.3 }, 0);
     assert.equal(result.state, "challenge");
-    assert.ok(session.startedAt < 800);
+    assert.equal(session.startedAt, 0);
+});
+
+test("challenge timeout starts when the first face appears", () => {
+    const session = new LivenessSession({ timeoutMs: 1000 });
+    assert.equal(session.step(face({ faceCount: 0 }), 0).state, "no-face");
+    assert.equal(session.step(face(), 100).state, "challenge");
+    assert.equal(session.startedAt, 100);
     assert.equal(session.step(face(), session.startedAt + 1001).state, "timeout");
 });
 
-test("blink needs open, closed and reopened eye observations", () => {
+test("one clear open, closed and reopened blink passes liveness", () => {
     const session = new LivenessSession();
-    prime(session);
-    for (let i = 0; i < 3; i += 1) session.step(face(), 800 + i * 100);
-    session.step(face({ eyeAspect: 0.15 }), 1100);
+    session.step(face(), 0);
+    session.step(face(), 100);
+    session.step(face({ eyeAspect: 0.15 }), 200);
+    session.step(face(), 279);
     assert.equal(session.complete, false);
-    for (let i = 0; i < 3; i += 1) session.step(face(), 1200 + i * 100);
+    session.step(face(), 280);
     assert.equal(session.complete, true);
 });
 
 test("failed blink without reopening cannot pass", () => {
     const session = new LivenessSession();
-    prime(session);
-    for (let i = 0; i < 8; i += 1) session.step(face({ eyeAspect: 0.15 }), 800 + i * 100);
+    session.step(face(), 0);
+    session.step(face(), 100);
+    for (let i = 0; i < 8; i += 1) session.step(face({ eyeAspect: 0.15 }), 200 + i * 100);
     assert.equal(session.complete, false);
 });
 
 test("liveness passes after the required blink completes", () => {
     const session = new LivenessSession();
-    prime(session);
-    for (const [time, eyeAspect] of [
-        [800, 0.3], [900, 0.3], [1000, 0.3], [1100, 0.15],
-        [1200, 0.3], [1300, 0.3], [1400, 0.3]
-    ]) session.step(face({ eyeAspect }), time);
+    session.step(face(), 0);
+    session.step(face(), 100);
+    session.step(face({ eyeAspect: 0.15 }), 200);
+    session.step(face(), 300);
     assert.equal(session.complete, true);
 });

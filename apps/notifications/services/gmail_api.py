@@ -35,6 +35,10 @@ class GmailSendError(Exception):
         self.retryable = retryable
 
 
+class EmailDeliveryOutcomeUnknownError(GmailSendError):
+    """A provider may have accepted the message, so automatic resend is unsafe."""
+
+
 class GmailConfigurationError(GmailSendError):
     pass
 
@@ -55,8 +59,8 @@ class GmailTransientError(GmailSendError):
     pass
 
 
-class GmailOutcomeUnknownError(GmailSendError):
-    """The send request may have been accepted, so automatic retry is unsafe."""
+class GmailOutcomeUnknownError(EmailDeliveryOutcomeUnknownError):
+    """The Gmail API send request may have been accepted."""
 
 
 def _load_credentials():
@@ -181,7 +185,7 @@ def _branding_image(asset_key):
     return content, content_type, image.name
 
 
-def build_mime_message(*, notification, attachments=()):
+def build_mime_message(*, notification, attachments=(), sender=None):
     """Render plain/HTML alternatives, add the CID crest and PDF attachments."""
     context = {**institutional_branding_context(), **notification.template_context}
     if notification.kind == "chairman_activation":
@@ -350,7 +354,9 @@ def build_mime_message(*, notification, attachments=()):
 
     message = EmailMessage()
     message["To"] = notification.recipient_email
-    message["From"] = getattr(settings, "GMAIL_API_SENDER", "deglobeal@gmail.com")
+    message["From"] = sender or getattr(
+        settings, "GMAIL_API_SENDER", "deglobeal@gmail.com"
+    )
     message["Subject"] = notification.subject
     message["Message-ID"] = (
         f"<mod-email-{notification.idempotency_key.replace(':', '.') }@nsukka.mod.local>"

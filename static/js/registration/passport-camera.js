@@ -1,8 +1,7 @@
-import { getFaceMeasurements, isForwardFacing, LivenessSession } from "./passport-liveness.mjs?v=3";
+import { getFaceMeasurements, isForwardFacing, LivenessSession } from "./passport-liveness.mjs?v=4";
 import {
     cameraConstraintFallbacks,
     getPassportFaceGuidance,
-    isFaceSafeDuringLivenessChallenge,
     mapRectToCoverFrame,
     mirrorRectHorizontally,
     nextFacingMode,
@@ -67,7 +66,6 @@ document.addEventListener("DOMContentLoaded", function () {
     let lastFaceScanAt = 0;
     let previousFaceBox = null;
     let previousFaceGuidance = null;
-    let lastFaceGuidanceShown = null;
     let preserveLivenessOnNextCameraStart = false;
     let photoCaptureInProgress = false;
     let photoCaptureStarted = false;
@@ -564,55 +562,36 @@ document.addEventListener("DOMContentLoaded", function () {
                     measurements ? measurements.roll : null,
                     previousFaceGuidance
                 );
-                const guidanceChanged = previousFaceGuidance !== faceGuidance;
                 previousFaceGuidance = faceGuidance;
                 const positioned = faceGuidance === "ready";
                 if (cameraGuide) cameraGuide.dataset.state = faceGuidance;
 
                 if (!livenessPassed) {
-                    const faceBox = detection ? {
-                        x: detection.boundingBox.originX / video.videoWidth,
-                        y: detection.boundingBox.originY / video.videoHeight,
-                        width: detection.boundingBox.width / video.videoWidth,
-                        height: detection.boundingBox.height / video.videoHeight
-                    } : null;
                     const status = livenessSession.step({
                         faceCount: faces.length,
-                        positioned: livenessSession.state === "challenge"
-                            ? isFaceSafeDuringLivenessChallenge(frameFaceBox)
-                            : positioned,
-                        eyeAspect: measurements ? measurements.eyeAspect : null,
-                        yaw: measurements ? measurements.yaw : null,
-                        faceBox
+                        eyeAspect: measurements ? measurements.eyeAspect : null
                     }, timestamp);
                     if (status.state === "complete") {
                         livenessPassed = true;
                         faceStableSince = null;
                         previousFaceBox = null;
                         cameraStatus.textContent =
-                            "Liveness checks passed. Face forward and hold still for 1.5 seconds.";
+                            "Blink confirmed. Checking for eyeglasses…";
                     } else if (status.state === "timeout") {
                         stopFaceScan();
                         cameraStatus.textContent =
-                            "The liveness check timed out. Tap Try again to repeat the checks.";
+                            "We couldn't confirm your blink. Tap Try again to restart the check.";
                         retakePhotoButton.hidden = false;
                         retakePhotoButton.textContent = "Try again";
                         return;
                     } else if (status.state === "multiple-faces") {
-                        cameraStatus.textContent = "Only one person should be visible. Please try again.";
+                        cameraStatus.textContent = "Please make sure only you are in the camera frame.";
                     } else if (status.state === "no-face") {
-                        cameraStatus.textContent = "No face detected. Move into view and improve the lighting.";
-                    } else if (status.state === "position") {
-                        if (guidanceChanged || lastFaceGuidanceShown !== faceGuidance) {
-                            cameraStatus.textContent = faceGuidanceMessage(faceGuidance);
-                            lastFaceGuidanceShown = faceGuidance;
-                        }
+                        cameraStatus.textContent = "Move into the camera frame so we can see your face.";
                     } else if (status.challenge === "blink") {
-                        lastFaceGuidanceShown = null;
-                        cameraStatus.textContent =
-                            `Liveness check ${status.step} of ${status.total}: Blink naturally, then open your eyes.`;
+                        cameraStatus.textContent = "Look at the camera and blink once.";
                     } else {
-                        cameraStatus.textContent = "Liveness check: Blink naturally, then open your eyes.";
+                        cameraStatus.textContent = "Look at the camera and blink once.";
                     }
                     faceScanFrame = requestAnimationFrame(scanForFace);
                     return;
@@ -621,7 +600,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (
                     !accessoryCheckInProgress &&
                     !glassesDetectionUnavailable &&
-                    faces.length === 1 && positioned &&
+                    faces.length === 1 &&
                     timestamp - lastGlassesCheckAt >= GLASSES_CHECK_INTERVAL_MS
                 ) {
                     lastGlassesCheckAt = timestamp;
@@ -657,7 +636,11 @@ document.addEventListener("DOMContentLoaded", function () {
                                 previousFaceBox = null;
                                 cameraStatus.textContent = "No eyeglasses detected. Continue facing forward and hold still.";
                             }
-                            startAutoCaptureCountdown();
+                            if (startAutoCaptureCountdown()) {
+                                cameraStatus.textContent = glassesWereDetected
+                                    ? "Eyeglasses removed. Photo capture starts in 5 seconds."
+                                    : "Liveness and eyeglasses checks passed. Photo capture starts in 5 seconds.";
+                            }
                         }
                     }).catch(function () {
                         if (!cameraStream || photoCaptureStarted) return;
@@ -667,9 +650,9 @@ document.addEventListener("DOMContentLoaded", function () {
                         clearAutoCaptureTimer();
                         latestCaptureEligible = false;
                         latestCaptureChecks = null;
-                        cameraError.textContent = "The eyeglasses check is unavailable. Check your connection and try again.";
+                        cameraError.textContent = "We couldn't check for eyeglasses. Check your connection, then tap Try again.";
                         cameraError.hidden = false;
-                        cameraStatus.textContent = "Photo capture is blocked until the eyeglasses check works.";
+                        cameraStatus.textContent = "The eyeglasses check couldn't finish. Tap Try again.";
                         retakePhotoButton.hidden = false;
                         retakePhotoButton.textContent = "Try again";
                     });
@@ -760,7 +743,6 @@ document.addEventListener("DOMContentLoaded", function () {
             faceStableSince = null;
             previousFaceBox = null;
             previousFaceGuidance = null;
-            lastFaceGuidanceShown = null;
             lastFaceScanAt = 0;
             lastLightingCheckAt = -Infinity;
             lightingAdequate = false;

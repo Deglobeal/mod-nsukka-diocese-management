@@ -1,6 +1,6 @@
 # Gmail API email notifications
 
-The membership notification system uses a database outbox and a server-side Gmail API sender. It does not replace Django's configured SMTP backend. The sender account is `deglobeal@gmail.com`; the only requested Gmail scope is `https://www.googleapis.com/auth/gmail.send`.
+The membership notification system uses a database outbox. It tries the Gmail API first and uses Gmail SMTP only after a definite API authentication or configuration failure. The API sender is configured with `GMAIL_API_SENDER`; the SMTP fallback uses Django's standard email backend and settings.
 
 ## Local OAuth configuration
 
@@ -16,22 +16,56 @@ Override with environment variables when needed:
 ```text
 GMAIL_OAUTH_CREDENTIALS_FILE=/secure/path/credentials.json
 GMAIL_OAUTH_TOKEN_FILE=/secure/path/token.json
-GMAIL_API_SENDER=deglobeal@gmail.com
-GMAIL_API_ENABLED=False
+GMAIL_API_SENDER=<Gmail sender address>
 ```
 
 For serverless production environments, the OAuth client and authorized-user
 JSON may instead be supplied through the secret environment variables
 `GMAIL_OAUTH_CREDENTIALS_JSON` and `GMAIL_OAUTH_TOKEN_JSON`. Set both values;
 the application refreshes access tokens in memory and does not write secrets to
-the deployment filesystem. Production enables Gmail sending by default, and
-forces Gmail sending on so an old or accidental `GMAIL_API_ENABLED=False`
-environment value cannot silently leave new registration messages queued.
-Registration emails are dispatched immediately after the registration
-transaction commits. Local development continues to use `GMAIL_API_ENABLED`
-to control sending.
+the deployment filesystem. `GMAIL_API_ENABLED` is always `True` in development
+and production settings; it is not an environment-controlled switch. Missing
+or invalid API configuration is recorded as a safe outbox failure unless the
+configured SMTP fallback accepts the message. Registration emails are
+dispatched immediately after the registration transaction commits.
 Delivery failures remain visible in the email outbox and never roll back a
 saved registration.
+
+## Gmail SMTP fallback
+
+SMTP is opt-in and requires a Google App Password. Configure
+`GMAIL_SMTP_ENABLED=True` and the existing Django email settings through the
+approved secret store; do not put the App Password in source files:
+
+```text
+GMAIL_SMTP_ENABLED=True
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=<Gmail address>
+EMAIL_HOST_PASSWORD=<Google App Password>
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+EMAIL_TIMEOUT=15
+DEFAULT_FROM_EMAIL=<sender address>
+```
+
+`EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` must both be configured before
+fallback is attempted. Django's configured SMTP backend applies the host, port,
+TLS or SSL mode, and timeout. The configured default From address is used, with
+the authenticated username as a fallback.
+
+The worker falls back only for definite Gmail API credential, OAuth, or other
+pre-submission authentication/configuration failures. It does not fall back
+for recipient rejection, quota/service errors, a timeout after API submission,
+or any other uncertain API outcome. A timeout or disconnect after SMTP DATA
+starts moves the row to `needs_review`; it is never retried automatically.
+Both providers' safe failure reasons are retained in the single outbox row;
+when SMTP accepts after an API auth/config failure, the API fallback reason is
+kept in `last_error` for diagnostics.
+The row records `gmail_api` or `gmail_smtp` only after that provider confirms
+acceptance. SMTP does not return a Gmail API message ID, so that field remains
+empty for SMTP acceptance.
 
 The Vercel production deployment also runs the outbox retry endpoint once per
 day at 07:00 UTC. `CRON_SECRET` must be set as a sensitive production variable;
@@ -53,7 +87,7 @@ Before production:
 1. Use a production Google Cloud project and publish its OAuth consent screen to In production.
 2. Complete the required verification for the sensitive `gmail.send` scope, including the consent-screen details and any Google review requirements.
 3. Reauthorize the actual sending account in that production project and store its resulting OAuth client and token JSON in production-only secrets. On Vercel, use `GMAIL_OAUTH_CREDENTIALS_JSON` and `GMAIL_OAUTH_TOKEN_JSON`; do not add them to the repository.
-4. Set `GMAIL_API_SENDER`. Production enables automatic registration email delivery; `GMAIL_API_ENABLED` does not disable Production delivery.
+4. Set `GMAIL_API_SENDER`. `GMAIL_API_ENABLED` is always on; configure Gmail SMTP only if automatic fallback is desired.
 5. Confirm server egress to Google's OAuth and Gmail API endpoints. The registration request dispatches the applicant and sponsor messages after commit; other queued notices still use the supervised outbox worker.
 6. Review Gmail account sending limits and quota responses. Gmail API acceptance is not proof of inbox delivery; the outbox records only the Gmail message ID and acceptance time.
 
@@ -69,7 +103,7 @@ Manual outbox processing is simulation only by default:
 python manage.py process_email_outbox --simulate
 ```
 
-Actual sends require both `GMAIL_API_ENABLED=True` and explicit `--send`:
+Actual sends require an explicit `--send`; delivery tries Gmail API first and may use SMTP fallback when its explicit configuration is enabled:
 
 ```sh
 python manage.py process_email_outbox --send --batch-size 25

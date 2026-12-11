@@ -37,11 +37,8 @@ EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").strip().lower() in {
 }
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "").strip()
-# Gmail API is separate from Django's configured email backend. The worker
-# requires both this explicit switch and an explicit --send option.
-GMAIL_API_ENABLED = os.getenv("GMAIL_API_ENABLED", "False").strip().lower() in {
-    "1", "true", "yes", "on"
-}
+# Gmail API is always the primary transport for notification outbox messages.
+GMAIL_API_ENABLED = True
 GMAIL_API_SENDER = os.getenv("GMAIL_API_SENDER", "deglobeal@gmail.com").strip()
 GMAIL_OAUTH_CREDENTIALS_FILE = os.getenv(
     "GMAIL_OAUTH_CREDENTIALS_FILE",
@@ -53,6 +50,10 @@ GMAIL_OAUTH_TOKEN_FILE = os.getenv(
 ).strip()
 GMAIL_OAUTH_CREDENTIALS_JSON = os.getenv("GMAIL_OAUTH_CREDENTIALS_JSON", "")
 GMAIL_OAUTH_TOKEN_JSON = os.getenv("GMAIL_OAUTH_TOKEN_JSON", "")
+# SMTP is only a backup transport after a definite Gmail API auth/config error.
+GMAIL_SMTP_ENABLED = os.getenv("GMAIL_SMTP_ENABLED", "False").strip().lower() in {
+    "1", "true", "yes", "on"
+}
 CRON_SECRET = os.getenv("CRON_SECRET", "")
 
 # Sendar SMS gateway
