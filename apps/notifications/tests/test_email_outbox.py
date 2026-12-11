@@ -327,12 +327,27 @@ class EmailOutboxTests(TestCase):
         request.user = SimpleNamespace(is_active=True, is_staff=True)
         request._messages = SimpleNamespace(add=lambda *args, **kwargs: None)
         email_admin = admin.site._registry[EmailNotification]
-        email_admin.retry_failed_notifications(
-            request, EmailNotification.objects.filter(pk=notification.pk),
-        )
+        with patch(
+            "apps.notifications.admin.process_email_outbox",
+            return_value={
+                "accepted_by_gmail": 0,
+                "accepted_by_smtp": 0,
+                "retry_scheduled": 0,
+                "failed": 0,
+            },
+        ) as process_outbox:
+            email_admin.retry_failed_notifications(
+                request, EmailNotification.objects.filter(pk=notification.pk),
+            )
+
         notification.refresh_from_db()
         self.assertEqual(notification.status, EmailNotification.Status.QUEUED)
         self.assertEqual(notification.recipient_email, "corrected-sponsor@example.test")
+        process_outbox.assert_called_once_with(
+            batch_size=1,
+            simulate=False,
+            notification_ids=[notification.pk],
+        )
 
     def test_real_parish_transition_queues_only_parish_completion(self):
         review = record_membership_review(

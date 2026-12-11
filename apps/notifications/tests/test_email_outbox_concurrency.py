@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from unittest.mock import patch
 
+from django.db import connections
 from django.test import TransactionTestCase
 
 from apps.notifications.models import EmailNotification
@@ -27,23 +28,28 @@ class EmailOutboxConcurrencyTests(TransactionTestCase):
                 raise TimeoutError("Mock sender was not released.")
             return "parallel-test-message-id"
 
+        def run_worker():
+            try:
+                return process_email_outbox(
+                    simulate=False,
+                    notification_ids=(notification.pk,),
+                )
+            finally:
+                # Django connections are thread-local; close the worker's
+                # connection before the test database is torn down.
+                connections.close_all()
+
         with patch(
             "apps.notifications.services.email_outbox.send_gmail_message",
             side_effect=slow_api_send,
         ) as send:
             with ThreadPoolExecutor(max_workers=2) as executor:
                 first = executor.submit(
-                    process_email_outbox,
-                    simulate=False,
-                    notification_ids=(notification.pk,),
+                    run_worker,
                 )
                 try:
                     self.assertTrue(send_started.wait(timeout=5))
-                    second = executor.submit(
-                        process_email_outbox,
-                        simulate=False,
-                        notification_ids=(notification.pk,),
-                    )
+                    second = executor.submit(run_worker)
                     second_result = second.result(timeout=5)
                 finally:
                     release_send.set()
