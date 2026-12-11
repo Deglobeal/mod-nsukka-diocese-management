@@ -190,10 +190,27 @@ test("camera processing uses automatic capture and blocks duplicate form submiss
         "utf8"
     );
     assert.match(script, /processPhotoSource\(photoCanvas, "camera"\)/);
-    assert.match(script, /autoCaptureCountdown\.update\([\s\S]*?true,[\s\S]*?timestamp\)/);
+    assert.match(script, /new AutoCaptureCountdown\(5000\)/);
+    assert.match(script, /initializeAutoCaptureCountdown\([\s\S]*?performance\.now\(\)/);
+    assert.match(script, /autoCaptureCountdown\.update\(performance\.now\(\)\)/);
+    const scanStart = script.indexOf("function scanForFace(");
+    const scanEnd = script.indexOf("async function beginFaceScan(", scanStart);
+    const scanSource = script.slice(scanStart, scanEnd);
+    assert.match(scanSource, /if \(!livenessPassed\)/);
+    assert.match(scanSource, /checkForGlasses\(\)\.then/);
+    assert.match(scanSource, /startAutoCaptureCountdown\(\)/);
+    const cameraStart = script.indexOf("async function startCamera()");
+    assert.doesNotMatch(script.slice(cameraStart), /startAutoCaptureCountdown\(\);/);
     assert.match(script, /countdown\.state === "capture"[\s\S]*?capturePhoto\(\)/);
+    const captureStart = script.indexOf("async function capturePhoto()");
+    const captureEnd = script.indexOf("async function startCamera()", captureStart);
+    assert.doesNotMatch(script.slice(captureStart, captureEnd), /isCaptureEligible/);
+    assert.match(script.slice(captureStart, captureEnd), /photoCaptureInProgress \|\|\s*photoCaptureStarted/);
     assert.match(script, /if \(photoCaptureInProgress\) return/);
     assert.match(script, /if \(photoCaptureInProgress\) \{[\s\S]*?event\.preventDefault\(\)/);
+    assert.match(script, /acceptPhotoButton\.addEventListener\("click"/);
+    assert.match(script, /photoInput\.value = pendingPhotoData/);
+    assert.match(script, /photoTokenInput\.value = pendingPhotoToken/);
     assert.doesNotMatch(script, /passport-camera-capture|passport-auto-capture/);
     assert.doesNotMatch(template, /passport-camera-capture|passport-auto-capture|passport-photo-upload/);
 });

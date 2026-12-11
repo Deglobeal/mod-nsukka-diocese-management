@@ -1,11 +1,30 @@
 export const CAPTURE_STABILITY_MS = 1500;
 
+export function isGlassesDetected(result) {
+    return Boolean(result && result.faceDetected === true && result.glasses === true);
+}
+
+export function canInitializeAutoCapture({
+    livenessPassed,
+    glassesCheckPassed,
+    glassesDetected
+}) {
+    return livenessPassed === true && glassesCheckPassed === true &&
+        glassesDetected === false;
+}
+
+export function initializeAutoCaptureCountdown(countdown, checks, now) {
+    if (!canInitializeAutoCapture(checks)) return false;
+    return countdown.start(now);
+}
+
 export function isCaptureEligible({
     faceCount,
     positioned,
     livenessPassed,
     facingForward,
     glassesCheckPassed,
+    glassesDetected,
     lightingAdequate,
     stableForMs,
     captureInProgress
@@ -13,15 +32,22 @@ export function isCaptureEligible({
     return faceCount === 1 && positioned === true &&
         livenessPassed === true && facingForward === true &&
         glassesCheckPassed === true && lightingAdequate === true &&
+        glassesDetected === false &&
         Number.isFinite(stableForMs) && stableForMs >= CAPTURE_STABILITY_MS &&
         captureInProgress !== true;
 }
 
 export class AutoCaptureCountdown {
-    constructor(durationMs = 3000) {
+    constructor(durationMs = 5000) {
         this.durationMs = durationMs;
         this.dueAt = null;
         this.fired = false;
+    }
+
+    start(now) {
+        if (this.dueAt !== null || this.fired) return false;
+        this.dueAt = now + this.durationMs;
+        return true;
     }
 
     cancel() {
@@ -29,13 +55,9 @@ export class AutoCaptureCountdown {
         this.fired = false;
     }
 
-    update(eligible, enabled, now) {
-        if (!eligible || !enabled) {
-            this.cancel();
-            return { state: enabled ? "waiting" : "manual" };
-        }
+    update(now) {
+        if (this.dueAt === null) return { state: "idle" };
         if (this.fired) return { state: "fired" };
-        if (this.dueAt === null) this.dueAt = now + this.durationMs;
         const remainingMs = Math.max(0, this.dueAt - now);
         if (remainingMs === 0) {
             this.fired = true;

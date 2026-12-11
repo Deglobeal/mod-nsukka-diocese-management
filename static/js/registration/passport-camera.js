@@ -14,8 +14,10 @@ import {
 import {
     AutoCaptureCountdown,
     CAPTURE_STABILITY_MS,
+    initializeAutoCaptureCountdown,
+    isGlassesDetected,
     isCaptureEligible
-} from "./passport-capture.mjs?v=2";
+} from "./passport-capture.mjs?v=3";
 import {
     MAX_PHOTO_BYTES,
     loadMediaPipeVisionRuntime,
@@ -53,9 +55,12 @@ document.addEventListener("DOMContentLoaded", function () {
     // Client-side challenge state gates the camera UI; it is not server proof of physical presence.
     let livenessPassed = false;
     let glassesCheckPassed = false;
+    let glassesDetected = false;
     let glassesDetector = null;
     let glassesDetectionLoading = null;
     let accessoryCheckInProgress = false;
+    let glassesDetectionUnavailable = false;
+    let lastGlassesCheckAt = -Infinity;
 
     let faceScanFrame = null;
     let faceStableSince = null;
@@ -65,6 +70,7 @@ document.addEventListener("DOMContentLoaded", function () {
     let lastFaceGuidanceShown = null;
     let preserveLivenessOnNextCameraStart = false;
     let photoCaptureInProgress = false;
+    let photoCaptureStarted = false;
     let captureAttempts = 0;
     let captureRetryTimer = null;
     let lightingCanvas = null;
@@ -73,7 +79,9 @@ document.addEventListener("DOMContentLoaded", function () {
     let lastLightingCheckAt = -Infinity;
     let latestCaptureChecks = null;
     let latestCaptureEligible = false;
-    const autoCaptureCountdown = new AutoCaptureCountdown(3000);
+    const autoCaptureCountdown = new AutoCaptureCountdown(5000);
+    let autoCaptureTimer = null;
+    let autoCaptureInitialized = false;
 
     const MAX_CAPTURE_ATTEMPTS = 4;
     const CAPTURE_RETRY_DELAY_MS = 900;
@@ -81,6 +89,8 @@ document.addEventListener("DOMContentLoaded", function () {
     // passport-face-auto-detection
     const FACE_STABILITY_MS = CAPTURE_STABILITY_MS;
     const FACE_SCAN_INTERVAL_MS = 100;
+    const GLASSES_CHECK_INTERVAL_MS = 750;
+    const GLASSES_REMOVAL_MESSAGE = "Please remove your eyeglasses before taking the photo.";
     // Official MediaPipe Face Landmarker task asset (~3.6 MB, Apache 2.0).
     const FACE_LANDMARKER_MODEL_URL =
         "https://storage.googleapis.com/mediapipe-models/" +
@@ -127,12 +137,57 @@ document.addEventListener("DOMContentLoaded", function () {
         return lightingAdequate;
     }
 
+    function clearAutoCaptureTimer(cancelCountdown = true) {
+        if (autoCaptureTimer !== null) {
+            clearInterval(autoCaptureTimer);
+            autoCaptureTimer = null;
+        }
+        if (cancelCountdown) {
+            autoCaptureCountdown.cancel();
+            autoCaptureInitialized = false;
+        }
+    }
+
+    function startAutoCaptureCountdown() {
+        if (!cameraStream || autoCaptureInitialized) return false;
+        const started = initializeAutoCaptureCountdown(
+            autoCaptureCountdown,
+            { livenessPassed, glassesCheckPassed, glassesDetected },
+            performance.now()
+        );
+        if (!started) return false;
+        autoCaptureInitialized = true;
+
+        function updateCountdown() {
+            if (!cameraStream || photoCaptureStarted) {
+                clearAutoCaptureTimer();
+                return;
+            }
+            const countdown = autoCaptureCountdown.update(performance.now());
+            if (countdown.state === "countdown") {
+                countdownStatus.hidden = false;
+                countdownStatus.textContent = `Automatic capture in ${countdown.seconds}…`;
+                return;
+            }
+            if (countdown.state === "capture") {
+                clearAutoCaptureTimer(false);
+                countdownStatus.hidden = false;
+                countdownStatus.textContent = "Capturing your passport photo…";
+                capturePhoto();
+            }
+        }
+
+        updateCountdown();
+        autoCaptureTimer = setInterval(updateCountdown, 100);
+        return true;
+    }
+
     let cameraStartRequestId = 0;
 
     function stopCamera() {
         cameraStartRequestId += 1;
         stopFaceScan();
-        autoCaptureCountdown.cancel();
+        clearAutoCaptureTimer();
         latestCaptureEligible = false;
         latestCaptureChecks = null;
         if (countdownStatus) countdownStatus.hidden = true;
@@ -160,9 +215,10 @@ document.addEventListener("DOMContentLoaded", function () {
     function clearCapturedPhoto() {
         previewRequestId += 1;
         photoCaptureInProgress = false;
+        photoCaptureStarted = false;
         latestCaptureEligible = false;
         latestCaptureChecks = null;
-        autoCaptureCountdown.cancel();
+        clearAutoCaptureTimer();
         if (countdownStatus) countdownStatus.hidden = true;
         pendingPhotoData = "";
         pendingPhotoToken = "";
@@ -405,13 +461,9 @@ document.addEventListener("DOMContentLoaded", function () {
             photoCanvas
         );
 
-        if (!result || result.faceDetected !== true) {
-            throw new Error(
-                "The glasses check could not confirm a visible face."
-            );
-        }
+        if (!result || result.faceDetected !== true) return null;
 
-        return result.glasses === true;
+        return isGlassesDetected(result);
     }
 
     function getFaceFrameBox(detection) {
@@ -566,36 +618,72 @@ document.addEventListener("DOMContentLoaded", function () {
                     return;
                 }
 
-                if (!glassesCheckPassed) {
+                if (
+                    !accessoryCheckInProgress &&
+                    !glassesDetectionUnavailable &&
+                    faces.length === 1 && positioned &&
+                    timestamp - lastGlassesCheckAt >= GLASSES_CHECK_INTERVAL_MS
+                ) {
+                    lastGlassesCheckAt = timestamp;
                     accessoryCheckInProgress = true;
-                    stopFaceScan();
-                    cameraStatus.textContent = "Checking for eyeglasses…";
                     checkForGlasses().then(function (wearingGlasses) {
-                        accessoryCheckInProgress = false;
-                        if (!cameraStream) return;
-                        if (wearingGlasses) {
-                            cameraError.textContent = "Please remove your eyeglasses and try again.";
-                            cameraError.hidden = false;
-                            cameraStatus.textContent = "Eyeglasses detected. Remove them, then repeat the checks.";
-                            retakePhotoButton.hidden = false;
-                            retakePhotoButton.textContent = "Try again";
+                        if (!cameraStream || photoCaptureStarted) return;
+                        if (wearingGlasses === null) {
+                            glassesCheckPassed = false;
+                            accessoryCheckInProgress = false;
+                            clearAutoCaptureTimer();
                             return;
                         }
+                        const glassesWereDetected = glassesDetected;
                         glassesCheckPassed = true;
-                        faceStableSince = null;
-                        previousFaceBox = null;
-                        cameraError.hidden = true;
-                        cameraStatus.textContent = "No eyeglasses detected. Face forward and hold still for 1.5 seconds.";
-                        faceScanFrame = requestAnimationFrame(scanForFace);
-                    }).catch(function () {
+                        glassesDetected = wearingGlasses;
                         accessoryCheckInProgress = false;
-                        if (!cameraStream) return;
+                        if (wearingGlasses) {
+                            clearAutoCaptureTimer();
+                            latestCaptureEligible = false;
+                            latestCaptureChecks = null;
+                            cameraError.textContent = GLASSES_REMOVAL_MESSAGE;
+                            cameraError.hidden = false;
+                            cameraStatus.textContent = GLASSES_REMOVAL_MESSAGE;
+                        } else {
+                            if (
+                                cameraError.textContent === GLASSES_REMOVAL_MESSAGE ||
+                                cameraError.textContent.startsWith("The eyeglasses check is unavailable.")
+                            ) {
+                                cameraError.hidden = true;
+                            }
+                            if (glassesWereDetected) {
+                                faceStableSince = null;
+                                previousFaceBox = null;
+                                cameraStatus.textContent = "No eyeglasses detected. Continue facing forward and hold still.";
+                            }
+                            startAutoCaptureCountdown();
+                        }
+                    }).catch(function () {
+                        if (!cameraStream || photoCaptureStarted) return;
+                        glassesCheckPassed = false;
+                        glassesDetectionUnavailable = true;
+                        accessoryCheckInProgress = false;
+                        clearAutoCaptureTimer();
+                        latestCaptureEligible = false;
+                        latestCaptureChecks = null;
                         cameraError.textContent = "The eyeglasses check is unavailable. Check your connection and try again.";
                         cameraError.hidden = false;
                         cameraStatus.textContent = "Photo capture is blocked until the eyeglasses check works.";
                         retakePhotoButton.hidden = false;
                         retakePhotoButton.textContent = "Try again";
                     });
+                }
+
+                if (accessoryCheckInProgress || !glassesCheckPassed || glassesDetected) {
+                    latestCaptureEligible = false;
+                    latestCaptureChecks = null;
+                    if (glassesDetected) {
+                        cameraStatus.textContent = GLASSES_REMOVAL_MESSAGE;
+                    } else if (accessoryCheckInProgress) {
+                        cameraStatus.textContent = "Checking for eyeglasses…";
+                    }
+                    faceScanFrame = requestAnimationFrame(scanForFace);
                     return;
                 }
 
@@ -613,8 +701,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     previousFaceBox = null;
                     latestCaptureEligible = false;
                     latestCaptureChecks = null;
-                    autoCaptureCountdown.update(false, true, timestamp);
-                    countdownStatus.hidden = true;
                     if (faceCount > 1) {
                         cameraStatus.textContent = "Only one person should be visible. Please try again.";
                     } else if (faceCount === 0) {
@@ -630,8 +716,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     faceStableSince = null;
                     latestCaptureEligible = false;
                     latestCaptureChecks = null;
-                    autoCaptureCountdown.update(false, true, timestamp);
-                    countdownStatus.hidden = true;
                     cameraStatus.textContent = "Perfect positioning. Hold still while the camera checks your position.";
                 } else {
                     if (faceStableSince === null) faceStableSince = timestamp;
@@ -642,33 +726,19 @@ document.addEventListener("DOMContentLoaded", function () {
                         livenessPassed,
                         facingForward,
                         glassesCheckPassed,
+                        glassesDetected,
                         lightingAdequate: lightingOkay,
                         stableForMs,
                         captureInProgress: photoCaptureInProgress
                     };
                     latestCaptureEligible = isCaptureEligible(latestCaptureChecks);
-                    const countdown = autoCaptureCountdown.update(
-                        latestCaptureEligible,
-                        true,
-                        timestamp
-                    );
-
-                    if (countdown.state === "countdown") {
-                        countdownStatus.hidden = false;
-                        countdownStatus.textContent = `Automatic capture in ${countdown.seconds}… Keep facing forward and hold still.`;
-                        cameraStatus.textContent = "Checks passed. Keep facing forward for automatic capture.";
-                    } else if (countdown.state === "capture") {
-                        countdownStatus.hidden = false;
-                        countdownStatus.textContent = "Capturing your passport photo…";
-                        capturePhoto();
-                        return;
-                    } else {
-                        countdownStatus.hidden = true;
-                        cameraStatus.textContent = "Checks passed. Automatic capture will begin shortly.";
+                    if (latestCaptureEligible) {
+                        cameraStatus.textContent = "Checks passed. Hold still while the photo is prepared.";
                     }
                 }
             } catch (error) {
                 stopFaceScan();
+                clearAutoCaptureTimer();
                 cameraStatus.textContent = "Liveness detection stopped. Tap Try again to restart the checks.";
                 retakePhotoButton.hidden = false;
                 retakePhotoButton.textContent = "Try again";
@@ -686,6 +756,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const preserveLiveness = preserveLivenessOnNextCameraStart && Boolean(livenessSession);
             preserveLivenessOnNextCameraStart = false;
+            clearAutoCaptureTimer();
             faceStableSince = null;
             previousFaceBox = null;
             previousFaceGuidance = null;
@@ -696,8 +767,12 @@ document.addEventListener("DOMContentLoaded", function () {
             if (!preserveLiveness) {
                 livenessSession = new LivenessSession();
                 livenessPassed = false;
-                glassesCheckPassed = false;
             }
+            glassesCheckPassed = false;
+            glassesDetected = false;
+            accessoryCheckInProgress = false;
+            glassesDetectionUnavailable = false;
+            lastGlassesCheckAt = -Infinity;
             cameraStatus.textContent = preserveLiveness
                 ? "Camera switched. Continue the current liveness check."
                 : "Face landmarks ready. Centre your face to begin the liveness checks.";
@@ -748,20 +823,16 @@ document.addEventListener("DOMContentLoaded", function () {
     async function capturePhoto() {
         if (
             photoCaptureInProgress ||
-            accessoryCheckInProgress ||
+            photoCaptureStarted ||
             !cameraStream ||
-            !isCaptureEligible({
-                ...(latestCaptureChecks || {}),
-                captureInProgress: photoCaptureInProgress
-            }) ||
             !video.videoWidth ||
             !video.videoHeight
         ) {
-            cameraStatus.textContent = "Capture is unavailable until every liveness, position, lighting and stability check passes.";
+            cameraStatus.textContent = "Camera capture is unavailable. Start the camera and try again.";
             return;
         }
 
-        autoCaptureCountdown.cancel();
+        clearAutoCaptureTimer();
         latestCaptureEligible = false;
         if (countdownStatus) countdownStatus.hidden = true;
 
@@ -783,6 +854,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         captureAttempts += 1;
+        photoCaptureStarted = true;
         cameraError.hidden = true;
         photoCaptureInProgress = true;
         stopFaceScan();
@@ -795,6 +867,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const context = photoCanvas.getContext("2d");
         if (!context) {
             photoCaptureInProgress = false;
+            photoCaptureStarted = false;
             cameraError.textContent =
                 "Photo capture is unavailable. Please reload the page and try again.";
             cameraError.hidden = false;
