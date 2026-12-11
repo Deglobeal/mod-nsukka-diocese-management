@@ -10,7 +10,8 @@ case "${VERCEL_ENV:-}" in
         python manage.py migrate --noinput
         ;;
     preview)
-        echo "Preview migrations are not run; verifying the provisioned preview schema."
+        echo "Applying migrations to the isolated Preview database."
+        python manage.py migrate --noinput
         ;;
     *)
         echo "Unsupported or missing VERCEL_ENV; refusing to skip schema verification." >&2

@@ -318,7 +318,7 @@ class ManyToManyMigrationAttributionTests(SimpleTestCase):
 
 
 class DeploymentSchemaVerificationTests(SimpleTestCase):
-    def _run_build(self, environment, verifier_exit_code=0):
+    def _run_build(self, environment, verifier_exit_code=0, migration_exit_code=0):
         repo_root = Path(__file__).resolve().parents[3]
         temp_dir = tempfile.TemporaryDirectory()
         temp_path = Path(temp_dir.name)
@@ -327,7 +327,10 @@ class DeploymentSchemaVerificationTests(SimpleTestCase):
         fake_python.write_text(
             "#!/bin/sh\n"
             f"echo \"$*\" >> '{calls_file}'\n"
-            f"case \"$*\" in *verify_database_schema*) exit {verifier_exit_code};; esac\n"
+            "case \"$*\" in\n"
+            f"  *migrate*) exit {migration_exit_code};;\n"
+            f"  *verify_database_schema*) exit {verifier_exit_code};;\n"
+            "esac\n"
             "exit 0\n"
         )
         fake_python.chmod(0o755)
@@ -367,14 +370,26 @@ class DeploymentSchemaVerificationTests(SimpleTestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(recorded_calls, [])
 
-    def test_preview_skips_migration_but_runs_verification(self):
+    def test_preview_migrates_its_database_then_runs_verification(self):
         result, recorded_calls = self._run_build("preview")
 
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(recorded_calls, ["manage.py verify_database_schema"])
+        self.assertEqual(
+            recorded_calls,
+            ["manage.py migrate --noinput", "manage.py verify_database_schema"],
+        )
 
     def test_preview_verification_failure_fails_build(self):
         result, recorded_calls = self._run_build("preview", verifier_exit_code=9)
 
         self.assertEqual(result.returncode, 9)
-        self.assertEqual(recorded_calls, ["manage.py verify_database_schema"])
+        self.assertEqual(
+            recorded_calls,
+            ["manage.py migrate --noinput", "manage.py verify_database_schema"],
+        )
+
+    def test_preview_migration_failure_stops_before_schema_verification(self):
+        result, recorded_calls = self._run_build("preview", migration_exit_code=8)
+
+        self.assertEqual(result.returncode, 8)
+        self.assertEqual(recorded_calls, ["manage.py migrate --noinput"])
