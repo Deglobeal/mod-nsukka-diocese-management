@@ -12,6 +12,9 @@ from apps.members.models import Member
 from apps.verification.views.parish_member_directory_view import (
     _authorized_parish_ids,
 )
+from apps.verification.views.membership_review_dashboard_view import (
+    office_review_shell_context,
+)
 
 
 @login_required
@@ -55,6 +58,9 @@ def parish_member_edit(request, member_id):
         request,
         "verification/parish_member_edit.html",
         {
+            **office_review_shell_context(
+                request, dashboard_level="parish", active_page="members"
+            ),
             "form": form,
             "member": member,
         },

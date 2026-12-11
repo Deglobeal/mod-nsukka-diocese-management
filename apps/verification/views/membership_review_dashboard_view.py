@@ -57,6 +57,119 @@ def _assignment_scope_label(assignment, level):
     return assignment.diocese.name
 
 
+def _dashboard_shell_context(
+    request, *, dashboard_level, config, scope_labels, active_page="dashboard",
+    hide_header_brand=False,
+):
+    dashboard_name = reverse(
+        f"membership_review_dashboard:{dashboard_level}"
+    )
+    display_name = request.user.get_full_name() or request.user.get_username()
+    initials = "".join(part[0].upper() for part in display_name.split() if part)[:2]
+    logout = {"label": "Sign out", "href": reverse("accounts:logout"), "post": True}
+    if dashboard_level == "deanery":
+        nav_groups = [
+            {"label": "Overview", "items": [
+                {"label": "Dashboard", "icon": "▦", "href": dashboard_name, "active": active_page == "dashboard"},
+            ]},
+            {"label": "Organization Management", "items": [
+                {"label": "Create and Manage Parishes", "icon": "⌂", "href": reverse("organizations:manage"), "active": active_page == "organization"},
+            ]},
+            {"label": "Membership Review", "items": [
+                {"label": "Review Queue", "icon": "☷", "href": f"{dashboard_name}#membership-review-queue", "active": active_page in {"review", "application"}},
+            ]},
+        ]
+        bottom = [
+            {"label": "Home", "icon": "⌂", "href": dashboard_name, "active": active_page == "dashboard"},
+            {"label": "Review", "icon": "☷", "href": f"{dashboard_name}#membership-review-queue"},
+            {"label": "Parishes", "icon": "⌂", "href": reverse("organizations:manage"), "active": active_page == "organization"},
+        ]
+    else:
+        members_url = reverse("membership_review_dashboard:parish_members")
+        nav_groups = [
+            {"label": "Overview", "items": [
+                {"label": "Dashboard", "icon": "▦", "href": dashboard_name, "active": active_page == "dashboard"},
+            ]},
+            {"label": "Membership Services", "items": [
+                {"label": "Membership Decisions", "icon": "✓", "href": f"{dashboard_name}#parish-decisions"},
+                {"label": "Manage Parish Members — Search, View and Edit Records", "icon": "☷", "href": members_url, "active": active_page == "members"},
+            ]},
+            {"label": "Membership Review", "items": [
+                {"label": "Review Queue", "icon": "☷", "href": f"{dashboard_name}#membership-review-queue", "active": active_page in {"review", "application"}},
+            ]},
+        ]
+        bottom = [
+            {"label": "Home", "icon": "⌂", "href": dashboard_name, "active": active_page == "dashboard"},
+            {"label": "Decisions", "icon": "✓", "href": f"{dashboard_name}#parish-decisions"},
+            {"label": "Members", "icon": "☷", "href": members_url, "active": active_page == "members"},
+        ]
+    profile = {
+        "name": display_name,
+        "subtitle": config["title"].replace(" Dashboard", ""),
+        "initials": initials,
+        "menu_items": [logout],
+    }
+    return {
+        "shell_variant": "office",
+        "shell_heading": None,
+        "shell_description": None,
+        "shell_eyebrow": None,
+        "page_title": None,
+        "page_description": None,
+        "show_dashboard_hero": False,
+        "hero_background_image": "",
+        "hero_identity": "",
+        "hero_status": None,
+        "notification_url": None,
+        "top_navigation_items": [],
+        "footer_navigation": [],
+        "shell_home_url": dashboard_name,
+        "shell_hide_header_brand": hide_header_brand,
+        "shell_header_area_class": (
+            "office-review-topbar__brand-area" if hide_header_brand else ""
+        ),
+        "shell_menu_class": "office-review-menu-toggle" if hide_header_brand else "",
+        "sidebar_label": config["title"],
+        "shell_profile": profile,
+        "header_profile": profile,
+        "shell_scope_label": "Authorized scope",
+        "shell_scope_items": scope_labels,
+        "navigation_groups": nav_groups,
+        "bottom_navigation": bottom,
+        "show_application_footer": True,
+        "hero_heading": config["title"],
+        "hero_eyebrow": "M.O.D. NSUKKA DIOCESE",
+        "hero_subtitle": config["description"],
+        "hero_scope_items": scope_labels,
+        "hero_scope_label": "Authorized scope",
+        "hero_actions": ([{
+            "label": "Create and Manage Parishes",
+            "href": reverse("organizations:manage"),
+        }] if dashboard_level == "deanery" else []),
+    }
+
+
+def office_review_shell_context(request, *, dashboard_level, active_page):
+    """Build the correct Parish or Deanery shell after view authorization."""
+    config = DASHBOARD_CONFIG[dashboard_level]
+    assignments = OfficeAssignment.objects.filter(
+        user=request.user,
+        role=config["role"],
+        is_active=True,
+    ).select_related("diocese", "deanery", "parish")
+    scope_labels = sorted({
+        _assignment_scope_label(assignment, dashboard_level)
+        for assignment in assignments
+    })
+    return _dashboard_shell_context(
+        request,
+        dashboard_level=dashboard_level,
+        config=config,
+        scope_labels=scope_labels,
+        active_page=active_page,
+    )
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def membership_review_dashboard(request, dashboard_level, return_url=None):
@@ -226,6 +339,13 @@ def membership_review_dashboard(request, dashboard_level, return_url=None):
             "pending_count": applications.count(),
             "decision_choices": MembershipReview.Decision.choices,
             "parish_decision_groups": parish_decision_groups,
+            **_dashboard_shell_context(
+                request,
+                dashboard_level=dashboard_level,
+                config=config,
+                scope_labels=scope_labels,
+                hide_header_brand=True,
+            ),
         },
     )
 

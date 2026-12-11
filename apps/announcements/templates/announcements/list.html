@@ -1,0 +1,54 @@
+{% extends "chairman/layout.html" %}
+{% load static %}
+
+{% block title %}Announcements & News | M.O.D. Nsukka Diocese{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/pages/announcement-management.css' %}?v=20261210-announcement-management-1">{% endblock %}
+
+{% block dashboard_content %}
+<section class="announcement-management" aria-labelledby="announcement-list-heading">
+    <header class="announcement-management__toolbar">
+        <div>
+            <p>Official communications</p>
+            <h2 id="announcement-list-heading">Announcements &amp; News</h2>
+            <span>Published announcements appear in the ticker across authenticated dashboards.</span>
+        </div>
+        <a class="chairman-primary-button" href="{% url 'chairman:announcement-new' %}">Create announcement</a>
+    </header>
+
+    {% if announcements %}
+        <div class="announcement-list">
+            {% for announcement in announcements %}
+                <article class="announcement-card">
+                    <div class="announcement-card__main">
+                        <div class="announcement-card__heading">
+                            <h3>{{ announcement.title }}</h3>
+                            <span class="announcement-badge announcement-badge--{{ announcement.priority }}">{{ announcement.get_priority_display }}</span>
+                            <span class="announcement-badge announcement-badge--{{ announcement.status }}">{{ announcement.get_status_display }}</span>
+                        </div>
+                        <p class="announcement-card__message">{{ announcement.message }}</p>
+                        <dl class="announcement-card__meta">
+                            <div><dt>Audience</dt><dd>{{ announcement.get_audience_display }}{% if announcement.target_diocese %} · {{ announcement.target_diocese.name }}{% elif announcement.target_deanery %} · {{ announcement.target_deanery.name }}{% elif announcement.target_parish %} · {{ announcement.target_parish.name }}{% elif announcement.target_account_unit %} · {{ announcement.target_account_unit.name }}{% elif announcement.target_role %} · {{ announcement.get_target_role_display }}{% elif announcement.target_office %} · {{ announcement.target_office.title }}{% endif %}</dd></div>
+                            <div><dt>Starts</dt><dd>{{ announcement.publication_start|date:"j M Y, H:i" }}</dd></div>
+                            <div><dt>Expires</dt><dd>{{ announcement.expires_at|date:"j M Y, H:i"|default:"No expiry" }}</dd></div>
+                        </dl>
+                    </div>
+                    <div class="announcement-card__actions">
+                        {% if announcement.status != "archived" %}<a href="{% url 'chairman:announcement-edit' announcement.pk %}">Edit / preview</a>{% endif %}
+                        {% if announcement.status == "published" %}
+                            <form method="post" action="{% url 'chairman:announcement-unpublish' announcement.pk %}">{% csrf_token %}<button type="submit">Unpublish</button></form>
+                        {% elif announcement.status == "draft" %}
+                            <form method="post" action="{% url 'chairman:announcement-publish' announcement.pk %}">{% csrf_token %}<button type="submit">Publish</button></form>
+                        {% endif %}
+                        {% if announcement.status != "archived" %}<form method="post" action="{% url 'chairman:announcement-archive' announcement.pk %}">{% csrf_token %}<button class="is-danger" type="submit">Archive</button></form>{% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="announcement-empty">
+            <h2>No announcements yet</h2>
+            <p>Create a draft, select its audience and schedule, then preview and publish it when ready.</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

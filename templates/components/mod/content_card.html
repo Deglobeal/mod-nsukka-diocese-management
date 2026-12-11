@@ -1,0 +1,4 @@
+<section class="mod-content-card{% if modifier %} mod-content-card--{{ modifier }}{% endif %}"{% if labelled_by %} aria-labelledby="{{ labelled_by }}"{% endif %}>
+    {% if heading or eyebrow %}<header class="mod-content-card__heading">{% if eyebrow %}<p>{{ eyebrow }}</p>{% endif %}{% if heading %}<h2{% if labelled_by %} id="{{ labelled_by }}"{% endif %}>{{ heading }}</h2>{% endif %}</header>{% endif %}
+    {% if body %}<div class="mod-content-card__body">{{ body }}</div>{% endif %}
+</section>

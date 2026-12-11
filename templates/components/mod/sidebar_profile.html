@@ -1,0 +1,10 @@
+<section class="mod-sidebar-profile" aria-label="Current account">
+    {% if profile.image_url %}
+        <img class="mod-sidebar-profile__photo" src="{{ profile.image_url }}" alt="">
+    {% else %}
+        <span class="mod-sidebar-profile__initials" aria-hidden="true">{{ profile.initials|default:"M" }}</span>
+    {% endif %}
+    <strong>{{ profile.name }}</strong>
+    {% if profile.identifier %}<span>{{ profile.identifier }}</span>{% endif %}
+    {% if profile.subtitle %}<small>{{ profile.subtitle }}</small>{% endif %}
+</section>

@@ -165,6 +165,7 @@ class MembershipCardDashboardTests(TestCase):
             response,
             "identity_cards/dashboard.html",
         )
+        self.assertTemplateUsed(response, "layouts/base_office_dashboard.html")
         self.assertContains(response, "Nsukka Diocese")
         self.assertContains(response, "Ada Okafor")
 

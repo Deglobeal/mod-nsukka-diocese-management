@@ -185,6 +185,8 @@ class MedicalProfileAccessTests(TestCase):
         })
 
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "layouts/base_dashboard.html")
+        self.assertContains(response, "General Membership navigation")
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.blood_group, "O+")
         self.assertEqual(self.profile.known_allergies, "Penicillin")

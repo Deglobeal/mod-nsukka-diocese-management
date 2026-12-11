@@ -1,0 +1,10 @@
+{% extends "layouts/base_public_page.html" %}
+{% load static %}
+{% block page_title %}Invitation unavailable{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/account-system.css' %}">{% endblock %}
+{% block page_content %}
+<section class="mod-content-card account-system-message">
+  <header class="mod-content-card__heading"><h1>Invitation unavailable</h1></header>
+  <div class="mod-content-card__body"><p>{{ message }}</p></div>
+</section>
+{% endblock %}

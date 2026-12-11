@@ -92,9 +92,9 @@ def _claim_next(now, *, application_id=None, kinds=None, notification_ids=None):
             queryset = queryset.filter(pk__in=notification_ids)
         queryset = queryset.order_by("created_at", "pk")
         if connection.features.has_select_for_update_skip_locked:
-            queryset = queryset.select_for_update(skip_locked=True)
+            queryset = queryset.select_for_update(skip_locked=True, of=("self",))
         else:
-            queryset = queryset.select_for_update()
+            queryset = queryset.select_for_update(of=("self",))
         notification = queryset.first()
         if not notification:
             return None
@@ -236,6 +236,17 @@ def _complete(notification_id, *, status, now, message_id="", error=""):
             if setup and setup.is_pending:
                 setup.expires_at = now + timedelta(hours=48)
                 setup.save(update_fields=("expires_at",))
+        if (
+            status == EmailNotification.Status.ACCEPTED
+            and notification.office_account_invitation_id
+        ):
+            from apps.account_system.models import OfficeAccountInvitation
+
+            OfficeAccountInvitation.objects.filter(
+                pk=notification.office_account_invitation_id,
+                used_at__isnull=True,
+                revoked_at__isnull=True,
+            ).update(sent_at=now)
         if (
             status == EmailNotification.Status.ACCEPTED
             and notification.member_account_setup_id

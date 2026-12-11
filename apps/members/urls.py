@@ -1,7 +1,9 @@
 from django.urls import path
 
 from apps.members.views.member_dashboard_view import (
+    legacy_member_dashboard,
     member_dashboard,
+    member_portal_router,
     member_portal_preview,
     member_profile_photo,
     public_identity_lookup,
@@ -39,10 +41,11 @@ urlpatterns = [
         member_portal_preview,
         name="portal-preview-section",
     ),
-    path("portal/", member_dashboard, name="portal"),
+    path("portal/", member_portal_router, name="portal"),
     path("portal/profile-photo/", member_profile_photo, name="profile-photo"),
     path("portal/<slug:section>/", member_dashboard, name="section"),
     path("identity-lookup/", public_identity_lookup, name="identity_lookup"),
+    path("dashboard/", legacy_member_dashboard, name="dashboard"),
     path("communication-settings/", communication_settings, name="communication_settings"),
     path("register/", membership_registration, name="register"),
     path("register/corrections/<str:token>/", application_correction, name="application_correction"),

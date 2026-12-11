@@ -1,0 +1,6 @@
+<div class="mod-app-header__brand-area {{ shell_header_area_class }}">
+    <button class="mod-app-header__menu {{ shell_menu_class }}" type="button"
+            data-mod-drawer-toggle aria-controls="{{ shell_sidebar_id|default:'mod-sidebar' }}" aria-expanded="false"
+            aria-label="Open navigation menu"><span aria-hidden="true">☰</span></button>
+    {% if not shell_hide_header_brand %}{% include "components/mod/brand_identity.html" %}{% endif %}
+</div>

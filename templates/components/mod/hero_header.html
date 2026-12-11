@@ -1,0 +1,16 @@
+{% load static %}
+<section class="mod-hero-header" aria-labelledby="mod-hero-heading">
+    {% if hero_background_image %}<img class="mod-hero-header__background" src="{% static hero_background_image %}" alt="">{% else %}<img class="mod-hero-header__background" src="{% static 'images/branding/st_theresa.jpeg' %}" alt="">{% endif %}
+    <div class="mod-hero-header__content">
+        {% block hero_content_inner %}
+            {% if hero_eyebrow %}<p class="mod-hero-header__eyebrow">{{ hero_eyebrow }}</p>{% endif %}
+            <h1 id="mod-hero-heading">{{ hero_heading|default:shell_heading }}</h1>
+            {% if hero_subtitle %}<p class="mod-hero-header__subtitle">{{ hero_subtitle }}</p>{% endif %}
+            {% if hero_date %}<time class="mod-hero-header__date" datetime="{{ hero_date_iso }}"><span aria-hidden="true">▦</span>{{ hero_date }}</time>{% endif %}
+            {% if hero_identity %}<p class="mod-hero-header__identity">{{ hero_identity }}</p>{% endif %}
+            {% if hero_status %}{% include "components/mod/status_badge.html" with label=hero_status.label variant=hero_status.variant %}{% endif %}
+            {% if hero_scope_items %}<div class="mod-hero-header__scope"><span>{{ hero_scope_label|default:"Authorized scope" }}</span>{% for scope in hero_scope_items %}<strong>{{ scope }}</strong>{% endfor %}</div>{% endif %}
+            {% if hero_actions %}<div class="mod-hero-header__actions">{% for action in hero_actions %}<a href="{{ action.href }}">{{ action.label }}</a>{% endfor %}</div>{% endif %}
+        {% endblock %}
+    </div>
+</section>

@@ -1,4 +1,5 @@
 from datetime import timedelta
+import re
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
@@ -180,6 +181,44 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Diocesan Commander")
         self.assertContains(response, self.diocese.name)
+        self.assertContains(response, "css/layouts/mod-application-shell.css")
+        self.assertContains(response, 'aria-label="Diocesan Commander navigation"')
+        self.assertContains(response, 'aria-label="Mobile quick navigation"')
+        self.assertContains(response, "js/layouts/mod-application-shell.js")
+        rendered = response.content.decode()
+        self.assertEqual(rendered.count("<main"), 1)
+        self.assertIn('<div class="site-main site-main--full-width">', rendered)
+        workspace_position = rendered.index('class="mod-app__workspace chairman-workspace"')
+        sidebar_position = rendered.index('class="mod-sidebar chairman-nav"')
+        content_position = rendered.index('class="mod-app__main chairman-content"')
+        self.assertLess(workspace_position, sidebar_position)
+        self.assertLess(sidebar_position, content_position)
+        self.assertRegex(rendered, r'</aside>\s*<main class="mod-app__main chairman-content"')
+
+    def test_dashboard_and_member_directory_share_the_same_header_markup(self):
+        self.client.force_login(self.chairman)
+        headers = []
+        for route_name in ("chairman:dashboard", "chairman:members"):
+            response = self.client.get(reverse(route_name))
+            self.assertEqual(response.status_code, 200)
+            rendered = response.content.decode()
+            header_start = rendered.index('<header class="mod-app-header chairman-topbar">')
+            header_end = rendered.index("</header>", header_start) + len("</header>")
+            header = rendered[header_start:header_end]
+            headers.append(re.sub(
+                r'(name="csrfmiddlewaretoken" value=")[^"]+',
+                r'\1TOKEN',
+                header,
+            ))
+            self.assertContains(response, "mod-application-shell.css?v=20261210-global-announcement-ticker-1")
+            self.assertIn('class="mod-app-header__menu chairman-menu-toggle"', header)
+            self.assertNotIn('class="mod-brand chairman-brand"', header)
+            self.assertIn('class="chairman-topnav"', header)
+            self.assertIn('class="chairman-header-search"', header)
+            self.assertIn('class="chairman-notification-link"', header)
+            self.assertIn('class="chairman-avatar"', header)
+
+        self.assertEqual(headers[0], headers[1])
 
     def test_dashboard_contains_real_counts_and_org_oversight(self):
         self.client.force_login(self.chairman)
@@ -596,12 +635,12 @@ class ChairmanCommandDashboardTests(TestCase):
                     response,
                     'aria-label="Create organizational unit"',
                 )
+                main_content = response.content.decode().split(
+                    '<main class="mod-app__main chairman-content"', 1
+                )[1].split("</main>", 1)[0]
                 for action_label, action_route in all_creation_actions:
-                    self.assertNotContains(response, action_label)
-                    self.assertNotContains(
-                        response,
-                        reverse(action_route),
-                    )
+                    self.assertNotIn(action_label, main_content)
+                    self.assertNotIn(reverse(action_route), main_content)
                 self.assertNotContains(
                     response,
                     "Review deaneries and their parish and member coverage.",
@@ -736,53 +775,63 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertEqual(
             [item["label"] for item in response.context["chairman_navigation"]],
             [
-                "Dashboard", "Management System",
-                "Organization Management", "Report Analysis", "Attendance Management", "Card Management",
-                "Events Management",
-                "Notification", "Finance & Dues", "Settings", "Audit Logs",
-                "Help & Support", "Complaints & Reports",
+                "Command Overview", "Command Approval Centre", "Membership Management",
+                "Organization Management", "Leadership Management", "Card Management",
+                "Finance and Dues", "Events and Programmes", "Complaints and Discipline",
+                "Reports and Analytics", "Notifications and Communication",
+                "Audit and Accountability", "Settings and Support",
             ],
         )
-        management_items = response.context["chairman_navigation"][1]["items"]
-        pending_applications_link = next(
-            item for item in management_items
-            if item["label"] == "All Pending Applications"
-        )
-        self.assertEqual(
-            pending_applications_link["href"],
-            f'{reverse("chairman:dashboard")}#applications-in-progress',
-        )
+        navigation = response.context["chairman_navigation"]
+        self.assertTrue(navigation[0]["active"])
+        self.assertTrue(navigation[0]["items"][0]["active"])
+        self.assertTrue(navigation[1]["prominent"])
+        self.assertEqual(navigation[1]["label"], "Command Approval Centre")
+        self.assertEqual(len(navigation), 13)
+        pending_items = [
+            item for group in navigation for item in group["items"]
+            if item.get("pending")
+        ]
+        self.assertTrue(pending_items)
+        self.assertTrue(all(item.get("href") is None for item in pending_items))
+        self.assertContains(response, "Programme Management")
         self.assertContains(
             response,
             f'href="{reverse("chairman:dashboard")}#applications-in-progress"',
         )
-        self.assertContains(response, "Events Dashboard")
         self.assertContains(response, reverse("chairman:event-dashboard"))
         for label in (
-            "Management System",
-            "Global Membership Register",
+            "Command Overview",
+            "Command Approval Centre",
+            "All Pending Approvals",
+            "Membership Applications",
+            "Membership Transfers",
+            "Membership Management",
+            "Membership Directory",
             "Organization Management",
-            "Report Analysis",
+            "Leadership Management",
             "Card Management",
-            "Finance &amp; Dues",
-            "Settings",
-            "Audit Logs",
-            "Help &amp; Support",
-            "Complaints &amp; Reports",
-            "MOD NIGERIA",
+            "Finance and Dues",
+            "Events and Programmes",
+            "Complaints and Discipline",
+            "Reports and Analytics",
+            "Notifications and Communication",
+            "Audit and Accountability",
+            "Settings and Support",
+            "M.O.D. NIGERIA",
             "NSUKKA DIOCESE",
-            "Deaneries",
-            "Parishes",
-            "Stations",
-            "Deanery Leadership",
-            "Parish Commanders",
-            "Parish Chaplains",
-            "Notifications",
+            "Diocese Structure",
+            "Deanery Commander Establishment",
+            "Parish Commander Establishment",
+            "Card Issuance",
+            "Finance Overview",
+            "Complaints Received",
+            "Help and Support",
             "Forms, records and membership cards",
         ):
             with self.subTest(label=label):
                 self.assertContains(response, label)
-        self.assertNotContains(response, "Parish Chairmen")
+        self.assertContains(response, 'title="Pending implementation"')
         self.assertContains(
             response,
             f'href="{reverse("chairman:notifications")}"',
@@ -814,7 +863,7 @@ class ChairmanCommandDashboardTests(TestCase):
         ):
             with self.subTest(route=route_name):
                 self.assertContains(response, f'href="{reverse(route_name)}')
-        self.assertNotContains(response, 'href="/chairman/#membership-applications"')
+        self.assertEqual(response.content.decode().count('href="/chairman/#membership-applications"'), 1)
         self.assertContains(
             response,
             f'href="{reverse("membership_review_dashboard:application_pdf", args=[self.application.pk])}"',
@@ -855,8 +904,8 @@ class ChairmanCommandDashboardTests(TestCase):
                 self.assertNotContains(response, forbidden_path)
         self.assertNotContains(response, "Create user account")
         self.assertNotContains(response, "Create Commander account")
-        self.assertContains(response, "Deanery Leadership")
-        self.assertContains(response, "Parish Commanders")
+        self.assertContains(response, "Deanery Office Holders")
+        self.assertContains(response, "Parish Commander Establishment")
 
         user_count = get_user_model().objects.count()
         user_model = get_user_model()
@@ -887,7 +936,7 @@ class ChairmanCommandDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["can_manage_membership_cards"])
-        self.assertContains(response, "Membership Cards")
+        self.assertContains(response, "Card Issuance")
         self.assertContains(
             response,
             f'href="{reverse("identity_cards_web:dashboard")}"',
@@ -930,7 +979,7 @@ class ChairmanCommandDashboardTests(TestCase):
     def test_navigation_routes_render_independent_content_and_active_states(self):
         self.client.force_login(self.chairman)
         route_sections = (
-            ("chairman:dashboard", "Dashboard", "Diocese-wide operational statistics"),
+            ("chairman:dashboard", "Command Overview", "Diocese-wide operational statistics"),
             ("chairman:members", "Membership Directory", "Member directory"),
             ("chairman:deaneries", "Deaneries", "Deanery directory"),
             ("chairman:parishes", "Parishes", "Parish directory"),
@@ -946,14 +995,34 @@ class ChairmanCommandDashboardTests(TestCase):
                 self.assertContains(response, active_label)
                 self.assertContains(response, page_heading)
 
+    def test_membership_directory_and_nested_destinations_mark_parent_group_active(self):
+        self.client.force_login(self.chairman)
+        for route_name, active_path, active_label, group_label in (
+            ("chairman:members", "members", "Membership Directory", "Membership Management"),
+            ("chairman:manage-ranks", "manage-ranks", "Manage Ranks", "Membership Management"),
+            ("chairman:deanery-leadership", "leadership", "Deanery Office Holders", "Leadership Management"),
+        ):
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertEqual(response.status_code, 200)
+                group = next(
+                    group for group in response.context["chairman_navigation"]
+                    if group["label"] == group_label
+                )
+                self.assertTrue(group["active"])
+                self.assertTrue(next(
+                    item for item in group["items"]
+                    if item["label"] == active_label
+                )["active"])
+
     def test_leadership_page_variants_share_the_complete_navigation(self):
         self.client.force_login(self.chairman)
         expected = [
-            "Dashboard", "Management System",
-            "Organization Management", "Report Analysis", "Attendance Management", "Card Management",
-            "Events Management",
-            "Notification", "Finance & Dues", "Settings", "Audit Logs",
-            "Help & Support", "Complaints & Reports",
+            "Command Overview", "Command Approval Centre", "Membership Management",
+            "Organization Management", "Leadership Management", "Card Management",
+            "Finance and Dues", "Events and Programmes", "Complaints and Discipline",
+            "Reports and Analytics", "Notifications and Communication",
+            "Audit and Accountability", "Settings and Support",
         ]
         for route_name in ("chairman:deanery-leadership", "chairman:parish-leadership"):
             with self.subTest(route=route_name):
@@ -1102,7 +1171,7 @@ class ChairmanCommandDashboardTests(TestCase):
         self.assertContains(response, "Diocesan Commander")
         self.assertContains(response, "Applications awaiting final review")
         self.assertContains(response, "Chika Nwosu")
-        self.assertNotContains(response, 'href="/chairman/#membership-applications"')
+        self.assertEqual(response.content.decode().count('href="/chairman/#membership-applications"'), 1)
         self.assertContains(
             response,
             'aria-label="Quick navigation"',

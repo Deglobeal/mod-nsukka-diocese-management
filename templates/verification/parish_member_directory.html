@@ -1,14 +1,14 @@
-{% extends "base.html" %}
+{% extends "layouts/base_office_dashboard.html" %}
 {% load static %}
 
 {% block title %}Parish Member Directory{% endblock %}
 
-{% block page_css %}
+{% block page_styles %}
 <link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}">
 {% endblock %}
 
-{% block content %}
-<main class="review-dashboard">
+{% block dashboard_content %}
+<section class="review-dashboard">
     <header class="review-dashboard__header">
         <p class="review-dashboard__eyebrow">M.O.D. NSUKKA DIOCESE</p>
         <h1>Parish Member Directory</h1>
@@ -155,5 +155,5 @@
             application. They are not proof of a current appointment.
         </p>
     </section>
-</main>
+</section>
 {% endblock %}

@@ -1,0 +1,26 @@
+{% if announcements %}
+<section class="mod-announcement-ticker" aria-label="Official announcements" data-announcement-ticker>
+    <span class="mod-announcement-ticker__bell" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+    </span>
+    <span class="mod-announcement-ticker__label">NEWS</span>
+    <div class="mod-announcement-ticker__viewport" tabindex="0"
+         aria-label="Announcement messages. Focus or hover to pause scrolling."
+         style="--announcement-scroll-duration: {{ announcement_scroll_duration }}s">
+        <div class="mod-announcement-ticker__track" aria-live="off">
+            <div class="mod-announcement-ticker__group">
+                {% for announcement in announcements %}
+                    <span class="mod-announcement-ticker__message"><strong>{{ announcement.title }}</strong> — {{ announcement.message }}</span>
+                    {% if not forloop.last %}<span class="mod-announcement-ticker__separator" aria-hidden="true">◆</span>{% endif %}
+                {% endfor %}
+            </div>
+            <div class="mod-announcement-ticker__group" aria-hidden="true">
+                {% for announcement in announcements %}
+                    <span class="mod-announcement-ticker__message"><strong>{{ announcement.title }}</strong> — {{ announcement.message }}</span>
+                    {% if not forloop.last %}<span class="mod-announcement-ticker__separator" aria-hidden="true">◆</span>{% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}

@@ -8,6 +8,7 @@ from apps.verification.models import MembershipApplication
 from apps.identity_cards.views.membership_card_dashboard_view import (
     _get_diocese_assignment,
 )
+from apps.chairman.navigation import diocesan_dashboard_shell_context
 
 
 @login_required
@@ -46,6 +47,9 @@ def membership_identity_records(request):
         request,
         "identity_cards/membership_identity_records.html",
         {
+            **diocesan_dashboard_shell_context(
+                request, active_section="members", active_path="membership-identities"
+            ),
             "diocese": diocese,
             "identities": identities,
             "identity_count": identities.count(),

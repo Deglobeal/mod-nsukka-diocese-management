@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block site_main_open %}<div class="site-main{% block main_class %} site-main--full-width{% endblock %}">{% endblock %}
+{% block site_main_close %}</div>{% endblock %}
+
+{% block application_shell_styles %}
+    <link rel="stylesheet" href="{% static 'css/layouts/mod-application-shell.css' %}?v=20261210-global-announcement-ticker-1">
+{% endblock %}
+
+{% block content %}
+<div class="mod-app mod-app--{% block application_variant %}{{ shell_variant|default:'application' }}{% endblock %}{% block application_classes %}{% endblock %}" data-mod-app{% block legacy_app_attributes %}{% endblock %}>
+    <a class="mod-skip-link chairman-skip-link" href="#{% block skip_link_target %}mod-main{% endblock %}">Skip to main content</a>
+    <header class="mod-app-header{% block header_classes %}{% endblock %}">
+        {% include "components/mod/header.html" %}
+        <nav class="mod-app-header__actions" aria-label="Top navigation actions">
+            {% block top_navigation_actions %}{% include "components/mod/top_navigation.html" %}{% endblock %}
+            {% if notification_url %}
+                {% include "components/mod/notification_menu.html" %}
+            {% endif %}
+            {% if header_profile %}
+                {% include "components/mod/user_profile_menu.html" with profile=header_profile %}
+            {% endif %}
+        </nav>
+    </header>
+    {% block global_announcement_ticker %}{% endblock %}
+    <div class="mod-app__shell{% block shell_classes %}{% endblock %}">
+        {% if shell_scope_items %}
+            <div class="mod-app__scope{% block scope_classes %}{% endblock %}" aria-label="{{ shell_scope_label|default:'Authorized scope' }}">
+                <span>{{ shell_scope_label|default:'Authorized scope' }}</span>
+                {% for scope in shell_scope_items %}<strong>{{ scope }}</strong>{% endfor %}
+            </div>
+        {% endif %}
+        <div class="mod-app__workspace{% block workspace_classes %}{% endblock %}">
+        {% block application_navigation %}
+        <button class="mod-app__backdrop{% block backdrop_classes %}{% endblock %}" type="button"
+                data-mod-drawer-close aria-label="Close navigation" hidden></button>
+        <aside class="mod-sidebar{% block sidebar_classes %}{% endblock %}" id="{{ shell_sidebar_id|default:'mod-sidebar' }}" data-mod-sidebar
+               aria-label="{{ sidebar_label|default:'Application navigation' }}">
+            <div class="mod-sidebar__top">
+                <button class="mod-sidebar__close{% block close_classes %}{% endblock %}" type="button"
+                        data-mod-drawer-close aria-label="Close navigation">×</button>
+                {% block sidebar_brand %}
+                    {% include "components/mod/sidebar_brand.html" %}
+                {% endblock %}
+            </div>
+            {% block sidebar_profile %}
+                {% if shell_profile %}
+                    {% include "components/mod/sidebar_profile.html" with profile=shell_profile %}
+                {% endif %}
+            {% endblock %}
+            <div class="mod-sidebar__heading{% block sidebar_heading_classes %}{% endblock %}">
+                <span class="mod-sidebar__heading-label{% block sidebar_heading_label_classes %}{% endblock %}">{% block sidebar_heading %}Navigation{% endblock %}</span>
+                {% block sidebar_controls %}{% endblock %}
+            </div>
+            <nav class="mod-sidebar__navigation" aria-label="{{ sidebar_label|default:'Application navigation' }}">
+                {% block sidebar_navigation %}
+                    {% if navigation_groups %}
+                        {% for group in navigation_groups %}{% include "components/mod/sidebar_menu_group.html" with group=group %}{% endfor %}
+                    {% else %}
+                        {% for group in chairman_navigation %}{% include "components/mod/sidebar_menu_group.html" with group=group %}{% endfor %}
+                    {% endif %}
+                {% endblock %}
+            </nav>
+            {% block sidebar_footer %}
+                <div class="mod-sidebar__footer">M.O.D. Nigeria · Nsukka Diocese</div>
+            {% endblock %}
+        </aside>
+        {% endblock %}
+
+        <main class="mod-app__main{% block app_main_classes %}{% endblock %}" id="{% block app_main_id %}mod-main{% endblock %}" tabindex="-1">
+            {% if messages %}
+                <section class="mod-app__messages" aria-label="Notifications">
+                    {% for message in messages %}<p class="review-message {{ message.tags }}">{{ message }}</p>{% endfor %}
+                </section>
+            {% endif %}
+            {% block breadcrumb %}{% endblock %}
+            {% block hero_content %}{% endblock %}
+            {% block hero_actions %}{% endblock %}
+            {% if shell_heading or page_title %}
+                <header class="mod-page-heading mod-subpage-header{% block page_heading_classes %}{% endblock %}">
+                    {% if shell_eyebrow %}<p class="mod-page-heading__eyebrow">{{ shell_eyebrow }}</p>{% endif %}
+                    <h1>{% block page_heading %}{{ shell_heading|default:page_title }}{% endblock %}</h1>
+                        {% if shell_description or page_description %}<div class="mod-page-heading__description">{% block page_description %}{{ shell_description|default:page_description }}{% endblock %}</div>{% endif %}
+                    {% block page_actions %}{% endblock %}
+                </header>
+            {% endif %}
+            {% block page_content %}
+                {% block dashboard_content %}{% endblock %}
+            {% endblock %}
+        </main>
+    </div>
+    </div>
+    {% include "components/mod/bottom_navigation.html" %}
+    {% block footer_content %}{% include "components/mod/footer.html" %}{% endblock %}
+</div>
+{% endblock %}
+
+{% block page_js %}
+    {{ block.super }}
+    <script src="{% static 'js/layouts/mod-application-shell.js' %}?v=20261210-commander-navigation-1" defer></script>
+    {% block page_scripts %}{% endblock %}
+{% endblock %}

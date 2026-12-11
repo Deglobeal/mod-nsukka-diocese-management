@@ -19,7 +19,10 @@ from apps.chairman.services.parish_leadership_establishment import (
     establish_first_parish_chairman,
 )
 from apps.chairman.selectors.command_dashboard import get_chairman_shell_data
-from apps.chairman.navigation import chairman_navigation_context
+from apps.chairman.navigation import (
+    chairman_application_shell_context,
+    chairman_navigation_context,
+)
 from apps.members.models import Member
 from apps.notifications.models import EmailNotification, SponsorVerification
 from apps.organizations.models import Parish
@@ -210,6 +213,9 @@ def manage_parish_chairmen(request):
             shell_data,
             active_section="leadership",
             active_path="parish-chairmen",
+        ),
+        **chairman_application_shell_context(
+            shell_data, user=request.user, active_section="leadership"
         ),
         "active_section": "leadership",
         "active_path": "parish-chairmen",

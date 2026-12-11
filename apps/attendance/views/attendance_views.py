@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.attendance.forms import (
@@ -42,10 +43,62 @@ from apps.attendance.services.events import (
 from apps.attendance.services.reports import nominal_roll_pdf, nominal_roll_xlsx
 from apps.attendance.services.windows import change_window, record_programme_transition
 from apps.members.models import Member, MemberAccount
+from apps.members.presentation.dashboard_shell import (
+    member_dashboard_shell_context,
+)
 from apps.verification.models import MembershipApplication
+from apps.accounts.models import OfficeAssignment
+from apps.chairman.navigation import diocesan_dashboard_shell_context
+from apps.verification.views.membership_review_dashboard_view import (
+    office_review_shell_context,
+)
 
 
 TOKEN_RE = re.compile(r"(?:/identity-cards/verify/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})/?$")
+
+
+def _attendance_shell_context(request, event=None):
+    """Select a presentation shell from the user's existing scoped account."""
+    try:
+        return diocesan_dashboard_shell_context(
+            request, active_section="attendance"
+        ) | {"dashboard_template": "chairman/layout.html"}
+    except PermissionDenied:
+        pass
+
+    assignments = OfficeAssignment.objects.filter(
+        user=request.user, is_active=True
+    ).select_related("diocese", "deanery", "parish")
+    if event is not None:
+        if event.parish_id:
+            assignments = assignments.filter(parish_id=event.parish_id)
+        elif event.deanery_id:
+            assignments = assignments.filter(deanery_id=event.deanery_id)
+        else:
+            assignments = assignments.filter(diocese_id=event.diocese_id)
+    assignment = assignments.order_by("role", "diocese_id").first()
+    if assignment and assignment.role == OfficeAssignment.Role.PARISH_ADMIN:
+        return office_review_shell_context(
+            request, dashboard_level="parish", active_page="attendance"
+        )
+    if assignment and assignment.role == OfficeAssignment.Role.DEANERY_ADMIN:
+        return office_review_shell_context(
+            request, dashboard_level="deanery", active_page="attendance"
+        )
+
+    return {
+        "shell_variant": "office",
+        "shell_sidebar_id": "attendance-nav",
+        "shell_home_url": reverse("attendance:dashboard"),
+        "sidebar_label": "Attendance operations",
+        "shell_heading": None,
+        "page_title": None,
+        "navigation_groups": [{"label": "Attendance", "items": [
+            {"label": "Attendance Dashboard", "icon": "◉", "href": reverse("attendance:dashboard"), "active": event is None},
+        ]}],
+        "bottom_navigation": [],
+        "show_application_footer": True,
+    }
 
 
 def _event(event_id, user):
@@ -57,6 +110,7 @@ def dashboard(request):
     events = attendance_dashboard(request.user, params=request.GET)
     from apps.attendance.models import AttendanceEventType
     return render(request, "attendance/dashboard.html", {
+        **_attendance_shell_context(request),
         "event_rows": events,
         "event_types": AttendanceEventType.objects.filter(is_active=True).filter(
             Q(diocese__isnull=True) | Q(diocese_id__in=active_diocese_ids(request.user))
@@ -86,7 +140,9 @@ def event_type_create(request):
                 return redirect("attendance:dashboard")
     else:
         form = AttendanceEventTypeForm(user=request.user)
-    return render(request, "attendance/event_type_form.html", {"form": form})
+    return render(request, "attendance/event_type_form.html", {
+        **_attendance_shell_context(request), "form": form,
+    })
 
 
 @login_required
@@ -105,7 +161,10 @@ def event_create(request):
                 return redirect("attendance:event-detail", event_id=event.pk)
     else:
         form = AttendanceEventForm(user=request.user)
-    return render(request, "attendance/event_form.html", {"form": form, "heading": "Create attendance record"})
+    return render(request, "attendance/event_form.html", {
+        **_attendance_shell_context(request), "form": form,
+        "heading": "Create attendance record",
+    })
 
 
 @login_required
@@ -126,7 +185,10 @@ def event_edit(request, event_id):
                 return redirect("attendance:event-detail", event_id=event.pk)
     else:
         form = AttendanceEventForm(user=request.user, instance=event)
-    return render(request, "attendance/event_form.html", {"form": form, "heading": "Edit attendance record", "event": event})
+    return render(request, "attendance/event_form.html", {
+        **_attendance_shell_context(request, event), "form": form,
+        "heading": "Edit attendance record", "event": event,
+    })
 
 
 @login_required
@@ -155,6 +217,7 @@ def event_detail(request, event_id):
         ) == AttendanceEvent.WindowStatus.OPEN
     }
     return render(request, "attendance/event_detail.html", {
+        **_attendance_shell_context(request, event),
         "event": event,
         "can_manage": can_edit,
         "event_wide": event_wide,
@@ -395,6 +458,7 @@ def scanner(request, event_id, session_id=None):
     checked_in_total = scope_records.filter(checked_in_at__isnull=False).count()
     checked_out_total = scope_records.filter(checked_out_at__isnull=False).count()
     return render(request, "attendance/scanner.html", {
+        **_attendance_shell_context(request, event),
         "event": event, "session": session, "form": form, "identity": identity,
         "result": result, "completed_read_only": event.status == AttendanceEvent.Status.COMPLETED,
         "checkin_status": (session or event).get_check_in_window_status_display(),
@@ -485,6 +549,9 @@ def member_history(request):
     if not link:
         raise PermissionDenied("An active authenticated member account is required.")
     return render(request, "attendance/member_history.html", {
+        **member_dashboard_shell_context(
+            request=request, member=link.member, active_page="attendance"
+        ),
         "member": link.member,
         "records": member_attendance_history(link.member),
     })

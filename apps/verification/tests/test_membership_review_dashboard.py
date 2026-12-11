@@ -116,6 +116,9 @@ class MembershipReviewDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Parish Commander Dashboard")
         self.assertContains(response, "Ada Okafor")
+        self.assertContains(response, "css/layouts/mod-application-shell.css")
+        self.assertContains(response, "Authorized scope")
+        self.assertContains(response, "Membership Decisions")
 
     def test_parish_dashboard_renders_membership_review_level_from_review_record(self):
         MembershipReview.objects.create(
@@ -152,9 +155,42 @@ class MembershipReviewDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Deanery Commander Dashboard")
+        self.assertContains(response, "css/layouts/mod-application-shell.css")
+        self.assertContains(response, "Create and Manage Parishes")
+        self.assertContains(response, "Authorized scope")
         self.assertContains(response, "Review history (1)")
         self.assertContains(response, "<strong>Parish</strong>")
         self.assertContains(response, "Approved")
+
+    def test_shared_navigation_only_exposes_destinations_for_each_review_role(self):
+        self.client.force_login(self.deanery_admin)
+        deanery_response = self.client.get(
+            reverse("membership_review_dashboard:deanery")
+        )
+        self.assertEqual(deanery_response.status_code, 200)
+        self.assertContains(deanery_response, 'aria-current="page"')
+        self.assertContains(deanery_response, "Create and Manage Parishes")
+        self.assertNotContains(
+            deanery_response,
+            "Manage Parish Members — Search, View and Edit Records",
+        )
+        self.assertContains(
+            deanery_response,
+            f'href="{reverse("membership_review_dashboard:deanery")}#membership-review-queue"',
+        )
+
+        self.client.force_login(self.parish_admin)
+        parish_response = self.client.get(
+            reverse("membership_review_dashboard:parish")
+        )
+        self.assertEqual(parish_response.status_code, 200)
+        self.assertContains(parish_response, 'aria-current="page"')
+        self.assertContains(parish_response, "Manage Parish Members")
+        self.assertNotContains(parish_response, "Create and Manage Parishes")
+        self.assertContains(
+            parish_response,
+            f'href="{reverse("membership_review_dashboard:parish_members")}"',
+        )
 
     def test_parish_admin_cannot_open_deanery_dashboard(self):
         self.client.force_login(self.parish_admin)
@@ -345,6 +381,8 @@ class MembershipReviewDashboardTests(TestCase):
         self.assertContains(response, "MOD-TEST-001")
         self.assertContains(response, "Next of Kin and Emergency Contacts")
         self.assertContains(response, "Approval progress")
+        self.assertTemplateUsed(response, "layouts/base_office_dashboard.html")
+        self.assertContains(response, "Parish Commander Dashboard")
         self.assertNotContains(response, "PRIVATE-MEDICAL-TEST-SECRET")
         self.assertNotContains(response, "PRIVATE-ALLERGY-TEST-SECRET")
         self.assertNotContains(response, "Blood group")

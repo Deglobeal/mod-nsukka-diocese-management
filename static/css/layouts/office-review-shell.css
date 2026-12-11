@@ -1,0 +1,73 @@
+.mod-app.office-review-app > .mod-app-header.office-review-topbar {
+    min-height: 76px;
+    gap: 18px;
+    padding: 10px clamp(18px, 2.2vw, 32px);
+    border-bottom: 1px solid rgb(255 255 255 / 10%);
+    background: #0b2d20;
+    background-image: none;
+    box-shadow: 0 3px 12px rgb(3 24 16 / 12%);
+    color: #fff;
+}
+
+.office-review-topbar__brand-area {
+    flex: 0 0 44px;
+    gap: 0;
+}
+
+.office-review-topbar .office-review-menu-toggle {
+    display: inline-flex;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 10px;
+    background: rgb(255 255 255 / 5%);
+    color: #fff;
+}
+
+.office-review-topbar .office-review-menu-toggle:hover {
+    border-color: rgb(232 211 154 / 65%);
+    background: rgb(255 255 255 / 11%);
+}
+
+.mod-app.office-review-app > .mod-app-header .mod-app-header__actions {
+    flex: 0 1 auto;
+    gap: 12px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.office-review-topbar .mod-user-menu > summary {
+    min-height: 48px;
+    padding: 4px 8px 4px 5px;
+    border: 1px solid rgb(255 255 255 / 19%);
+    border-radius: 12px;
+    color: #fff;
+}
+
+.office-review-topbar .mod-user-menu > summary:hover,
+.office-review-topbar .mod-user-menu[open] > summary {
+    border-color: rgb(232 211 154 / 55%);
+    background: rgb(255 255 255 / 8%);
+}
+
+.office-review-topbar .mod-user-menu__avatar {
+    border-color: #d4af5a;
+    background: #fff;
+    color: #123b2a;
+}
+
+.office-review-topbar .mod-user-menu small {
+    color: #e8d39a;
+}
+
+@media (max-width: 760px) {
+    .mod-app.office-review-app > .mod-app-header.office-review-topbar {
+        min-height: 60px;
+        padding: 8px 14px;
+    }
+
+    .mod-app.office-review-app > .mod-app-header .mod-app-header__actions {
+        margin-left: auto;
+    }
+}

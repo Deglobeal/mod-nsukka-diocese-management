@@ -1,0 +1,17 @@
+{% extends "layouts/base_public_page.html" %}
+{% load static %}
+{% block page_title %}Activate Office Account{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/account-system.css' %}">{% endblock %}
+{% block page_content %}
+<section class="mod-content-card account-system-activation">
+  <header class="mod-content-card__heading"><h1>Activate your Office Account</h1></header>
+  <div class="mod-content-card__body">
+    <p>Choose a username and password for this appointment's independent Office Account.</p>
+    <form method="post" class="account-system-activation__form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">Activate account</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

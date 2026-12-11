@@ -11,6 +11,9 @@ from django.views.decorators.http import require_GET
 from apps.accounts.models import OfficeAssignment
 from apps.members.models import Member
 from apps.verification.models import MembershipApplication
+from apps.verification.views.membership_review_dashboard_view import (
+    office_review_shell_context,
+)
 
 
 def _authorized_parish_ids(user):
@@ -132,6 +135,9 @@ def parish_member_directory(request):
         request,
         "verification/parish_member_directory.html",
         {
+            **office_review_shell_context(
+                request, dashboard_level="parish", active_page="members"
+            ),
             "rows": rows,
             "member_count": len(rows),
             "search_query": search,

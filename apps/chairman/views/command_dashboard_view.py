@@ -39,7 +39,10 @@ from apps.chairman.selectors.command_dashboard import (
     get_station_detail,
     get_station_directory,
 )
-from apps.chairman.navigation import chairman_navigation_context
+from apps.chairman.navigation import (
+    chairman_application_shell_context,
+    chairman_navigation_context,
+)
 from apps.verification.models import MembershipApplication, MembershipReview
 from apps.verification.selectors.membership_review_queue import (
     get_diocese_applications_in_review,
@@ -132,7 +135,14 @@ def _render_chairman_page(
     shell_data = get_chairman_shell_data(diocese_ids=diocese_ids, user=request.user)
     context = {
         **shell_data,
-        **chairman_navigation_context(shell_data, active_section=section),
+        **chairman_navigation_context(
+            shell_data,
+            active_section=section,
+            active_path=request.resolver_match.url_name,
+        ),
+        **chairman_application_shell_context(
+            shell_data, user=request.user, active_section=section
+        ),
         "active_section": section,
         "page_title": SECTION_DETAILS[section][0],
         "page_description": SECTION_DETAILS[section][1],
@@ -389,7 +399,7 @@ def command_dashboard(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def manage_ranks(request):
-    authorize_diocese_chairman(user=request.user)
+    diocese_ids = authorize_diocese_chairman(user=request.user)
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "create":
@@ -404,11 +414,13 @@ def manage_ranks(request):
             rank.delete()
             messages.success(request, f"Rank ‘{rank.name}’ deleted.")
         return redirect("chairman:manage-ranks")
-    return render(request, "chairman/ranks.html", {
-        "page_title": "Manage Ranks",
-        "active_section": "overview",
-        "ranks": Rank.objects.all(),
-    })
+    return _render_chairman_page(
+        request,
+        diocese_ids=diocese_ids,
+        section="overview",
+        template="chairman/ranks.html",
+        data={"page_title": "Manage Ranks", "ranks": Rank.objects.all()},
+    )
 
 
 @login_required

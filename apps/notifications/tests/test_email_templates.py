@@ -12,6 +12,7 @@ TEMPLATE_NAMES = (
     "diocese_rejected",
     "additional_information_required",
     "parish_chairman_appointment",
+    "office_account_invitation",
     "member_account_setup",
 )
 
@@ -36,6 +37,10 @@ CONTEXT = {
     "username": "parish-chairman",
     "account_setup_required": True,
     "setup_url": "https://example.test/account-setup/secure/",
+    "recipient_name": "Ada Applicant",
+    "office_title": "Parish Commander",
+    "organizational_unit_name": "St. Sample Parish",
+    "activation_url": "https://example.test/office-invitation/secure/",
 }
 
 
@@ -76,7 +81,11 @@ class EmailTemplateTests(SimpleTestCase):
                 self.assertIn("#173D32", html)
                 self.assertIn("#A47B35", html)
                 self.assertIn("#F4F1E9", html)
-                if name not in ("parish_chairman_appointment", "member_account_setup"):
+                if name not in (
+                    "parish_chairman_appointment",
+                    "office_account_invitation",
+                    "member_account_setup",
+                ):
                     self.assertIn("MOD-2026-001", html)
                     self.assertIn("MOD-2026-001", text)
 
@@ -117,6 +126,18 @@ class EmailTemplateTests(SimpleTestCase):
             self.assertIn("Parish Commander", content)
             self.assertIn("St. Sample Parish", content)
             self.assertIn("https://example.test/account-setup/secure/", content)
+            self.assertNotIn("Username:", content)
+
+    def test_office_account_invitation_contains_only_member_activation_details(self):
+        html = self.render("office_account_invitation", "html")
+        text = self.render("office_account_invitation", "txt")
+        for content in (html, text):
+            self.assertIn("Parish Commander", content)
+            self.assertIn("St. Sample Parish", content)
+            self.assertIn(CONTEXT["activation_url"], content)
+            self.assertIn(CONTEXT["expires_at"], content)
+            self.assertNotIn("token_hash", content)
+            self.assertNotIn("Password:", content)
             self.assertNotIn("Username:", content)
 
     def test_member_account_setup_email_contains_only_the_secure_setup_link(self):
@@ -198,3 +219,5 @@ class EmailTemplateTests(SimpleTestCase):
             self.assertTrue((preview_dir / "mod-logo.jpg").is_file())
             self.assertTrue((preview_dir / "nigeria-coat-of-arms.png").is_file())
             self.assertNotIn("example.invalid", html)
+            invitation = (preview_dir / "office_account_invitation.html").read_text()
+            self.assertIn("Sample Office Holder", invitation)

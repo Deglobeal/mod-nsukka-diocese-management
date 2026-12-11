@@ -19,6 +19,10 @@ class EmailNotification(models.Model):
             "Parish Commander appointment",
         )
         ACCOUNT_SECURITY = "account_security", "Account security"
+        OFFICE_ACCOUNT_INVITATION = (
+            "office_account_invitation",
+            "Office Account invitation",
+        )
         MEMBER_ACCOUNT_SETUP = "member_account_setup", "Member account setup"
 
     class Status(models.TextChoices):
@@ -60,6 +64,13 @@ class EmailNotification(models.Model):
     account_security_token = models.ForeignKey(
         "accounts.AccountSecurityToken", on_delete=models.PROTECT,
         related_name="email_notifications", null=True, blank=True,
+    )
+    office_account_invitation = models.ForeignKey(
+        "account_system.OfficeAccountInvitation",
+        on_delete=models.PROTECT,
+        related_name="email_notifications",
+        null=True,
+        blank=True,
     )
     member_account_setup = models.ForeignKey(
         "members.MemberAccountSetup", on_delete=models.PROTECT,

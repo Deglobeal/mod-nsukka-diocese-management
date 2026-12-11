@@ -8,6 +8,9 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from apps.members.models import Member, MemberAccount, MemberProfile
+from apps.members.presentation.dashboard_shell import (
+    member_dashboard_shell_context,
+)
 from apps.notifications.services.phone_numbers import normalize_nigerian_phone
 from apps.notifications.services.whatsapp_consent import (
     WHATSAPP_CONSENT_VERSION,
@@ -100,6 +103,11 @@ def communication_settings(request):
         request,
         "members/communication_settings.html",
         {
+            **member_dashboard_shell_context(
+                request=request,
+                member=member,
+                active_page="communication",
+            ),
             "member": member,
             "saved_phone": saved_phone,
             "normalized_phone": normalized_phone,

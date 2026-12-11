@@ -1,17 +1,15 @@
 {% extends "chairman/layout.html" %}
+{% load static %}
+
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}?v=20261210-chairman-scoped-review-1">{% endblock %}
+
+{% block hero_content %}
+    {% now "j F Y" as dashboard_date %}
+    {% now "Y-m-d" as dashboard_date_iso %}
+    {% include "components/mod/hero_header.html" with hero_eyebrow="MAN OF ORDER AND DISCIPLINE" hero_heading=hero_heading hero_subtitle="Diocesan Commander · Nsukka Diocese" hero_date=dashboard_date hero_date_iso=dashboard_date_iso hero_background_image="images/branding/st_theresa.jpeg" %}
+{% endblock %}
 
 {% block dashboard_content %}
-    {% now "j F Y" as dashboard_date %}
-    <section class="chairman-welcome" aria-labelledby="chairman-welcome-heading">
-        <div class="chairman-welcome__mark" aria-hidden="true">✦</div>
-        <div>
-            <p class="chairman-panel__eyebrow">MAN OF ORDER AND DISCIPLINE</p>
-            <h2 id="chairman-welcome-heading">Welcome back, {{ user.get_full_name|default:user.get_username }}.</h2>
-            <p>Diocesan Commander <span aria-hidden="true">·</span> Nsukka Diocese</p>
-        </div>
-        <time class="chairman-welcome__date" datetime="{% now 'Y-m-d' %}"><span aria-hidden="true">▦</span>{{ dashboard_date }}</time>
-    </section>
-
     {% if chairman_transition and chairman_transition.transition_ends_at %}
         <section class="chairman-panel chairman-transition" id="chairman-transition" aria-labelledby="chairman-transition-heading">
             <header class="chairman-transition__header">

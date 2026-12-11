@@ -722,16 +722,16 @@
         margin: 14mm;
     }
 
-    body {
+    body:has(.review-dashboard) {
         background: var(--color-surface) !important;
         color: var(--color-text) !important;
         font-size: 8.75pt;
     }
 
-    .no-print,
-    nav,
-    footer,
-    .review-detail-toolbar {
+    .review-dashboard .no-print,
+    body:has(.review-dashboard) nav,
+    body:has(.review-dashboard) footer,
+    .review-dashboard .review-detail-toolbar {
         display: none !important;
     }
 
@@ -783,7 +783,7 @@
         page-break-inside: auto;
     }
 
-    a {
+    .review-dashboard a {
         color: var(--color-text) !important;
     }
 }
@@ -2299,3 +2299,26 @@
         padding: 0 var(--space-3) var(--space-3);
     }
 }
+/* Review workflow compatibility inside authenticated application shells. */
+.mod-app .review-dashboard { width: 100%; max-width: none; margin: 0; padding: 0; }
+.mod-app .review-dashboard__scope,
+.mod-app .review-stat,
+.mod-app .review-panel,
+.mod-app .review-application { border-color: var(--color-border); border-radius: 12px; box-shadow: 0 5px 16px rgb(20 49 34 / 5%); }
+.mod-app .review-dashboard__header { background: linear-gradient(110deg, rgb(8 45 31 / 95%), rgb(20 70 48 / 82%)), url("/static/images/branding/st_theresa.jpeg") center 42% / cover; }
+.mod-app .review-dashboard__header h1 { color: var(--color-on-primary); }
+.mod-app .review-dashboard__eyebrow { color: var(--color-accent); }
+.mod-app .review-stat:nth-child(4n+1) { background: var(--color-brand-50); }
+.mod-app .review-stat:nth-child(4n+2) { background: var(--color-info-background); }
+.mod-app .review-stat:nth-child(4n+3) { background: var(--color-gold-50); }
+.mod-app .review-stat:nth-child(4n) { background: var(--color-success-background); }
+.mod-app .review-stage { border-radius: 999px; }
+.mod-app .review-form input,
+.mod-app .review-form select,
+.mod-app .review-form textarea { box-sizing: border-box; border-radius: 8px; }
+.mod-app .review-form button { border-radius: 8px; background: var(--color-primary); color: var(--color-on-primary); }
+.mod-app .review-message { border-radius: 8px; }
+.mod-app .review-dashboard__footer a,
+.mod-app .review-application__view-link { color: var(--color-primary-active); }
+.mod-app .review-dashboard__stats { margin-bottom: 20px; }
+.mod-app .review-dashboard__header::after { display: none; }

@@ -1,0 +1,8 @@
+.application-correction-page { width: 100%; max-width: none; margin: 2rem 0; padding: 1.25rem 0; }
+.application-correction-form { display: grid; gap: 1rem; }
+.application-correction-form__field { display: grid; gap: .4rem; }
+.application-correction-form__field label { font-weight: 650; }
+.application-correction-form__field input,
+.application-correction-form__field select,
+.application-correction-form__field textarea { width: 100%; max-width: 100%; }
+.application-correction-complete { margin: 3rem 0; padding: 1.25rem 0; }

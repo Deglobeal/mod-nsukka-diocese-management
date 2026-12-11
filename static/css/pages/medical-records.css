@@ -1,0 +1,12 @@
+.medical-profile-page { min-width: 0; }
+.medical-profile-page > section,
+.medical-profile-section { margin: 2rem 0; padding: 1rem 0; }
+.medical-records-page { display: grid; gap: 1.5rem; }
+.medical-records-page > section { min-width: 0; padding: 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-surface); }
+.medical-records-page form { display: grid; gap: 1rem; }
+.medical-records-page form p { display: grid; gap: .4rem; margin: 0; }
+.medical-records-page input,
+.medical-records-page select,
+.medical-records-page textarea { width: 100%; max-width: 100%; }
+.medical-records-page article { padding: 1rem 0; border-bottom: 1px solid var(--color-border); }
+.medical-records-page article:last-child { border-bottom: 0; }

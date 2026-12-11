@@ -93,6 +93,7 @@ class MemberCommunicationSettingsTests(TestCase):
         self.assertContains(response, self.member.full_name)
         self.assertContains(response, "08012345678")
         self.assertContains(response, "Not enabled")
+        self.assertTemplateUsed(response, "layouts/base_dashboard.html")
 
     def test_member_can_opt_in_for_saved_phone_number(self):
         self.client.force_login(self.user)

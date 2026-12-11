@@ -1,157 +1,118 @@
-{% extends "base.html" %}
+{% extends "layouts/base_office_dashboard.html" %}
 {% load static %}
 
 {% block title %}{{ page_title|default:"Commander Command Dashboard" }} | M.O.D. Nsukka Diocese{% endblock %}
-{% block main_class %} site-main--wide{% endblock %}
+{% block main_class %} site-main--full-width{% endblock %}
 
-{% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/chairman-command-dashboard.css' %}?v=responsive98-1">
-<link rel="stylesheet" href="{% static 'css/pages/diocese-dashboard.css' %}?v=20261203">
-<link rel="stylesheet" href="{% static 'css/pages/membership-review-dashboard.css' %}?v=20261203">
-<link rel="stylesheet" href="{% static 'css/pages/chairman-events.css' %}?v=20261206-4">
+{% block page_styles %}
+    <link rel="stylesheet" href="{% static 'css/pages/chairman-command-dashboard.css' %}?v=20261210-heading-card-2">
 {% endblock %}
 
-{% block content %}
-<div class="chairman-app" data-chairman-app>
-    <a class="chairman-skip-link" href="#chairman-main">Skip to dashboard content</a>
-    <header class="chairman-topbar">
-        <div class="chairman-topbar__brand-area">
-            <button class="chairman-menu-toggle" type="button" data-chairman-menu-toggle
-                    aria-controls="chairman-nav" aria-expanded="false" aria-label="Open navigation menu">
-                <span aria-hidden="true">☰</span>
-            </button>
-            <a class="chairman-brand" href="{% url 'chairman:dashboard' %}" aria-label="MOD Nigeria Nsukka Diocese dashboard">
-                <img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="48" height="48">
-                <span class="chairman-brand__copy">
-                    <strong>MOD NIGERIA</strong>
-                    <small>NSUKKA DIOCESE</small>
-                </span>
-            </a>
-        </div>
+{% block application_classes %} chairman-app leadership-dashboard{% endblock %}
+{% block legacy_app_attributes %} data-chairman-app{% endblock %}
+{% block header_classes %} chairman-topbar{% endblock %}
+{% block shell_classes %} chairman-shell{% endblock %}
+{% block scope_classes %} chairman-scope{% endblock %}
+{% block workspace_classes %} chairman-workspace{% endblock %}
+{% block sidebar_classes %} chairman-nav{% endblock %}
+{% block backdrop_classes %} chairman-nav-backdrop{% endblock %}
+{% block close_classes %} chairman-nav__close{% endblock %}
+{% block sidebar_heading %}Diocese workspace{% endblock %}
+{% block sidebar_heading_classes %} chairman-nav__heading{% endblock %}
+{% block sidebar_heading_label_classes %} chairman-nav__heading-label{% endblock %}
+{% block app_main_classes %} chairman-content{% endblock %}
+{% block app_main_id %}chairman-main{% endblock %}
+{% block skip_link_target %}chairman-main{% endblock %}
+{% block page_heading_classes %} chairman-page-heading{% endblock %}
 
-        <nav class="chairman-topnav" aria-label="Quick navigation">
-            <details class="chairman-dropdown" data-nav-dropdown>
-                <summary>Membership <span aria-hidden="true">⌄</span></summary>
-                <div class="chairman-dropdown__menu">
-                    {% for item in chairman_topnav.membership %}<a href="{{ item.href }}">{{ item.label }}</a>{% endfor %}
-                </div>
-            </details>
-            <details class="chairman-dropdown" data-nav-dropdown>
-                <summary>Reports <span aria-hidden="true">⌄</span></summary>
-                <div class="chairman-dropdown__menu">
-                    {% for item in chairman_topnav.reports %}<a href="{{ item.href }}">{{ item.label }}</a>{% endfor %}
-                </div>
-            </details>
-            <a href="{{ chairman_topnav.downloads.href }}">Downloads</a>
-        </nav>
+{% block sidebar_controls %}
+    <button type="button" class="chairman-nav__collapse" data-mod-collapse
+            aria-label="Collapse navigation" aria-expanded="true" title="Collapse navigation">
+        <span aria-hidden="true">⇤</span>
+    </button>
+{% endblock %}
 
-        <form class="chairman-header-search" method="get" action="{% url 'chairman:search' %}" role="search" data-search-form>
-            <label class="visually-hidden" for="chairman-global-search">Search Diocese records</label>
-            <input id="chairman-global-search" type="search" name="q" maxlength="100" value="{{ global_search_query }}" placeholder="Search Diocese records">
-            <button type="submit" aria-label="Search Diocese records">⌕</button>
-            <span class="chairman-search-loading" data-search-loading role="status" hidden><span aria-hidden="true"></span>Searching…</span>
-        </form>
-
-        <div class="chairman-topbar__account">
-            <a class="chairman-notification-link" href="{% url 'chairman:notifications' %}"
-               aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}">
-                <span aria-hidden="true">♧</span>
-                {% if unread_notification_count %}<span class="chairman-notification-badge">{{ unread_notification_count }}</span>{% endif %}
-            </a>
-            <details class="chairman-dropdown chairman-profile" data-nav-dropdown>
-                <summary>
-                    <span class="chairman-avatar" aria-hidden="true">{{ user.get_username|first|upper }}</span>
-                    <span class="chairman-profile__name"><strong>{{ user.get_full_name|default:user.get_username }}</strong><small>Diocesan Commander</small></span>
-                    <span aria-hidden="true">⌄</span>
-                </summary>
-                <div class="chairman-dropdown__menu chairman-dropdown__menu--right">
-                    <form method="post" action="{% url 'accounts:logout' %}">
-                        {% csrf_token %}
-                        <button type="submit">Sign out</button>
-                    </form>
-                </div>
-            </details>
-        </div>
-    </header>
-
-    <div class="chairman-shell">
-        {% if dashboard_scopes %}
-            <div class="chairman-scope" aria-label="Authorized diocesan scope">
-                <span>Authorized Diocese</span>
-                {% for scope in dashboard_scopes %}<strong>{{ scope }}</strong>{% endfor %}
+{% block top_navigation_actions %}
+    <nav class="chairman-topnav" aria-label="Quick navigation">
+        <details class="chairman-dropdown" data-nav-dropdown>
+            <summary>Membership <span aria-hidden="true">⌄</span></summary>
+            <div class="chairman-dropdown__menu">
+                {% for item in chairman_topnav.membership %}<a href="{{ item.href }}">{{ item.label }}</a>{% endfor %}
             </div>
-        {% endif %}
-
-        <div class="chairman-workspace">
-            <button class="chairman-nav-backdrop" type="button" data-chairman-nav-close aria-label="Close navigation" hidden></button>
-            <nav class="chairman-nav" id="chairman-nav" aria-label="Diocesan Commander navigation">
-                <div class="chairman-nav__heading">
-                    <span class="chairman-nav__heading-label">Diocese workspace</span>
-                    <button type="button" class="chairman-nav__collapse" data-chairman-collapse
-                            aria-label="Collapse navigation" aria-expanded="true" title="Collapse navigation">
-                        <span aria-hidden="true">⇤</span>
-                    </button>
-                    <button type="button" class="chairman-nav__close" data-chairman-nav-close aria-label="Close navigation">×</button>
-                </div>
-                {% for category in chairman_navigation %}
-                    <details class="chairman-nav__category" {% if active_section == "overview" and category.label == "Dashboard" or active_section == "members" and category.label == "Management System" or active_section == "deaneries" or active_section == "parishes" or active_section == "stations" or active_section == "leadership" and category.label == "Organization Management" or active_section == "events" and category.label == "Events Management" or active_section == "attendance" and category.label == "Attendance Management" or active_section == "notifications" and category.label == "Notification" or active_section == "audit" and category.label == "Audit Logs" %}open{% endif %}>
-                        <summary><span class="chairman-nav__icon" aria-hidden="true">{{ category.icon }}</span><span class="chairman-nav__label">{{ category.label }}</span></summary>
-                        {% if category.items %}<ul class="chairman-nav__category-items">
-                            {% for item in category.items %}
-                                <li><a href="{{ item.href }}"{% if item.active_section and item.active_section == active_section and not item.active_path or item.active_path and item.active_path == active_path %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
-                            {% endfor %}
-                        </ul>{% else %}<p class="chairman-nav__unavailable">No active feature is available.</p>{% endif %}
-                        {% if category.label == "Organization Management" %}
-                            <details class="chairman-nav__hierarchy" {% if active_section == "deaneries" or active_section == "parishes" or active_section == "stations" %}open{% endif %}>
-                                <summary><span class="chairman-nav__label">Organization hierarchy</span></summary>
-                                <ul class="chairman-tree">
-                                    {% for deanery in navigation_deaneries %}<li><details {% if active_deanery_id == deanery.pk %}open{% endif %}>
-                                        <summary><a href="{% url 'chairman:deanery-detail' deanery.pk %}">{{ deanery.name }}</a></summary><ul>
-                                        {% for parish in deanery.parishes.all %}<li><details {% if active_parish_id == parish.pk %}open{% endif %}><summary><a href="{% url 'chairman:parish-detail' parish.pk %}">{{ parish.name }}</a></summary><ul>
-                                            {% for station in parish.stations.all %}<li><a href="{% url 'chairman:station-detail' station.pk %}">{{ station.name }}</a></li>{% empty %}<li class="chairman-tree__empty">No stations</li>{% endfor %}
-                                        </ul></details></li>{% empty %}<li class="chairman-tree__empty">No parishes</li>{% endfor %}
-                                        </ul></details></li>{% empty %}<li class="chairman-tree__empty">No deaneries</li>{% endfor %}
-                                </ul>
-                            </details>
-                        {% endif %}
-                    </details>
-                {% endfor %}
-                <div class="chairman-nav__footer">
-                    <span class="chairman-nav__footer-mark" aria-hidden="true">M.O.D.</span>
-                    <span class="chairman-nav__label">Man of Order and Discipline<br><strong>Nsukka Diocese</strong></span>
-                </div>
-            </nav>
-
-            <main class="chairman-content" id="chairman-main" tabindex="-1">
-                {% if messages %}
-                    <section class="chairman-messages" aria-label="Notifications">
-                        {% for message in messages %}<p class="review-message {{ message.tags }}">{{ message }}</p>{% endfor %}
-                    </section>
-                {% endif %}
-                <header class="chairman-page-heading">
-                    <div>
-                        <p class="chairman-page-heading__eyebrow">DIOCESE OPERATIONS</p>
-                        <h1>{% block page_heading %}{{ page_title|default:"Overview" }}{% endblock %}</h1>
-                        {% block page_description %}<p class="chairman-page-heading__description">{{ page_description }}</p>{% endblock %}
-                    </div>
-                    <a class="chairman-heading-action" href="{% url 'chairman:notifications' %}">
-                        <span aria-hidden="true">♧</span> Notifications
-                        {% if unread_notification_count %}<b>{{ unread_notification_count }}</b>{% endif %}
-                    </a>
-                </header>
-                {% block dashboard_content %}{% endblock %}
-            </main>
-        </div>
-    </div>
-
-    <nav class="chairman-bottom-nav" aria-label="Mobile quick navigation">
-        <a href="{% url 'chairman:dashboard' %}"{% if active_section == 'overview' %} aria-current="page"{% endif %}><span aria-hidden="true">⌂</span><small>Home</small></a>
-        <a href="{% url 'chairman:audit-history' %}"{% if active_section == 'audit' %} aria-current="page"{% endif %}><span aria-hidden="true">▥</span><small>Activity</small></a>
-        <a href="{% url 'chairman:notifications' %}"{% if active_section == 'notifications' %} aria-current="page"{% endif %}><span class="chairman-bottom-nav__icon" aria-hidden="true">♧{% if unread_notification_count %}<b>{{ unread_notification_count }}</b>{% endif %}</span><small>Alerts</small></a>
-        {% if can_manage_membership_cards %}<a href="{% url 'identity_cards_web:dashboard' %}"><span aria-hidden="true">▣</span><small>Cards</small></a>{% else %}<a href="{% url 'chairman:deaneries' %}"><span aria-hidden="true">⌘</span><small>Units</small></a>{% endif %}
-        <a href="{% url 'chairman:parishes' %}"{% if active_section == 'parishes' %} aria-current="page"{% endif %}><span aria-hidden="true">⌖</span><small>Parishes</small></a>
+        </details>
+        <details class="chairman-dropdown" data-nav-dropdown>
+            <summary>Reports <span aria-hidden="true">⌄</span></summary>
+            <div class="chairman-dropdown__menu">
+                {% for item in chairman_topnav.reports %}<a href="{{ item.href }}">{{ item.label }}</a>{% endfor %}
+            </div>
+        </details>
+        {% if chairman_topnav.downloads %}<a href="{{ chairman_topnav.downloads.href }}">Downloads</a>{% endif %}
     </nav>
-</div>
+    <form class="chairman-header-search" method="get" action="{% url 'chairman:search' %}" role="search" data-search-form>
+        <label class="visually-hidden" for="chairman-global-search">Search Diocese records</label>
+        <input id="chairman-global-search" type="search" name="q" maxlength="100" value="{{ global_search_query }}" placeholder="Search Diocese records">
+        <button type="submit" aria-label="Search Diocese records">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.2"></circle><path d="m15.4 15.4 4.2 4.2"></path></svg>
+        </button>
+        <span class="chairman-search-loading" data-search-loading role="status" hidden><span aria-hidden="true"></span>Searching…</span>
+    </form>
+    <div class="chairman-topbar__account">
+        <a class="chairman-notification-link" href="{% url 'chairman:notifications' %}"
+           aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg>
+            {% if unread_notification_count %}<span class="chairman-notification-badge">{{ unread_notification_count }}</span>{% endif %}
+        </a>
+        <details class="chairman-dropdown chairman-profile" data-nav-dropdown>
+            <summary>
+                <span class="chairman-avatar" aria-hidden="true">{{ user.get_username|first|upper }}</span>
+                <span class="chairman-profile__name"><strong>{{ user.get_full_name|default:user.get_username }}</strong><small>Diocesan Commander</small></span>
+                <span aria-hidden="true">⌄</span>
+            </summary>
+            <div class="chairman-dropdown__menu chairman-dropdown__menu--right">
+                <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+            </div>
+        </details>
+    </div>
 {% endblock %}
 
-{% block page_js %}<script src="{% static 'js/pages/chairman-dashboard.js' %}?v=2" defer></script>{% endblock %}
+{% block sidebar_navigation %}
+    {% for category in chairman_navigation %}
+        <details class="chairman-nav__category{% if category.prominent %} chairman-nav__category--prominent{% endif %}" data-nav-group {% if category.active %}open{% endif %}>
+            <summary><span class="chairman-nav__icon" aria-hidden="true">{{ category.icon }}</span><span class="chairman-nav__label">{{ category.label }}</span></summary>
+            <ul class="chairman-nav__category-items">
+                {% for item in category.items %}
+                    <li>{% if item.href %}<a href="{{ item.href }}"{% if item.fragment %} data-nav-fragment="{{ item.fragment }}"{% endif %}{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% else %}<span class="chairman-nav__pending" aria-disabled="true" title="Pending implementation">{{ item.label }}<small>Pending</small></span>{% endif %}</li>
+                {% endfor %}
+            </ul>
+            {% if category.label == "Organization Management" %}
+                <details class="chairman-nav__hierarchy" {% if active_section == "deaneries" or active_section == "parishes" or active_section == "stations" %}open{% endif %}>
+                    <summary><span class="chairman-nav__label">Organization hierarchy</span></summary>
+                    <ul class="chairman-tree">
+                        {% for deanery in navigation_deaneries %}<li><details {% if active_deanery_id == deanery.pk %}open{% endif %}>
+                            <summary><a href="{% url 'chairman:deanery-detail' deanery.pk %}">{{ deanery.name }}</a></summary><ul>
+                            {% for parish in deanery.parishes.all %}<li><details {% if active_parish_id == parish.pk %}open{% endif %}><summary><a href="{% url 'chairman:parish-detail' parish.pk %}">{{ parish.name }}</a></summary><ul>
+                                {% for station in parish.stations.all %}<li><a href="{% url 'chairman:station-detail' station.pk %}">{{ station.name }}</a></li>{% empty %}<li class="chairman-tree__empty">No stations</li>{% endfor %}
+                            </ul></details></li>{% empty %}<li class="chairman-tree__empty">No parishes</li>{% endfor %}
+                            </ul></details></li>{% empty %}<li class="chairman-tree__empty">No deaneries</li>{% endfor %}
+                    </ul>
+                </details>
+            {% endif %}
+        </details>
+    {% endfor %}
+{% endblock %}
+
+{% block sidebar_footer %}
+    <div class="chairman-nav__footer">
+        <span class="chairman-nav__footer-mark" aria-hidden="true">M.O.D.</span>
+        <span class="chairman-nav__label">Man of Order and Discipline<br><strong>Nsukka Diocese</strong></span>
+    </div>
+{% endblock %}
+
+{% block page_actions %}
+    <a class="chairman-heading-action" href="{% url 'chairman:notifications' %}">
+        <span aria-hidden="true">♧</span> Notifications
+        {% if unread_notification_count %}<b>{{ unread_notification_count }}</b>{% endif %}
+    </a>
+{% endblock %}
+
+{% block page_scripts %}{% endblock %}

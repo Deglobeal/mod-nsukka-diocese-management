@@ -209,6 +209,7 @@ class MembershipIdentityRecordsTests(TestCase):
             response,
             "identity_cards/membership_identity_records.html",
         )
+        self.assertTemplateUsed(response, "layouts/base_office_dashboard.html")
         self.assertEqual(response.context["identity_count"], 3)
         self.assertContains(response, "Nsukka Diocese")
         self.assertContains(response, "Ada Okafor")

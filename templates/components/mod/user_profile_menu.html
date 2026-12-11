@@ -1,0 +1,8 @@
+<details class="mod-user-menu">
+    <summary>
+        {% if profile.image_url %}<img src="{{ profile.image_url }}" alt="" width="42" height="42">{% else %}<span class="mod-user-menu__avatar" aria-hidden="true">{{ profile.initials|default:"M" }}</span>{% endif %}
+        <span><strong>{{ profile.name }}</strong>{% if profile.subtitle %}<small>{{ profile.subtitle }}</small>{% endif %}</span>
+        <span aria-hidden="true">⌄</span>
+    </summary>
+    {% if profile.menu_items %}<div class="mod-user-menu__items">{% for item in profile.menu_items %}{% if item.post %}<form method="post" action="{{ item.href }}">{% csrf_token %}<button type="submit">{{ item.label }}</button></form>{% else %}<a href="{{ item.href }}">{{ item.label }}</a>{% endif %}{% endfor %}</div>{% endif %}
+</details>

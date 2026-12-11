@@ -21,6 +21,9 @@ from apps.medical.services.member_medical_profile import (
     rotate_medical_access_code,
 )
 from apps.members.models import MemberAccount
+from apps.members.presentation.dashboard_shell import (
+    member_dashboard_shell_context,
+)
 
 
 def _get_or_create_member_profile(member, *, actor=None):
@@ -66,6 +69,11 @@ def own_medical_profile(request):
         request,
         "medical/member_profile.html",
         {
+            **member_dashboard_shell_context(
+                request=request,
+                member=account.member,
+                active_page="medical",
+            ),
             "profile": profile,
             "form": form,
             "is_member": True,

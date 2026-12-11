@@ -1,0 +1,27 @@
+.office-account-assignment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.office-account-assignment > div { min-width: 0; padding: 12px 8px; border-bottom: 1px solid var(--mod-shell-border); }
+.office-account-assignment dt { margin-bottom: 4px; color: var(--mod-shell-muted); font-size: .76rem; }
+.office-account-assignment dd { margin: 0; overflow-wrap: anywhere; font-weight: 650; }
+.account-system-access-note { margin-top: 16px; }
+.account-system-access-note > p { margin: 0; line-height: 1.6; }
+.office-account-login, .personal-account-login { max-width: 620px; margin: 0 auto; }
+.office-account-login__form, .personal-account-login__form { display: grid; gap: 10px; }
+.office-account-login__form label, .personal-account-login__form label { font-size: .85rem; font-weight: 700; }
+.office-account-login__form input, .personal-account-login__form input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--mod-shell-border); border-radius: 7px; background: var(--color-input-background); }
+.office-account-login__form button, .personal-account-login__form button { justify-self: start; min-height: 42px; margin-top: 8px; padding: 9px 16px; border: 0; border-radius: 7px; background: var(--mod-shell-green); color: var(--color-on-primary); font: inherit; font-weight: 700; cursor: pointer; }
+.office-account-login__error, .personal-account-login__error { padding: 10px 12px; border-radius: 7px; background: var(--color-danger-background); color: var(--color-danger-text); }
+.personal-account-home__details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; margin: 0; }
+.personal-account-home__details div { min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--mod-shell-border); }
+.personal-account-home__details dt { color: var(--mod-shell-muted); font-size: .78rem; font-weight: 700; }
+.personal-account-home__details dd { margin: 5px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.personal-account-home__notice { margin: 20px 0 0; color: var(--mod-shell-muted); }
+.account-system-message { max-width: 720px; margin-inline: auto; }
+.account-system-activation { max-width: 720px; margin-inline: auto; }
+.account-system-activation__form { display: grid; gap: 12px; }
+.account-system-activation__form p { display: grid; gap: 6px; margin: 0; }
+.account-system-activation__form input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-input-border); border-radius: 7px; background: var(--color-input-background); }
+.account-system-activation__form button { justify-self: start; min-height: 42px; padding: 9px 16px; border: 0; border-radius: 7px; background: var(--mod-shell-green); color: var(--color-on-primary); font: inherit; font-weight: 700; cursor: pointer; }
+
+@media (max-width: 420px) {
+    .office-account-assignment, .personal-account-home__details { grid-template-columns: minmax(0, 1fr); }
+}

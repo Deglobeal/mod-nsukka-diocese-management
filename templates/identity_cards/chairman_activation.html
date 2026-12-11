@@ -1,18 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Commander Appointment Activation | M.O.D. Nsukka Diocese{% endblock %}
-{% block page_css %}<style>
-  .activation-shell{width:100%;max-width:none;margin:clamp(2rem,8vh,6rem) 0}
-  .activation-card{background:#fff;border:1px solid #dbe2ea;border-radius:1rem;padding:clamp(1.25rem,4vw,2.5rem);box-shadow:0 1rem 3rem #17203312}
-  .activation-card h1{margin:.3rem 0 1rem;font-size:clamp(1.4rem,4.375vw,1.9688rem)}
-  .activation-kicker{color:#52647a;font-size:0.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-  .activation-details{display:grid;grid-template-columns:minmax(9rem,1fr) 2fr;gap:.6rem 1rem;padding:1rem;background:#f5f7fa;border-radius:.7rem;margin:1.4rem 0}
-  .activation-details dt{font-weight:650}.activation-details dd{margin:0;overflow-wrap:anywhere}
-  .activation-form{display:grid;gap:1rem}.activation-form p{margin:0}.activation-form label{display:block;font-weight:650;margin-bottom:.35rem}
-  .activation-form input:not([type=checkbox]){width:100%;min-height:2.8rem;padding:.6rem .75rem;border:1px solid #aab6c5;border-radius:.45rem}
-  .activation-check{display:flex;gap:.65rem;align-items:flex-start}.activation-check label{margin:0}.activation-button{min-height:2.8rem;padding:.65rem 1rem;border:0;border-radius:.5rem;background:#173f35;color:#fff;font-weight:700;cursor:pointer}
-  .activation-errors{color:#9b1c1c}.activation-note{padding:.8rem 1rem;border-left:4px solid #b58a35;background:#fbf7ea}
-  @media(max-width:520px){.activation-details{grid-template-columns:1fr;gap:.2rem}.activation-details dd{margin-bottom:.65rem}}
-</style>{% endblock %}
+{% load static %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/account-activation.css' %}">{% endblock %}
 {% block content %}
 <div class="activation-shell">
   <section class="activation-card" aria-labelledby="activation-heading">

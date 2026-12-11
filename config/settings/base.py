@@ -90,6 +90,8 @@ INSTALLED_APPS = [
     "apps.transfers.apps.TransfersConfig",
     "apps.audit.apps.AuditConfig",
     "apps.notifications.apps.NotificationsConfig",
+    "apps.account_system.apps.AccountSystemConfig",
+    "apps.announcements.apps.AnnouncementsConfig",
 ]
 
 MIDDLEWARE = [

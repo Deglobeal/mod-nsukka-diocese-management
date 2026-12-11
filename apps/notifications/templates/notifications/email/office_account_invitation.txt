@@ -1,0 +1,10 @@
+{% include "notifications/email/_institutional_header.txt" %}
+
+Hello {{ recipient_name }},
+
+You have been appointed to {{ office_title }} at {{ organizational_unit_name }}.
+Use the secure link below to create the username and password for your independent Office Account:
+
+{{ activation_url }}
+
+The link expires at {{ expires_at }} and can be used once. If you did not expect this invitation, contact the Diocese office.

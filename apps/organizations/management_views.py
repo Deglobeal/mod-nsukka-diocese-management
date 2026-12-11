@@ -4,6 +4,10 @@ from django.shortcuts import render
 
 from apps.accounts.models import OfficeAssignment
 from apps.organizations.models import Diocese, Deanery, Parish, Station
+from apps.chairman.navigation import diocesan_dashboard_shell_context
+from apps.verification.views.membership_review_dashboard_view import (
+    office_review_shell_context,
+)
 
 
 def _get_organization_scope(user):
@@ -160,6 +164,43 @@ def organization_management(request):
         parishes=parishes,
         stations=stations,
     )
+    if level in {"parish", "deanery"}:
+        context.update(office_review_shell_context(
+            request, dashboard_level=level, active_page="organization"
+        ))
+    elif level == "diocese":
+        try:
+            context.update(diocesan_dashboard_shell_context(
+                request, active_section="organization"
+            ))
+        except PermissionDenied:
+            context.update({
+                "shell_variant": "office",
+                "shell_sidebar_id": "organization-admin-nav",
+                "shell_home_url": request.path,
+                "sidebar_label": "Organization administration",
+                "shell_heading": None,
+                "page_title": None,
+                "navigation_groups": [{"label": "Organization", "items": [
+                    {"label": "Manage organizational units", "icon": "⌘", "href": request.path, "active": True},
+                ]}],
+                "bottom_navigation": [],
+                "show_application_footer": True,
+            })
+    else:
+        context.update({
+            "shell_variant": "office",
+            "shell_home_url": request.path,
+            "shell_sidebar_id": "organization-admin-nav",
+            "sidebar_label": "Organization administration",
+            "shell_heading": None,
+            "page_title": None,
+            "navigation_groups": [{"label": "Organization", "items": [
+                {"label": "Manage organizational units", "icon": "⌘", "href": request.path, "active": True},
+            ]}],
+            "bottom_navigation": [],
+            "show_application_footer": True,
+        })
     return render(request, "organizations/manage.html", context)
 
 

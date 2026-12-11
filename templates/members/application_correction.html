@@ -2,9 +2,10 @@
 {% load static %}
 
 {% block title %}Update Your Membership Application{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/application-correction.css' %}">{% endblock %}
 
 {% block content %}
-<main class="container" style="margin: 2rem 0; padding: 1.25rem 0;">
+<main class="container application-correction-page">
     <h1>Update your membership application</h1>
     <p>Application reference: <strong>{{ application.public_reference }}</strong></p>
     <p>The Diocese requested additional information or corrections. Update the relevant details below and resubmit. Your original approval stage will resume after submission.</p>
@@ -14,11 +15,11 @@
             <p>{{ correction_request.source_review.comments|linebreaksbr }}</p>
         </section>
     {% endif %}
-    <form method="post" enctype="multipart/form-data" novalidate>
+    <form method="post" enctype="multipart/form-data" novalidate class="application-correction-form">
         {% csrf_token %}
         {{ form.non_field_errors }}
         {% for field in form %}
-            <div style="margin: 0 0 1rem;">
+            <div class="application-correction-form__field">
                 {{ field.label_tag }}
                 {{ field }}
                 {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}

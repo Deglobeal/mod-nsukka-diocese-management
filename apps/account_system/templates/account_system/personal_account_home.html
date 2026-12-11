@@ -1,0 +1,28 @@
+{% extends "layouts/base_dashboard.html" %}
+{% load static %}
+
+{% block page_title %}Personal Member Portal | M.O.D. Nsukka Diocese{% endblock %}
+
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/account-system.css' %}">{% endblock %}
+
+{% block hero_content %}
+    {% include "components/mod/hero_header.html" with hero_eyebrow=hero_eyebrow hero_heading=hero_heading hero_subtitle=hero_subtitle hero_identity=hero_identity hero_status=hero_status hero_background_image=hero_background_image %}
+{% endblock %}
+
+{% block dashboard_content %}
+<section class="mod-content-card personal-account-home" aria-labelledby="personal-membership-heading">
+    <header class="mod-content-card__heading">
+        <p>Your verified membership identity</p>
+        <h2 id="personal-membership-heading">{{ person_identity.full_name }}</h2>
+    </header>
+    <dl class="personal-account-home__details">
+        <div><dt>Official membership ID</dt><dd>{{ membership_identity.official_membership_id }}</dd></div>
+        <div><dt>Uniform ID</dt><dd>{{ membership_identity.uniform_id }}</dd></div>
+        <div><dt>Membership type</dt><dd>{{ person_identity.get_membership_type_display }}</dd></div>
+        <div><dt>Parish</dt><dd>{{ parish_name }}</dd></div>
+        <div><dt>Deanery</dt><dd>{{ deanery_name }}</dd></div>
+        <div><dt>Diocese</dt><dd>{{ diocese_name }}</dd></div>
+    </dl>
+    <p class="personal-account-home__notice">This Personal Account shows the membership identity linked to your own verified PersonIdentity. Office permissions use separate Office Accounts.</p>
+</section>
+{% endblock %}

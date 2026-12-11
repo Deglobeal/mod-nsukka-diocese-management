@@ -28,6 +28,7 @@ urlpatterns = [
     path("events/", include("apps.chairman.public_urls")),
     path("organizations/", include("apps.organizations.urls")),
     path("accounts/", include("apps.accounts.urls")),
+    path("independent-accounts/", include("apps.account_system.urls")),
     path("chairman/", include("apps.chairman.urls")),
     path("attendance/", include("apps.attendance.urls")),
     path("medical/", include("apps.medical.urls")),

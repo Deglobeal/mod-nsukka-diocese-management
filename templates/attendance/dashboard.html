@@ -1,15 +1,15 @@
-{% extends "base.html" %}
+{% extends dashboard_template|default:"layouts/base_office_dashboard.html" %}
 {% load static %}
 {% block title %}Attendance Management | M.O.D. Nsukka Diocese{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}?v=responsive98-1">{% endblock %}
-{% block content %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/pages/attendance.css' %}?v=20261210-shared-shell-spacing-1">{% endblock %}
+{% block dashboard_content %}
 <section class="attendance-shell">
-    <header class="attendance-heading">
+    <header class="attendance-heading mod-subpage-header">
         <div><p class="attendance-eyebrow">M.O.D. NSUKKA DIOCESE</p><h1>Attendance Management</h1><p>Manage meetings, ceremonies, training and camping within your assigned organizational scope.</p></div>
         <div class="attendance-actions"><a class="attendance-button" href="{% url 'attendance:event-create' %}">Create Attendance Record</a><a class="attendance-button attendance-button-secondary" href="{% url 'attendance:event-type-create' %}">Add custom event type</a></div>
     </header>
     <nav class="attendance-links"><a href="{% url 'attendance:member-history' %}">My attendance history</a></nav>
-    {% if messages %}<ul class="attendance-messages">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}
+
     <form method="get" class="attendance-filters">
         <label>Search <input name="q" value="{{ filters.q }}" placeholder="Event name"></label>
         <label>Type <select name="type"><option value="">All types</option>{% for type in event_types %}<option value="{{ type.slug }}" {% if filters.type == type.slug %}selected{% endif %}>{{ type.name }}</option>{% endfor %}</select></label>
