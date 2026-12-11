@@ -1,7 +1,12 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from apps.identity_cards.models import MembershipCard, MembershipIdentity
+from apps.identity_cards.models import (
+    MembershipCard,
+    MembershipIdentity,
+    OfficeAppointment,
+    ReservedOffice,
+)
 from apps.members.models import Member, MemberProfile
 from apps.notifications.services.sponsor_lookup import (
     SponsorContactUnavailableError,
@@ -71,6 +76,98 @@ class SponsorLookupTests(TestCase):
 
         self.assertEqual(result.member, self.member)
         self.assertEqual(result.recipient_phone, "+2348012345678")
+
+    def test_resolves_reserved_commander_id_to_current_office_holder(self):
+        commander = Member.objects.create(
+            first_name="Grace",
+            last_name="Commander",
+            parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        MemberProfile.objects.create(
+            member=commander,
+            phone_number="08087654321",
+            email="commander@example.test",
+        )
+        office = ReservedOffice.objects.get(
+            diocese=self.parish.deanery.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=office,
+            member=commander,
+        )
+
+        result = find_active_sponsor("MODCOMMANDER/036/000001")
+
+        self.assertEqual(result.member, commander)
+        self.assertEqual(
+            result.official_membership_id,
+            "MODCOMMANDER/036/000001",
+        )
+        self.assertEqual(result.office_title, "Diocesan Commander")
+        self.assertEqual(result.recipient_phone, "+2348087654321")
+
+    def test_reserved_commander_card_must_belong_to_current_office_holder(self):
+        commander = Member.objects.create(
+            first_name="Grace",
+            last_name="Commander",
+            parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        MemberProfile.objects.create(
+            member=commander,
+            phone_number="08087654321",
+        )
+        office = ReservedOffice.objects.get(
+            diocese=self.parish.deanery.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=office,
+            member=commander,
+        )
+        MembershipCard.objects.create(
+            member=self.member,
+            official_membership_id="MODCOMMANDER/036/000001",
+            uniform_id="CF000003",
+            issued_by=self.issuer,
+        )
+
+        with self.assertRaises(SponsorIdentityConflictError):
+            find_active_sponsor("MODCOMMANDER/036/000001")
+
+    def test_reserved_commander_id_cannot_be_reused_as_permanent_identity(self):
+        commander = Member.objects.create(
+            first_name="Grace",
+            last_name="Commander",
+            parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        MemberProfile.objects.create(
+            member=commander,
+            phone_number="08087654321",
+        )
+        office = ReservedOffice.objects.get(
+            diocese=self.parish.deanery.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=office,
+            member=commander,
+        )
+        MembershipIdentity.objects.create(
+            member=commander,
+            official_membership_id="MODCOMMANDER/036/000001",
+            uniform_id="CMD00001",
+        )
+
+        with self.assertRaises(SponsorIdentityConflictError):
+            find_active_sponsor("MODCOMMANDER/036/000001")
+
+    def test_reserved_commander_without_current_holder_is_not_a_valid_sponsor(self):
+        with self.assertRaises(SponsorNotActiveError):
+            find_active_sponsor("MODCOMMANDER/036/000001")
 
     def test_accepts_matching_identity_and_card_records(self):
         MembershipIdentity.objects.create(

@@ -38,6 +38,14 @@ test("front camera preview mirrors visually while capture stays sourced from vid
     assert.match(cameraScript, /mirrorRectHorizontally/);
 });
 
+test("liveness and eyeglasses checks use short, direct instructions", () => {
+    assert.match(cameraScript, /Look at the camera and blink once\./);
+    assert.match(cameraScript, /Liveness and eyeglasses checks passed\. Photo capture starts in 5 seconds\./);
+    assert.match(cameraScript, /Please remove your eyeglasses before taking the photo\./);
+    assert.match(cameraScript, /faces\.length === 1 &&\s*timestamp - lastGlassesCheckAt/);
+    assert.match(cameraTemplate, /blink once when prompted/i);
+});
+
 test("closing the camera and retaking cancel the pending auto-capture countdown", () => {
     const stopCameraStart = cameraScript.indexOf("function stopCamera()");
     const clearPhotoStart = cameraScript.indexOf("function clearCapturedPhoto()");

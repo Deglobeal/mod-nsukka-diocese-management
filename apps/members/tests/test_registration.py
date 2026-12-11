@@ -14,7 +14,12 @@ from PIL import Image
 from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
-from apps.identity_cards.models import MembershipIdentity, ParishChaplainAppointment
+from apps.identity_cards.models import (
+    MembershipIdentity,
+    OfficeAppointment,
+    ParishChaplainAppointment,
+    ReservedOffice,
+)
 from apps.members.forms.registration_form import (
     NIGERIA_LGAS,
     MembershipRegistrationForm,
@@ -496,6 +501,37 @@ class MembershipRegistrationTests(TestCase):
         self.assertEqual(response.json()["name"], "John Sponsor")
         self.assertEqual(response.json()["registered_phone"], "+234******5678")
         self.assertTrue(response.json()["confirmation"])
+
+    def test_sponsor_lookup_identifies_reserved_commander_office(self):
+        commander = Member.objects.create(
+            first_name="Grace",
+            last_name="Commander",
+            parish=self.parish,
+            status=Member.Status.ACTIVE,
+        )
+        MemberProfile.objects.create(
+            member=commander,
+            phone_number="08087654321",
+        )
+        office = ReservedOffice.objects.get(
+            diocese=self.diocese,
+            office_type=ReservedOffice.OfficeType.DIOCESAN_COMMANDER,
+        )
+        OfficeAppointment.objects.create(
+            reserved_office=office,
+            member=commander,
+        )
+
+        response = self.client.post(
+            reverse("members:sponsor_verify"),
+            {"sponsor_membership_id": "MODCOMMANDER/036/000001"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["kind"], "ordinary_sponsor")
+        self.assertEqual(response.json()["name"], "Grace Commander")
+        self.assertEqual(response.json()["office_title"], "Diocesan Commander")
+        self.assertEqual(response.json()["registered_phone"], "+234******4321")
 
     def test_first_member_id_uses_same_verification_endpoint(self):
         self.remove_fixture_sponsor()

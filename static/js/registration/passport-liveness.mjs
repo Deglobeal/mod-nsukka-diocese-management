@@ -1,15 +1,10 @@
 const OPEN_EAR = 0.24;
 const CLOSED_EAR = 0.19;
-const REQUIRED_STABLE_FRAMES = 3;
 export const FORWARD_YAW_TOLERANCE = 0.035;
 
 export function isForwardFacing(yaw, baselineYaw) {
     return Number.isFinite(yaw) && Number.isFinite(baselineYaw) &&
         Math.abs(yaw - baselineYaw) <= FORWARD_YAW_TOLERANCE;
-}
-
-export function createChallengeSequence() {
-    return ["blink"];
 }
 
 export function eyeAspectRatio(landmarks, points) {
@@ -53,102 +48,55 @@ export function getFaceMeasurements(landmarks) {
 }
 
 export class LivenessSession {
-    constructor({ timeoutMs = 30000 } = {}) {
-        this.sequence = createChallengeSequence();
-        this.index = 0;
+    constructor({ timeoutMs = 30000, minimumBlinkMs = 80 } = {}) {
         this.startedAt = null;
         this.timeoutMs = timeoutMs;
-        this.forwardYaw = null;
-        this.openFrames = 0;
-        this.closedFrames = 0;
+        this.minimumBlinkMs = minimumBlinkMs;
+        this.sawOpenEyes = false;
         this.closedAt = null;
-        this.reopenFrames = 0;
-        this.faceStableFrames = 0;
-        this.lastFaceBox = null;
-        this.state = "position";
+        this.state = "waiting";
     }
 
     get complete() {
         return this.state === "complete";
     }
 
-    get challenge() {
-        return this.sequence[this.index] || null;
-    }
-
-    resetChallengeCounters() {
-        this.openFrames = 0;
-        this.closedFrames = 0;
+    resetBlink() {
+        this.sawOpenEyes = false;
         this.closedAt = null;
-        this.reopenFrames = 0;
     }
 
-    step({ faceCount, positioned, eyeAspect, yaw, faceBox }, now) {
+    step({ faceCount, eyeAspect }, now) {
         if (this.complete) return { state: "complete" };
         if (this.startedAt !== null && now - this.startedAt > this.timeoutMs) {
             this.state = "timeout";
             return { state: this.state };
         }
         if (faceCount !== 1) {
-            this.faceStableFrames = 0;
-            this.lastFaceBox = null;
-            this.resetChallengeCounters();
-            this.forwardYaw = null;
+            this.resetBlink();
             return { state: faceCount > 1 ? "multiple-faces" : "no-face" };
         }
-        if (!positioned || !Number.isFinite(yaw)) {
-            this.faceStableFrames = 0;
-            this.lastFaceBox = null;
-            this.resetChallengeCounters();
-            this.forwardYaw = null;
-            return { state: "position" };
-        }
-
-        if (this.state === "position") {
-            const stable = this.lastFaceBox && faceBox &&
-                Math.abs(faceBox.x - this.lastFaceBox.x) < 0.04 &&
-                Math.abs(faceBox.y - this.lastFaceBox.y) < 0.04 &&
-                Math.abs(faceBox.width - this.lastFaceBox.width) < 0.06 &&
-                Math.abs(faceBox.height - this.lastFaceBox.height) < 0.06;
-            this.lastFaceBox = faceBox;
-            this.faceStableFrames = stable ? this.faceStableFrames + 1 : 0;
-            if (this.faceStableFrames < REQUIRED_STABLE_FRAMES) {
-                return { state: "position" };
-            }
-        }
-
-        if (this.state === "position") {
+        if (this.state === "waiting") {
             this.state = "challenge";
-            // Allow applicants to find the frame before the challenge timer starts.
             this.startedAt = now;
-            this.forwardYaw = yaw;
-            return { state: "challenge", challenge: this.challenge, step: this.index + 1, total: this.sequence.length };
+            return { state: "challenge", challenge: "blink" };
         }
-        if (this.forwardYaw === null) this.forwardYaw = yaw;
 
-        if (this.challenge === "blink") {
-            if (eyeAspect !== null && eyeAspect >= OPEN_EAR) this.openFrames += 1;
-            if (this.openFrames >= REQUIRED_STABLE_FRAMES && eyeAspect !== null && eyeAspect <= CLOSED_EAR) {
-                this.closedFrames += 1;
+        if (Number.isFinite(eyeAspect)) {
+            if (!this.sawOpenEyes && eyeAspect >= OPEN_EAR) {
+                this.sawOpenEyes = true;
+            } else if (this.sawOpenEyes && this.closedAt === null && eyeAspect <= CLOSED_EAR) {
                 this.closedAt = now;
             }
-            if (this.closedFrames >= 1 && eyeAspect !== null && eyeAspect >= OPEN_EAR && now - this.closedAt >= 80) {
-                this.reopenFrames += 1;
+            if (
+                this.closedAt !== null && eyeAspect >= OPEN_EAR &&
+                now - this.closedAt >= this.minimumBlinkMs
+            ) {
+                this.state = "complete";
             }
-            if (this.reopenFrames >= REQUIRED_STABLE_FRAMES) this.advance();
         }
         return this.complete
             ? { state: "complete" }
-            : { state: "challenge", challenge: this.challenge, step: this.index + 1, total: this.sequence.length };
-    }
-
-    advance() {
-        this.index += 1;
-        if (this.index >= this.sequence.length) {
-            this.state = "complete";
-            return;
-        }
-        this.resetChallengeCounters();
-        this.forwardYaw = null;
+            : { state: "challenge", challenge: "blink" };
     }
 }
