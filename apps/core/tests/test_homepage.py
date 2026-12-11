@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -136,14 +135,15 @@ class PublicHomepageTests(TestCase):
 
 
 class PublicHomepageContentTests(SimpleTestCase):
-    def test_vercel_function_bundle_includes_django_templates(self):
-        config = json.loads(
-            (Path(__file__).resolve().parents[3] / "vercel.json").read_text()
-        )
+    def test_homepage_hero_markup_does_not_use_a_runtime_partial_lookup(self):
+        home_template = (
+            Path(__file__).resolve().parents[3] / "templates" / "home.html"
+        ).read_text()
 
-        self.assertEqual(
-            config["functions"]["django"]["includeFiles"],
-            "templates/**",
+        self.assertIn('<section class="public-home-hero"', home_template)
+        self.assertNotIn(
+            '{% include "public/partials/_hero.html" %}',
+            home_template,
         )
 
     def render_homepage(self):

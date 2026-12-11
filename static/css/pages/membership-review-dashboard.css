@@ -722,15 +722,17 @@
         margin: 14mm;
     }
 
-    body:has(.review-dashboard) {
+    .mod-app:has(.review-dashboard) {
         background: var(--color-surface) !important;
         color: var(--color-text) !important;
         font-size: 8.75pt;
     }
 
     .review-dashboard .no-print,
-    body:has(.review-dashboard) nav,
-    body:has(.review-dashboard) footer,
+    .mod-app:has(.review-dashboard) > .mod-app-header,
+    .mod-app:has(.review-dashboard) .mod-sidebar,
+    .mod-app:has(.review-dashboard) .mod-bottom-navigation,
+    .mod-app:has(.review-dashboard) > .mod-app-footer,
     .review-dashboard .review-detail-toolbar {
         display: none !important;
     }

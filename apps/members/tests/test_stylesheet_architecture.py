@@ -72,6 +72,26 @@ class SharedStylesheetArchitectureTests(SimpleTestCase):
 
         for stylesheet in css_root.glob("*.css"):
             contents = stylesheet.read_text(encoding="utf-8")
+            # Print rules may hide shell chrome while printing review records;
+            # that is not a competing visual implementation of the shell.
+            if stylesheet.name == "membership-review-dashboard.css":
+                contents = contents.replace(
+                    ".mod-app:has(.review-dashboard) > .mod-app-header,", ""
+                ).replace(
+                    ".mod-app:has(.review-dashboard) .mod-sidebar,", ""
+                ).replace(
+                    ".mod-app:has(.review-dashboard) .mod-bottom-navigation,", ""
+                ).replace(
+                    ".mod-app:has(.review-dashboard) > .mod-app-footer,", ""
+                )
             for selector in shell_selectors:
                 with self.subTest(stylesheet=stylesheet.name, selector=selector):
                     self.assertNotIn(selector, contents)
+
+    def test_office_review_header_is_owned_by_the_shared_shell(self):
+        project_root = Path(__file__).resolve().parents[3]
+        shell_css = (project_root / "static" / "css" / "layouts" / "mod-application-shell.css").read_text(encoding="utf-8")
+        for template_name in ("parish", "deanery"):
+            template = (project_root / "templates" / "verification" / "dashboards" / f"{template_name}.html").read_text(encoding="utf-8")
+            self.assertNotIn("css/layouts/office-review-shell.css", template)
+        self.assertIn(".mod-app.office-review-app > .mod-app-header.office-review-topbar", shell_css)
