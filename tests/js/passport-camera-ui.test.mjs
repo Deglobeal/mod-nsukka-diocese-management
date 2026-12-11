@@ -38,6 +38,21 @@ test("front camera preview mirrors visually while capture stays sourced from vid
     assert.match(cameraScript, /mirrorRectHorizontally/);
 });
 
+test("closing the camera and retaking cancel the pending auto-capture countdown", () => {
+    const stopCameraStart = cameraScript.indexOf("function stopCamera()");
+    const clearPhotoStart = cameraScript.indexOf("function clearCapturedPhoto()");
+    const faceScanStart = cameraScript.indexOf("function stopFaceScan()");
+    const startFaceScanStart = cameraScript.indexOf("async function beginFaceScan()");
+    const stopCameraSource = cameraScript.slice(stopCameraStart, clearPhotoStart);
+    const clearPhotoSource = cameraScript.slice(clearPhotoStart, startFaceScanStart);
+    const faceScanSource = cameraScript.slice(faceScanStart, startFaceScanStart);
+
+    assert.match(stopCameraSource, /clearAutoCaptureTimer\(\)/);
+    assert.match(clearPhotoSource, /clearAutoCaptureTimer\(\)/);
+    assert.match(faceScanSource, /clearAutoCaptureTimer\(\)/);
+    assert.match(cameraScript, /retakePhotoButton\.addEventListener\("click"[\s\S]*?clearCapturedPhoto\(\)/);
+});
+
 test("mobile preview fills more of the viewport and shares cover framing with capture", () => {
     assert.match(registrationStyles, /width:\s*min\(100%,\s*52dvh,\s*440px\)/);
     assert.match(registrationStyles, /registration-passport-square video,[\s\S]*?object-fit:\s*cover/);

@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
     AutoCaptureCountdown,
     CAPTURE_STABILITY_MS,
+    canInitializeAutoCapture,
+    initializeAutoCaptureCountdown,
+    isGlassesDetected,
     isCaptureEligible
 } from "../../static/js/registration/passport-capture.mjs";
 
@@ -12,6 +15,7 @@ const eligible = {
     livenessPassed: true,
     facingForward: true,
     glassesCheckPassed: true,
+    glassesDetected: false,
     lightingAdequate: true,
     stableForMs: CAPTURE_STABILITY_MS,
     captureInProgress: false
@@ -30,44 +34,87 @@ test("capture is ineligible until every check passes", () => {
     assert.equal(isCaptureEligible(eligible), true);
 });
 
-test("automatic countdown waits three seconds and fires only once", () => {
-    const countdown = new AutoCaptureCountdown(3000);
-    assert.deepEqual(countdown.update(true, true, 1000), { state: "countdown", seconds: 3 });
-    assert.deepEqual(countdown.update(true, true, 2000), { state: "countdown", seconds: 2 });
-    assert.deepEqual(countdown.update(true, true, 3000), { state: "countdown", seconds: 1 });
-    assert.deepEqual(countdown.update(true, true, 4000), { state: "capture", seconds: 0 });
-    assert.deepEqual(countdown.update(true, true, 5000), { state: "fired" });
+test("eyeglasses detector recognizes glasses only when a face is visible", () => {
+    assert.equal(isGlassesDetected({ faceDetected: true, glasses: true }), true);
+    assert.equal(isGlassesDetected({ faceDetected: true, glasses: false }), false);
+    assert.equal(isGlassesDetected({ faceDetected: false, glasses: true }), false);
 });
 
-test("countdown cancels and resets when eligibility is lost or automatic mode is disabled", () => {
-    const countdown = new AutoCaptureCountdown(3000);
-    countdown.update(true, true, 0);
-    assert.deepEqual(countdown.update(false, true, 1000), { state: "waiting" });
-    assert.deepEqual(countdown.update(true, true, 1100), { state: "countdown", seconds: 3 });
-    assert.deepEqual(countdown.update(true, false, 1200), { state: "manual" });
-    assert.deepEqual(countdown.update(true, true, 1300), { state: "countdown", seconds: 3 });
+test("detected glasses continue to fail the photo eligibility validation", () => {
+    assert.equal(isCaptureEligible({ ...eligible, glassesDetected: true }), false);
+    assert.equal(isCaptureEligible({ ...eligible, glassesCheckPassed: false }), false);
 });
 
-test("countdown restarts after missing face, multiple faces, movement or dark lighting", () => {
-    const invalidFrames = [
-        { faceCount: 0 },
-        { faceCount: 2 },
-        { positioned: false },
-        { facingForward: false },
-        { lightingAdequate: false },
-        { stableForMs: 200 }
-    ];
-    let now = 0;
-    for (const invalid of invalidFrames) {
-        const countdown = new AutoCaptureCountdown(3000);
-        assert.equal(countdown.update(isCaptureEligible(eligible), true, now).state, "countdown");
-        assert.equal(countdown.update(isCaptureEligible({ ...eligible, ...invalid }), true, now + 1000).state, "waiting");
-        assert.equal(countdown.update(isCaptureEligible(eligible), true, now + 1100).seconds, 3);
-        now += 2000;
-    }
+test("capture becomes eligible after glasses are removed", () => {
+    assert.equal(isCaptureEligible({ ...eligible, glassesDetected: false }), true);
 });
 
-test("manual capture uses the same eligibility gate as automatic capture", () => {
+test("liveness failure prevents automatic countdown initialization", () => {
+    const countdown = new AutoCaptureCountdown();
+    assert.equal(initializeAutoCaptureCountdown(countdown, {
+        livenessPassed: false,
+        glassesCheckPassed: true,
+        glassesDetected: false
+    }, 0), false);
+    assert.deepEqual(countdown.update(0), { state: "idle" });
+});
+
+test("eyeglasses failure prevents automatic countdown initialization", () => {
+    const countdown = new AutoCaptureCountdown();
+    assert.equal(canInitializeAutoCapture({
+        livenessPassed: true,
+        glassesCheckPassed: false,
+        glassesDetected: false
+    }), false);
+    assert.equal(initializeAutoCaptureCountdown(countdown, {
+        livenessPassed: true,
+        glassesCheckPassed: true,
+        glassesDetected: true
+    }, 0), false);
+    assert.deepEqual(countdown.update(0), { state: "idle" });
+});
+
+test("passing liveness and eyeglasses checks starts one five-second countdown", () => {
+    const countdown = new AutoCaptureCountdown();
+    const checks = {
+        livenessPassed: true,
+        glassesCheckPassed: true,
+        glassesDetected: false
+    };
+    assert.equal(initializeAutoCaptureCountdown(countdown, checks, 0), true);
+    assert.equal(initializeAutoCaptureCountdown(countdown, checks, 1000), false);
+    assert.deepEqual(countdown.update(0), { state: "countdown", seconds: 5 });
+    assert.deepEqual(countdown.update(1000), { state: "countdown", seconds: 4 });
+    assert.deepEqual(countdown.update(2000), { state: "countdown", seconds: 3 });
+    assert.deepEqual(countdown.update(3000), { state: "countdown", seconds: 2 });
+    assert.deepEqual(countdown.update(4000), { state: "countdown", seconds: 1 });
+    assert.deepEqual(countdown.update(5000), { state: "capture", seconds: 0 });
+    assert.deepEqual(countdown.update(6000), { state: "fired" });
+});
+
+test("positioning validation does not interrupt an initialized auto-capture countdown", () => {
+    const countdown = new AutoCaptureCountdown();
+    initializeAutoCaptureCountdown(countdown, {
+        livenessPassed: true,
+        glassesCheckPassed: true,
+        glassesDetected: false
+    }, 0);
+    assert.equal(isCaptureEligible({ ...eligible, positioned: false }), false);
+    assert.deepEqual(countdown.update(4999), { state: "countdown", seconds: 1 });
+    assert.deepEqual(countdown.update(5000), { state: "capture", seconds: 0 });
+});
+
+test("camera close or retake clears the countdown", () => {
+    const countdown = new AutoCaptureCountdown();
+    countdown.start(0);
+    assert.deepEqual(countdown.update(1000), { state: "countdown", seconds: 4 });
+    countdown.cancel();
+    assert.deepEqual(countdown.update(2000), { state: "idle" });
+    countdown.start(3000);
+    assert.deepEqual(countdown.update(3000), { state: "countdown", seconds: 5 });
+});
+
+test("camera validation still requires stable framing and no capture in progress", () => {
     const checks = { ...eligible, stableForMs: CAPTURE_STABILITY_MS - 10 };
     assert.equal(isCaptureEligible(checks), false);
     checks.stableForMs = CAPTURE_STABILITY_MS;
