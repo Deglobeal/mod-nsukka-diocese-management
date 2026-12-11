@@ -251,6 +251,81 @@
     .mod-bottom-navigation a[aria-current="page"] { background: var(--mod-shell-green-active); color: var(--mod-shell-gold); }
 }
 
+/* Office review uses the shared shell with a compact office header variant. */
+.mod-app.office-review-app > .mod-app-header.office-review-topbar {
+    min-height: 76px;
+    gap: 18px;
+    padding: 10px clamp(18px, 2.2vw, 32px);
+    border-bottom: 1px solid rgb(255 255 255 / 10%);
+    background: var(--mod-shell-green);
+    background-image: none;
+    box-shadow: 0 3px 12px rgb(3 24 16 / 12%);
+    color: var(--color-on-primary);
+}
+
+.office-review-topbar__brand-area {
+    flex: 0 0 44px;
+    gap: 0;
+}
+
+.office-review-topbar .office-review-menu-toggle {
+    display: inline-flex;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 10px;
+    background: rgb(255 255 255 / 5%);
+    color: var(--color-on-primary);
+}
+
+.office-review-topbar .office-review-menu-toggle:hover {
+    border-color: rgb(232 211 154 / 65%);
+    background: rgb(255 255 255 / 11%);
+}
+
+.mod-app.office-review-app > .mod-app-header .mod-app-header__actions {
+    flex: 0 1 auto;
+    gap: 12px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.office-review-topbar .mod-user-menu > summary {
+    min-height: 48px;
+    padding: 4px 8px 4px 5px;
+    border: 1px solid rgb(255 255 255 / 19%);
+    border-radius: 12px;
+    color: var(--color-on-primary);
+}
+
+.office-review-topbar .mod-user-menu > summary:hover,
+.office-review-topbar .mod-user-menu[open] > summary {
+    border-color: rgb(232 211 154 / 55%);
+    background: rgb(255 255 255 / 8%);
+}
+
+.office-review-topbar .mod-user-menu__avatar {
+    border-color: var(--mod-shell-gold);
+    background: var(--color-surface);
+    color: var(--color-brand-900);
+}
+
+.office-review-topbar .mod-user-menu small {
+    color: var(--color-gold-300);
+}
+
+@media (max-width: 760px) {
+    .mod-app.office-review-app > .mod-app-header.office-review-topbar {
+        min-height: 60px;
+        padding: 8px 14px;
+    }
+
+    .mod-app.office-review-app > .mod-app-header .mod-app-header__actions {
+        margin-left: auto;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .mod-announcement-ticker__viewport { overflow-x: auto; }
     .mod-announcement-ticker__track { animation: none; transform: none; will-change: auto; }
