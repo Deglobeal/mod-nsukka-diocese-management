@@ -1,4 +1,5 @@
 from apps.core.views.favicon_view import favicon_view
+from apps.core.views.database_readiness_view import database_readiness
 from django.contrib import admin
 from django.urls import include, path
 from apps.core.views.home_view import HomeView
@@ -12,6 +13,7 @@ from apps.chairman.views.diocesan_event_cron_view import (
 admin.site.index_template = "admin/index_with_first_member_registration.html"
 
 urlpatterns = [
+    path("health/ready/", database_readiness, name="database-readiness"),
     path("favicon.ico", favicon_view, name="favicon"),
     path("admin/first-member-registration-ids/", first_member_registration_ids, name="first_member_registration_ids"),
     path("admin/first-diocesan-chairman-appointment/", first_diocesan_chairman_appointment, name="first_diocesan_chairman_appointment"),
