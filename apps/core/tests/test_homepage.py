@@ -142,7 +142,7 @@ class PublicHomepageContentTests(SimpleTestCase):
         )
 
         self.assertEqual(
-            config["functions"]["config/wsgi.py"]["includeFiles"],
+            config["functions"]["django"]["includeFiles"],
             "templates/**",
         )
 
