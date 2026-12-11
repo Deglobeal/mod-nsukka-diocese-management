@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.identity_cards.models import MembershipCard, MembershipIdentity
-from apps.members.models import Member
+from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
 
@@ -28,6 +28,10 @@ class MemberPortalLookupTests(TestCase):
             username="portal-test-issuer",
             password="test-password",
         )
+        cls.portal_user = User.objects.create_user(
+            username="portal-test-member",
+            password="test-password",
+        )
 
         cls.member = Member.objects.create(
             first_name="Ada",
@@ -46,6 +50,11 @@ class MemberPortalLookupTests(TestCase):
             member=cls.member,
             official_membership_id=cls.card.official_membership_id,
             uniform_id=cls.card.uniform_id,
+        )
+        MemberAccount.objects.create(
+            user=cls.portal_user,
+            member=cls.member,
+            linked_by=cls.issuer,
         )
 
         cls.other_member = Member.objects.create(
@@ -83,7 +92,7 @@ class MemberPortalLookupTests(TestCase):
         )
 
     def setUp(self):
-        self.url = reverse("members:portal")
+        self.url = reverse("members:identity_lookup")
 
     def test_portal_opens_without_login(self):
         response = self.client.get(self.url)
@@ -176,3 +185,110 @@ class MemberPortalLookupTests(TestCase):
         self.assertNotContains(response, "Emergency phone")
         self.assertNotContains(response, "Residential address")
         self.assertNotContains(response, "Medical information")
+
+    def test_authenticated_member_dashboard_requires_login(self):
+        response = self.client.get(reverse("members:portal"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("accounts:login"), response["Location"])
+
+    def test_linked_member_sees_own_dashboard_without_a_qr_code(self):
+        self.client.force_login(self.portal_user)
+
+        response = self.client.get(reverse("members:portal"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.member.full_name)
+        self.assertContains(response, self.card.official_membership_id)
+        self.assertContains(response, "One Body. One Faith. One Mission.")
+        self.assertContains(response, "Upcoming Activities &amp; Events")
+        self.assertNotContains(response, "qr-code")
+
+    def test_unlinked_account_cannot_use_member_portal(self):
+        self.client.force_login(self.issuer)
+
+        response = self.client.get(reverse("members:portal"))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertNotContains(
+            response,
+            self.member.full_name,
+            status_code=403,
+        )
+
+
+    def test_all_registered_portal_sections_load_for_linked_member(self):
+        sections = (
+            "dashboard",
+            "events",
+            "profile",
+            "identity",
+            "card",
+            "verification",
+            "organization",
+            "corrections",
+            "registrations",
+            "dues",
+            "payment",
+            "payment-history",
+            "receipts",
+            "notifications",
+            "announcements",
+            "support",
+            "account",
+        )
+        self.client.force_login(self.portal_user)
+
+        for section in sections:
+            with self.subTest(section=section):
+                response = self.client.get(
+                    reverse("members:section", kwargs={"section": section})
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.context["active_section"],
+                    section,
+                )
+
+    def test_unavailable_sections_show_clear_notices(self):
+        unavailable_sections = {
+            "corrections": (
+                "Member correction requests are not available in the portal yet",
+            ),
+            "dues": (
+                "Finance services are not connected to this portal",
+            ),
+            "payment": (
+                "Finance services are not connected to this portal",
+            ),
+            "payment-history": (
+                "Finance services are not connected to this portal",
+            ),
+            "receipts": (
+                "Finance services are not connected to this portal",
+            ),
+            "support": (
+                "The platform does not currently have a member support ticket service.",
+            ),
+        }
+        self.client.force_login(self.portal_user)
+
+        for section, expected_messages in unavailable_sections.items():
+            with self.subTest(section=section):
+                response = self.client.get(
+                    reverse("members:section", kwargs={"section": section})
+                )
+
+                self.assertEqual(response.status_code, 200)
+                for message in expected_messages:
+                    self.assertContains(response, message)
+
+    def test_unknown_portal_section_returns_404(self):
+        self.client.force_login(self.portal_user)
+
+        response = self.client.get(
+            reverse("members:section", kwargs={"section": "not-a-real-section"})
+        )
+
+        self.assertEqual(response.status_code, 404)

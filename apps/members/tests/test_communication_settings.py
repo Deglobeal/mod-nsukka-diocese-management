@@ -215,5 +215,7 @@ class MemberCommunicationSettingsTests(TestCase):
         self.assertFalse(response.context["whatsapp_enabled"])
 
     def test_portal_links_to_settings_through_login(self):
+        self.client.force_login(self.user)
         response = self.client.get(reverse("members:portal"))
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.url)

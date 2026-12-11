@@ -47,6 +47,32 @@ NEXT_STAGE = {
 }
 
 
+def _provision_approved_member_account(*, application, actor):
+    """Create an inactive member login and queue its eligible setup invitation."""
+    from apps.members.services.member_account_activation import (
+        provision_member_account,
+    )
+    from apps.notifications.services.email_notifications import (
+        queue_member_account_setup_email,
+    )
+
+    result = provision_member_account(application=application, actor=actor)
+    setup = result.setup
+
+    if (
+        setup is None
+        or result.attention_required
+        or setup.attention_required_at is not None
+        or not setup.is_pending
+        or setup.notification_sent_at is not None
+        or setup.is_expired
+    ):
+        return result
+
+    queue_member_account_setup_email(setup=setup)
+    return result
+
+
 def _record_review_audit_event(
     *, application, reviewer, review_level, decision,
     member_profile_action="",
@@ -475,6 +501,10 @@ def record_membership_review(
             application=application,
             approved=True,
         )
+        _provision_approved_member_account(
+            application=application,
+            actor=reviewer,
+        )
         return review
 
     application.save(update_fields=["stage", "updated_at"])
@@ -694,6 +724,10 @@ def record_first_member_bootstrap_review(
         review_level=MembershipReview.ReviewLevel.FIRST_MEMBER_BOOTSTRAP,
         decision=decision,
         member_profile_action=review.member_profile_action,
+    )
+    _provision_approved_member_account(
+        application=application,
+        actor=reviewer,
     )
     queue_verification_email(
         application=application,
@@ -1027,6 +1061,11 @@ def record_superuser_application_decision(
     )
     if decision == MembershipApplicationAdminDecision.Decision.APPROVED and member:
         notify_approved_member(application=application, event=admin_event)
+        if not is_bootstrap:
+            _provision_approved_member_account(
+                application=application,
+                actor=administrator,
+            )
     if correction_review:
         admin_decision.correction_review = correction_review
         admin_decision.correction_token = getattr(correction_review, "correction_token", None)

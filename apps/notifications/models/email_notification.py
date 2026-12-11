@@ -19,6 +19,7 @@ class EmailNotification(models.Model):
             "Parish Commander appointment",
         )
         ACCOUNT_SECURITY = "account_security", "Account security"
+        MEMBER_ACCOUNT_SETUP = "member_account_setup", "Member account setup"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
@@ -60,6 +61,10 @@ class EmailNotification(models.Model):
         "accounts.AccountSecurityToken", on_delete=models.PROTECT,
         related_name="email_notifications", null=True, blank=True,
     )
+    member_account_setup = models.ForeignKey(
+        "members.MemberAccountSetup", on_delete=models.PROTECT,
+        related_name="email_notifications", null=True, blank=True,
+    )
     kind = models.CharField(max_length=40, choices=Kind.choices)
     recipient_email = models.EmailField(blank=True, default="")
     subject = models.CharField(max_length=200)
@@ -93,6 +98,11 @@ class EmailNotification(models.Model):
                 fields=("parish_chairman_assignment",),
                 condition=models.Q(parish_chairman_assignment__isnull=False),
                 name="uniq_parish_chairman_assignment_email",
+            ),
+            models.UniqueConstraint(
+                fields=("member_account_setup",),
+                condition=models.Q(member_account_setup__isnull=False),
+                name="uniq_member_account_setup_email",
             ),
         ]
 

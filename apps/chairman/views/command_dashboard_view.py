@@ -41,6 +41,9 @@ from apps.chairman.selectors.command_dashboard import (
 )
 from apps.chairman.navigation import chairman_navigation_context
 from apps.verification.models import MembershipApplication, MembershipReview
+from apps.verification.selectors.membership_review_queue import (
+    get_diocese_applications_in_review,
+)
 from apps.identity_cards.models import ParishChaplainAppointment
 from apps.identity_cards.services.parish_chaplain import appoint_parish_chaplain
 from apps.identity_cards.services.chairman_activation import (
@@ -351,6 +354,9 @@ def command_dashboard(request):
         .prefetch_related("reviews")
         .order_by("-submitted_at")
     )
+    applications_in_review = get_diocese_applications_in_review(
+        diocese_ids=diocese_ids,
+    )
     return _render_chairman_page(
         request,
         diocese_ids=diocese_ids,
@@ -361,6 +367,8 @@ def command_dashboard(request):
             "show_organization_creation_actions": True,
             "applications": applications,
             "pending_count": applications.count(),
+            "applications_in_review": applications_in_review,
+            "applications_in_review_count": applications_in_review.count(),
             "chairman_transition": transition,
             "chairman_transition_tasks": (
                 transition.transition_tasks.all() if transition else ()

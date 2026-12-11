@@ -128,6 +128,28 @@ def parish_chairman_setup_token(setup):
     ).hexdigest()
 
 
+def _approved_member_account_setup(*, account):
+    """Return the current valid setup invitation for this approved member."""
+    from apps.members.models import MemberAccountSetup
+
+    return (
+        MemberAccountSetup.objects.filter(
+            member_account=account,
+            application__member=account.member,
+            application__stage=MembershipApplication.Stage.APPROVED,
+            accepted_at__isnull=True,
+            revoked_at__isnull=True,
+            attention_required_at__isnull=True,
+        )
+        .filter(
+            Q(expires_at__isnull=True)
+            | Q(expires_at__gt=timezone.now())
+        )
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+
+
 def parish_chairman_appointment_email_context(*, assignment, expires_at):
     if not assignment.is_active:
         raise ValidationError("The Parish Commander appointment is no longer active.")
@@ -143,11 +165,20 @@ def parish_chairman_appointment_email_context(*, assignment, expires_at):
         "account_setup_required": not (
             assignment.user.is_active and account.is_active
         ),
+        "member_account_setup_pending": False,
         "expires_at": timezone.localtime(expires_at).strftime(
             "%d %B %Y at %H:%M %Z"
         ) if expires_at else "",
     }
     if not context["account_setup_required"]:
+        return context
+
+    member_setup = _approved_member_account_setup(account=account)
+    if member_setup is not None:
+        # The ordinary member invitation is separate. Never create or expose
+        # a second Parish Commander activation link here.
+        context["member_account_setup_pending"] = True
+        context["expires_at"] = ""
         return context
 
     try:
@@ -255,6 +286,7 @@ def appoint_parish_chairman(
         .first()
     )
     created_account = account is None
+    member_setup = None
     if account is None:
         user, account = _new_login(member=member, actor=actor)
     else:
@@ -268,11 +300,12 @@ def appoint_parish_chairman(
                 "The member already has an inactive login account. Ask an administrator to review it."
             )
         if not account.is_active:
+            member_setup = _approved_member_account_setup(account=account)
             pending_setup = ParishChairmanAccountSetup.objects.select_for_update().filter(
                 user=user,
                 accepted_at__isnull=True,
             ).first()
-            if not pending_setup or user.is_active:
+            if (not member_setup and not pending_setup) or user.is_active:
                 raise ValidationError(
                     "The member already has an inactive login account. Ask an administrator to review it."
                 )
@@ -317,7 +350,7 @@ def appoint_parish_chairman(
         assigned_by=actor,
     )
 
-    if not account.is_active:
+    if not account.is_active and member_setup is None:
         _issue_setup(user=user, assignment=assignment)
     from apps.notifications.services.email_notifications import (
         queue_parish_chairman_appointment_email,

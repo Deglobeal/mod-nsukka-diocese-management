@@ -101,7 +101,7 @@
     </section>
 
     <footer class="communication-settings-footer">
-        <a href="{% url 'members:portal' %}">Return to public membership portal</a>
+        <a href="{% url 'members:portal' %}">Return to member dashboard</a>
         <form method="post" action="{% url 'accounts:logout' %}">
             {% csrf_token %}
             <button type="submit">Sign out</button>
