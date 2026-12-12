@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
@@ -20,7 +21,7 @@ from apps.identity_cards.services.membership_card_pdf import (
 from apps.identity_cards.services.official_identity import (
     resolve_card_identity,
 )
-from apps.members.models import Member
+from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese
 from apps.verification.models import MembershipApplication
 
@@ -28,13 +29,20 @@ from apps.verification.models import MembershipApplication
 @login_required
 @require_GET
 def membership_card_preview_pdf(request, card_id):
-    assignment = _get_active_chairman_assignment(request.user)
-    diocese = assignment.diocese
-    scope = Q(member__parish__deanery__diocese=diocese) | Q(
-        member__deanery__diocese=diocese
-    )
-    if diocese.code == "036":
-        scope |= Q(member__parish__isnull=True, member__deanery__isnull=True)
+    try:
+        assignment = _get_active_chairman_assignment(request.user)
+    except PermissionDenied:
+        assignment = None
+
+    member_account_id = None
+    if assignment is None:
+        member_account_id = MemberAccount.objects.filter(
+            user=request.user,
+            is_active=True,
+        ).values_list("member_id", flat=True).first()
+        if member_account_id is None:
+            raise PermissionDenied
+
     card = (
         MembershipCard.objects.select_related(
             "member__parish__deanery__diocese",
@@ -42,11 +50,24 @@ def membership_card_preview_pdf(request, card_id):
             "member__station",
             "member__profile",
         )
-        .filter(Q(pk=card_id) & scope)
+        .filter(pk=card_id)
         .first()
     )
     if card is None:
         return HttpResponse("Membership card not found.", status=404)
+    if assignment is None and card.member_id != member_account_id:
+        return HttpResponse("Membership card not found.", status=404)
+
+    if assignment is not None:
+        diocese = assignment.diocese
+        scope = Q(member__parish__deanery__diocese=diocese) | Q(
+            member__deanery__diocese=diocese
+        )
+        if diocese.code == "036":
+            scope |= Q(member__parish__isnull=True, member__deanery__isnull=True)
+        if not MembershipCard.objects.filter(Q(pk=card.pk) & scope).exists():
+            return HttpResponse("Membership card not found.", status=404)
+
     if not card.is_valid_credential or card.member.status != Member.Status.ACTIVE:
         return HttpResponse("Only an active member with an active card can receive a printable preview.", status=409)
     card_identity = resolve_card_identity(card)
@@ -100,7 +121,9 @@ def membership_card_preview_pdf(request, card_id):
             status=409,
         )
 
-    if card.member.parish_id:
+    if assignment is not None:
+        card_diocese = assignment.diocese
+    elif card.member.parish_id:
         card_diocese = card.member.parish.deanery.diocese
     elif card.member.deanery_id:
         card_diocese = card.member.deanery.diocese

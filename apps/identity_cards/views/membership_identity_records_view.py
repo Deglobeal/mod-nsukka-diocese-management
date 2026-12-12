@@ -2,7 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.shortcuts import render
 
-from apps.identity_cards.models import MembershipIdentity
+from apps.identity_cards.models import MembershipCard, MembershipIdentity
 from apps.audit.models import AuditEvent
 from apps.verification.models import MembershipApplication
 from apps.identity_cards.views.membership_card_dashboard_view import (
@@ -32,7 +32,7 @@ def membership_identity_records(request):
         ).values("member_id")
         identity_scope |= Q(member_id__in=direct_members)
 
-    identities = (
+    identities = list(
         MembershipIdentity.objects.filter(identity_scope)
         .select_related(
             "member",
@@ -42,6 +42,20 @@ def membership_identity_records(request):
         )
         .order_by("official_membership_id")
     )
+    active_cards = (
+        MembershipCard.objects.filter(
+            member_id__in=[identity.member_id for identity in identities],
+            status=MembershipCard.Status.ACTIVE,
+            member__status="active",
+        )
+        .select_related("member")
+        .order_by("-issued_at", "-pk")
+    )
+    active_cards_by_member = {}
+    for card in active_cards:
+        active_cards_by_member.setdefault(card.member_id, card)
+    for identity in identities:
+        identity.active_card = active_cards_by_member.get(identity.member_id)
 
     return render(
         request,
@@ -52,7 +66,7 @@ def membership_identity_records(request):
             ),
             "diocese": diocese,
             "identities": identities,
-            "identity_count": identities.count(),
+            "identity_count": len(identities),
             "identity_history": AuditEvent.objects.filter(
                 diocese=diocese,
                 action__in=(

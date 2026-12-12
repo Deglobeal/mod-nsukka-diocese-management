@@ -509,6 +509,30 @@
 .member-finance-unavailable strong { font-size: .88rem; }
 .member-finance-unavailable p { margin: 6px 0 0; color: var(--color-text-muted); font-size: .76rem; line-height: 1.5; }
 .member-panel-action { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding: 9px 11px; border-radius: 8px; background: var(--member-green); color: #fff; font-size: .76rem; font-weight: 750; text-decoration: none; }
+.member-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+.member-card-actions .member-panel-action { min-width: 0; margin-top: 0; }
+.member-card-actions .member-panel-action:last-child { grid-column: 1 / -1; background: var(--member-green-dark, #123d2e); }
+.member-card-preview-help { margin: 10px 0 0; font-size: .76rem !important; }
+.member-card-history { margin-top: 16px; }
+.member-card-history > h2 { color: var(--member-green); }
+.member-card-history-list { display: grid; gap: 11px; }
+.member-card-history-item { min-width: 0; padding: 14px; border: 1px solid var(--color-border); border-radius: 11px; background: #fff; }
+.member-card-history-item__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 5px; }
+.member-card-history-item__header > div { min-width: 0; }
+.member-card-history-item__header h3 { margin: 0 0 4px; font-size: .86rem; }
+.member-card-history-item__header > div > span { color: var(--color-text-muted); font-size: .72rem; overflow-wrap: anywhere; }
+.member-card-history-status { flex: 0 0 auto; padding: 5px 8px; border-radius: 999px; background: var(--color-surface-muted); color: var(--color-text-muted); font-size: .68rem; font-weight: 750; text-transform: uppercase; }
+.member-card-history-status--active { background: var(--color-success-background); color: var(--color-success-text); }
+.member-card-history-status--suspended, .member-card-history-status--expired, .member-card-history-status--out-of-date { background: var(--color-warning-background); color: var(--color-warning-text); }
+.member-card-history-status--lost, .member-card-history-status--stolen, .member-card-history-status--revoked, .member-card-history-status--superseded, .member-card-history-status--former-office { background: var(--color-danger-background); color: var(--color-danger-text); }
+.member-card-history-item .member-readonly-grid { margin-top: 4px; }
+.member-card-history-events { margin-top: 10px; border-top: 1px solid var(--color-border); }
+.member-card-history-events summary { padding: 10px 0 3px; color: var(--member-green); cursor: pointer; font-size: .75rem; font-weight: 700; }
+.member-card-history-events ol { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 20px; }
+.member-card-history-events li { padding-left: 2px; color: var(--color-text-muted); font-size: .72rem; }
+.member-card-history-events li span { color: var(--color-text); font-weight: 650; }
+.member-card-history-events li time { display: block; margin-top: 2px; }
+.member-card-history-empty { margin-bottom: 0; }
 
 .member-page-heading { margin: 10px 0 18px; }
 .member-page-heading > p { margin: 0 0 5px; color: var(--color-gold-700); font-size: .7rem; font-weight: 800; letter-spacing: .09em; }
@@ -527,6 +551,7 @@
 .member-identity-detail > div > span { color: var(--color-text-muted); font-size: .76rem; }
 .member-detail-panel > h2 { margin: 0 0 13px; font-size: 1rem; }
 .member-detail-panel > p { color: var(--color-text-muted); font-size: .83rem; line-height: 1.55; }
+@media (max-width: 560px) { .member-card-actions { grid-template-columns: minmax(0, 1fr); } .member-card-actions .member-panel-action:last-child { grid-column: auto; } .member-card-history-item__header { align-items: flex-start; flex-direction: column; } }
 .member-unavailable-panel { max-width: 760px; padding: clamp(22px, 4vw, 38px); }
 .member-unavailable-panel > span { color: var(--member-green-bright); font-size: 1.8rem; }
 .member-unavailable-panel h2 { margin: 10px 0 8px; font-size: 1.1rem; }

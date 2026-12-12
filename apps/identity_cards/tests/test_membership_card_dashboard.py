@@ -146,6 +146,50 @@ class MembershipCardDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
+    def test_member_can_view_only_their_own_complete_card_pdf(self):
+        card = MembershipCard.objects.get(member=self.foreign_member)
+        member_application = MembershipApplication.objects.get(member=self.foreign_member)
+        member_application.passport_photo = "private/member-photo.png"
+        member_application.save(update_fields=("passport_photo",))
+        chairman_application = MembershipApplication.objects.create(
+            member=self.chairman_member,
+            stage=MembershipApplication.Stage.APPROVED,
+            final_decision_at=timezone.now(),
+            signature_image="private/chairman-signature.png",
+        )
+        member_user = get_user_model().objects.create_user(
+            username="card-owner", password="test-password"
+        )
+        MemberAccount.objects.create(
+            user=member_user, member=self.foreign_member, linked_by=self.diocese_admin
+        )
+        self.client.force_login(member_user)
+
+        with patch(
+            "apps.identity_cards.views.membership_card_preview_view.render_membership_card_pdf",
+            return_value=b"%PDF-complete-card",
+        ) as renderer:
+            response = self.client.get(
+                reverse("identity_cards_web:card-preview", args=[card.pk])
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertEqual(response.content, b"%PDF-complete-card")
+        self.assertEqual(renderer.call_args.kwargs["application"], member_application)
+        self.assertEqual(renderer.call_args.kwargs["chairman_application"], chairman_application)
+        self.assertEqual(card.status_events.first().actor, member_user)
+
+    def test_unrelated_member_cannot_view_another_members_card_pdf(self):
+        card = MembershipCard.objects.get(member=self.foreign_member)
+        self.client.force_login(self.parish_admin)
+
+        response = self.client.get(
+            reverse("identity_cards_web:card-preview", args=[card.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)
+
     def test_superuser_is_not_a_card_issuer(self):
         superuser = get_user_model().objects.create_superuser(
             username="card-superuser",
