@@ -17,7 +17,10 @@ from django.views.decorators.cache import never_cache
 from apps.attendance.models import AttendanceEvent, AttendanceRecord, AttendanceRegistration
 from apps.chairman.models import DiocesanEvent
 from apps.identity_cards.models import MembershipCard, MembershipIdentity
-from apps.identity_cards.services.official_identity import resolve_active_office_identity
+from apps.identity_cards.services.official_identity import (
+    resolve_active_office_identity,
+    resolve_card_identity,
+)
 from apps.members.models import Member, MemberAccount
 from apps.notifications.models import InAppNotification
 from apps.organizations.models import Diocese
@@ -191,10 +194,26 @@ def _portal_context(request, section):
     member = account.member
     profile = getattr(member, "profile", None)
     identity = MembershipIdentity.objects.filter(member=member).first()
-    active_card = MembershipCard.objects.filter(
-        member=member,
-        status=MembershipCard.Status.ACTIVE,
-    ).order_by("-issued_at", "-pk").first()
+    member_card_history = list(
+        MembershipCard.objects.filter(member=member)
+        .select_related("replaces_card")
+        .prefetch_related("status_events")
+        .order_by("-issued_at", "-pk")
+    )
+    for card in member_card_history:
+        card.identity_resolution = resolve_card_identity(card)
+        card.history_status_label = dict(MembershipCard.Status.choices).get(
+            card.identity_resolution.card_status,
+            card.identity_resolution.card_status.replace("_", " ").title(),
+        )
+    active_card = next(
+        (
+            card
+            for card in member_card_history
+            if card.identity_resolution.card_status == MembershipCard.Status.ACTIVE
+        ),
+        None,
+    )
     approved_application = MembershipApplication.objects.filter(
         member=member,
         stage=MembershipApplication.Stage.APPROVED,
@@ -313,6 +332,7 @@ def _portal_context(request, section):
         "profile": profile,
         "identity_record": identity,
         "active_card": active_card,
+        "member_card_history": member_card_history,
         "approved_application": approved_application,
         "profile_photo_url": profile_photo_url,
         "avatar_initials": (

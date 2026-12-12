@@ -115,7 +115,47 @@ class MembershipCardPdfTests(TestCase):
         self.assertIn("not a national identity card", card_text.lower())
         self.assertNotIn("Confidential allergy details", card_text)
 
-    def test_commander_card_prints_reserved_id_without_permanent_id(self):
+    def test_direct_diocese_member_card_shows_verified_identity_and_scope(self):
+        member = Member.objects.create(
+            first_name="Emeka",
+            last_name="Direct",
+            status=Member.Status.ACTIVE,
+        )
+        official_id = "MOD036/DIR/000002"
+        MembershipIdentity.objects.create(
+            member=member,
+            official_membership_id=official_id,
+            uniform_id="DR234567",
+        )
+        MemberMedicalProfile.objects.create(member=member)
+        card = SimpleNamespace(
+            member=member,
+            card_number=uuid.uuid4(),
+            official_membership_id=official_id,
+            uniform_id="DR234567",
+            verification_token=uuid.uuid4(),
+            issued_at=django_timezone.now(),
+            expires_at=None,
+            is_valid_credential=True,
+        )
+
+        pdf = render_membership_card_pdf(
+            card=card,
+            application=self.application,
+            diocese=self.diocese,
+            chairman=self.chairman,
+            chairman_application=self.chairman_application,
+            contact=(),
+        )
+
+        reader = PdfReader(BytesIO(pdf))
+        front_text = reader.pages[0].extract_text()
+        self.assertIn("Emeka Direct", front_text)
+        self.assertIn(official_id, front_text)
+        self.assertIn("Direct Diocese", front_text)
+        self.assertNotIn("Deanery", front_text)
+
+    def test_commander_card_shows_permanent_and_current_office_ids_separately(self):
         personal_id = "MOD036/CHAIR/P001/000001"
         office_id = "MODCOMMANDER/036/000001"
         MemberMedicalProfile.objects.create(member=self.chairman)
@@ -156,12 +196,14 @@ class MembershipCardPdfTests(TestCase):
         reverse_text = reader.pages[1].extract_text()
         all_text = front_text + reverse_text
         self.assertIn(office_id, front_text)
-        self.assertIn("OFFICE ID", front_text)
+        self.assertIn(personal_id, front_text)
+        self.assertIn("CURRENT OFFICE ID", front_text)
+        self.assertIn("PERMANENT MEMBERSHIP ID", front_text)
+        self.assertIn("UNIFORM ID", front_text)
         self.assertIn("Diocesan Commander", front_text)
-        self.assertNotIn(personal_id, all_text)
-        self.assertNotIn("CH123456", all_text)
-        self.assertNotIn(personal_id, reader.metadata.title)
-        self.assertIn(office_id, reader.metadata.title)
+        self.assertIn("CH123456", all_text)
+        self.assertIn(personal_id, reader.metadata.title)
+        self.assertNotIn(office_id, reader.metadata.title)
         self.assertEqual(self.chairman.membership_identity.official_membership_id, personal_id)
         self.assertIn("DIOCESAN COMMANDER", reverse_text)
         self.assertNotIn("DIOCESAN CHAIRMAN", reverse_text)

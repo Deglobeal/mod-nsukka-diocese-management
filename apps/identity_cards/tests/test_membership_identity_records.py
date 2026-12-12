@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import (
+    MembershipCard,
     MembershipIdentity,
     OfficeAppointment,
     ReservedOffice,
@@ -139,6 +140,12 @@ class MembershipIdentityRecordsTests(TestCase):
             official_membership_id="MOD036/003/044/000001",
             uniform_id="CD345678",
         )
+        cls.other_deanery_card = MembershipCard.objects.create(
+            member=cls.other_deanery_member,
+            official_membership_id=cls.other_deanery_identity.official_membership_id,
+            uniform_id=cls.other_deanery_identity.uniform_id,
+            issued_by=cls.diocese_admin,
+        )
 
         cls.direct_member = Member.objects.create(
             first_name="Direct",
@@ -225,6 +232,15 @@ class MembershipIdentityRecordsTests(TestCase):
         self.assertContains(response, "Direct Member")
         self.assertContains(response, "MOD036/DIR/000001")
         self.assertContains(response, "Direct Diocese")
+        self.assertContains(response, "View full ID card")
+        self.assertContains(
+            response,
+            reverse(
+                "identity_cards_web:card-preview",
+                args=[self.other_deanery_card.pk],
+            ),
+        )
+        self.assertContains(response, "Download full card PDF")
 
     def test_legacy_chairman_appointment_can_access_identity_records(self):
         ReservedOffice.objects.filter(
