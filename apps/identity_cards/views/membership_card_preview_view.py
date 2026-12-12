@@ -60,6 +60,16 @@ def membership_card_preview_pdf(request, card_id):
 
     if assignment is not None:
         diocese = assignment.diocese
+    elif card.member.parish_id:
+        diocese = card.member.parish.deanery.diocese
+    elif card.member.deanery_id:
+        diocese = card.member.deanery.diocese
+    else:
+        diocese = Diocese.objects.filter(code="036").first()
+    if diocese is None:
+        return HttpResponse("The configured Diocese is unavailable.", status=409)
+
+    if assignment is not None:
         scope = Q(member__parish__deanery__diocese=diocese) | Q(
             member__deanery__diocese=diocese
         )
@@ -121,17 +131,6 @@ def membership_card_preview_pdf(request, card_id):
             status=409,
         )
 
-    if assignment is not None:
-        card_diocese = assignment.diocese
-    elif card.member.parish_id:
-        card_diocese = card.member.parish.deanery.diocese
-    elif card.member.deanery_id:
-        card_diocese = card.member.deanery.diocese
-    else:
-        card_diocese = Diocese.objects.filter(code="036").first()
-    if card_diocese is None:
-        return HttpResponse("The configured Diocese is unavailable.", status=409)
-
     contact = tuple(
         value
         for value in (
@@ -145,7 +144,7 @@ def membership_card_preview_pdf(request, card_id):
         pdf = render_membership_card_pdf(
             card=card,
             application=application,
-            diocese=card_diocese,
+            diocese=diocese,
             chairman=chairman,
             chairman_application=chairman_application,
             contact=contact,
