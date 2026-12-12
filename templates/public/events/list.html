@@ -3,18 +3,21 @@
 
 {% block title %}Public Events | M.O.D. Nsukka Diocese{% endblock %}
 {% block meta_description %}Official upcoming, ongoing and past M.O.D. events in the Catholic Diocese of Nsukka.{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-events.css' %}?v=responsive98-1">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-events.css' %}?v=public-suite-1"><link rel="stylesheet" href="{% static 'css/pages/public-pages.css' %}?v=public-suite-1">{% endblock %}
 {% block content %}
-<header class="public-events-header">
-    <a href="{% url 'public_home' %}">M.O.D. Nsukka Diocese</a>
-    <nav aria-label="Public events navigation"><a href="{% url 'public_home' %}">Home</a><a href="{% url 'public_events:event-list' %}" aria-current="page">Events</a></nav>
-</header>
+{% include "components/public/site_header.html" with active_page="events" header_class="public-events-header public-site-header" nav_class="public-events-nav public-site-nav" %}
 <main class="public-events-main">
     <section class="public-events-intro">
         <p>OFFICIAL DIOCESAN ACTIVITIES</p>
         <h1>Events</h1>
         <p>Public events and activities organized by the Man of Order and Discipline Movement of Nigeria, Nsukka Diocese.</p>
     </section>
+    <nav class="public-event-filters" aria-label="Filter events">
+        <a href="{% url 'public_events:event-list' %}"{% if not selected_section %} aria-current="page"{% endif %}>All events</a>
+        <a href="?section=ongoing"{% if selected_section == "ongoing" %} aria-current="page"{% endif %}>Ongoing</a>
+        <a href="?section=upcoming"{% if selected_section == "upcoming" %} aria-current="page"{% endif %}>Upcoming</a>
+        <a href="?section=past"{% if selected_section == "past" %} aria-current="page"{% endif %}>Past</a>
+    </nav>
     {% for section_title, section_key, events in event_sections %}
         {% if not selected_section or selected_section == section_key %}
         <section class="public-event-section" aria-labelledby="events-{{ section_key }}">
@@ -44,4 +47,5 @@
         {% endif %}
     {% endfor %}
 </main>
+{% include "components/public/site_footer.html" %}
 {% endblock %}

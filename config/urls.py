@@ -3,6 +3,9 @@ from apps.core.views.database_readiness_view import database_readiness
 from django.contrib import admin
 from django.urls import include, path
 from apps.core.views.home_view import HomeView
+from apps.core.views.about_view import AboutView
+from apps.core.views.contact_page_view import contact_page
+from apps.core.views.membership_verification_page_view import membership_verification_page
 from apps.members.views.first_member_registration_admin import first_member_registration_ids
 from apps.identity_cards.views.first_chairman_appointment_admin import first_diocesan_chairman_appointment
 from apps.identity_cards.views.chairman_activation_admin import chairman_activation_admin
@@ -20,6 +23,10 @@ urlpatterns = [
     path("admin/first-diocesan-chairman-activation/", chairman_activation_admin, name="chairman_activation_admin"),
     path("admin/", admin.site.urls),
     path("", HomeView.as_view(), name="public_home"),
+    path("about/", AboutView.as_view(), name="public_about"),
+    path("contact/", contact_page, name="public_contact"),
+    path("verify/", membership_verification_page, name="public_membership_verification"),
+    path("updates/", include("apps.announcements.public_urls")),
     path("members/", include("apps.members.urls")),
     path("notifications/", include("apps.notifications.urls")),
     path(

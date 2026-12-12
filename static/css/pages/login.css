@@ -108,3 +108,27 @@
         padding: var(--space-6);
     }
 }
+
+@media (max-width: 600px) {
+    .login-page {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 460px;
+        margin-block: 24px;
+        padding-inline: 0;
+    }
+
+    .login-card {
+        padding: clamp(18px, 6vw, 24px);
+        border-radius: var(--radius-md, 8px);
+    }
+
+    .login-title {
+        font-size: clamp(22px, 7vw, 25px);
+    }
+
+    .login-field input,
+    .login-button {
+        min-height: 48px;
+    }
+}

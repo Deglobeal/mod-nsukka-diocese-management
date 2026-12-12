@@ -1,5 +1,5 @@
 /* Shared M.O.D. application shell. Dashboard-specific data styling stays in page stylesheets. */
-.site-main--full-width { width: 100%; max-width: none; margin: 0; padding: 0; }
+.site-main--full-width { width: calc(100% - 2px); max-width: none; margin: 0 auto; padding: 0; }
 .mod-app .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .mod-app { min-height: 100vh; background: var(--mod-shell-canvas); color: var(--mod-shell-ink); isolation: isolate; }
 .mod-skip-link { position: fixed; z-index: var(--z-index-skip-link); top: 12px; left: 12px; transform: translateY(-180%); padding: 10px 14px; border-radius: 8px; background: #fff; color: var(--mod-shell-green); }

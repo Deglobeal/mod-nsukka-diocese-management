@@ -171,15 +171,23 @@ class PublicHomepageContentTests(SimpleTestCase):
                 "apps.core.views.home_view.homepage_event_slides",
                 return_value=[],
             ),
+            patch(
+                "apps.core.views.home_view.public_event_photographs",
+                return_value=[],
+            ),
+            patch(
+                "apps.core.views.home_view.get_public_announcements",
+                return_value=[],
+            ),
         ):
             return HomeView.as_view()(request)
 
-    def test_public_verification_form_uses_existing_public_api(self):
+    def test_public_verification_form_opens_dedicated_verification_page(self):
         response = self.render_homepage()
 
         self.assertContains(
             response,
-            reverse("api:identity_cards:verify-membership"),
+            reverse("public_membership_verification"),
         )
         self.assertContains(response, 'name="identifier"')
         self.assertContains(response, "MOD036/001/001/000001 or MCZAWH35")
@@ -210,9 +218,8 @@ class PublicHomepageContentTests(SimpleTestCase):
             response,
             "Faith. Order. Discipline. Unity. Service.",
         )
-        self.assertContains(
-            response,
-            "images/branding/st_theresa.jpeg",
-        )
+        self.assertContains(response, "public-photo-slideshow--empty")
+        self.assertNotContains(response, "images/branding/st_theresa.jpeg")
+        self.assertContains(response, "Photographs from approved public M.O.D. events will appear here.")
         self.assertContains(response, reverse("members:register"))
         self.assertContains(response, 'data-public-hero-controls')

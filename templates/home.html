@@ -6,34 +6,16 @@
 {% block main_class %} site-main--full-width{% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/home.css' %}?v=20261206-audit1">
-<link rel="stylesheet" href="{% static 'css/components/public-home-hero.css' %}?v=20261206">
+<link rel="stylesheet" href="{% static 'css/pages/home.css' %}?v=20261212-mobile-1">
+<link rel="stylesheet" href="{% static 'css/pages/public-pages.css' %}?v=public-suite-1">
+<link rel="stylesheet" href="{% static 'css/components/public-home-hero.css' %}?v=20261212-slideshow-1">
+<link rel="stylesheet" href="{% static 'css/components/public-photo-slideshow.css' %}?v=20261212-slideshow-1">
 <link rel="stylesheet" href="{% static 'css/pages/home-themes.css' %}">
 {% endblock %}
 
 {% block content %}
 <a class="home-skip-link" href="#about">Skip to page content</a>
-<header class="home-header">
-    <a class="home-brand" href="{% url 'public_home' %}" aria-label="M.O.D. Nsukka Diocese home">
-        <img class="home-brand-logo" src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="44" height="44">
-        <span class="home-brand-copy">
-            <strong>M.O.D.</strong>
-            <span>NSUKKA DIOCESE</span>
-        </span>
-    </a>
-
-    <nav class="home-nav" aria-label="Main navigation">
-        <a href="#about">About</a>
-        <a href="#structure">Structure</a>
-        <a href="#membership">Membership</a>
-        <a href="#verification">Verify membership</a>
-        <a href="{% url 'public_events:event-list' %}">Events</a>
-        <a href="#updates">Updates</a>
-        <a href="#contact">Contact</a>
-        <a class="home-nav-login" href="{% url 'accounts:login' %}">Staff sign in</a>
-        <a class="home-nav-register" href="{% url 'members:register' %}">Join the movement <span aria-hidden="true">↗</span></a>
-    </nav>
-</header>
+{% include "components/public/site_header.html" with active_page="home" header_class="home-header public-site-header" nav_class="home-nav public-site-nav" %}
 
 <section class="public-home-hero"
          aria-label="Featured M.O.D. information"
@@ -149,27 +131,7 @@
         </div>
 
         <figure class="public-home-hero__media">
-            {% if homepage_event_slides %}
-                {% for event in homepage_event_slides %}
-                    <img class="public-home-hero__media-image{% if forloop.first %} is-active{% endif %}"
-                         data-public-hero-media-slide
-                         src="{% if event.poster %}{% url 'public_events:event-poster' event.slug %}{% else %}{% static 'images/branding/st_theresa.jpeg' %}{% endif %}"
-                         alt=""
-                         width="470"
-                         height="587"
-                         {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %}
-                         decoding="async">
-                {% endfor %}
-            {% else %}
-                <img class="public-home-hero__media-image is-active"
-                     data-public-hero-media-slide
-                     src="{% static 'images/branding/st_theresa.jpeg' %}"
-                     alt=""
-                     width="470"
-                     height="587"
-                     fetchpriority="high"
-                     decoding="async">
-            {% endif %}
+            {% include "components/public/photo_slideshow.html" with photographs=homepage_hero_photographs slideshow_label="M.O.D. Nsukka Diocese event photographs" empty_message="Photographs from approved public M.O.D. events will appear here." %}
             <figcaption class="public-home-hero__media-caption">
                 <span>ORDER · DISCIPLINE · SERVICE</span>
                 <span>NSUKKA DIOCESE</span>
@@ -298,11 +260,7 @@
             addresses, complaints, and investigation records are not included.
         </p>
     </div>
-    <form class="home-verification-form"
-          action="{% url 'api:identity_cards:verify-membership' %}"
-          method="get"
-          target="_blank"
-          rel="noopener">
+    <form class="home-verification-form" action="{% url 'public_membership_verification' %}" method="get">
         <label for="home-membership-identifier">Membership ID or Uniform ID</label>
         <input id="home-membership-identifier"
                name="identifier"
@@ -326,14 +284,23 @@
     <div class="home-section-label"><span>05</span> NEWS AND ACTIVITIES</div>
     <div class="home-updates-heading">
         <h2>Stay connected to <span>diocesan life.</span></h2>
-        <p>Public notices and upcoming activities will be shared here when they are published.</p>
+            <p>Read official announcements, public notices and news from the Diocese.</p>
     </div>
     <div class="home-updates-grid">
+        {% for update in homepage_public_updates %}
+        <article class="home-update-card">
+            <span class="home-update-kicker">{{ update.get_priority_display|upper }} · {{ update.published_at|date:"M j, Y" }}</span>
+            <h3><a href="{% url 'public_updates:detail' update.pk %}">{{ update.title }}</a></h3>
+            <p>{{ update.message|truncatewords:24|linebreaksbr }}</p>
+            <a class="home-activities-all" href="{% url 'public_updates:detail' update.pk %}">Read update <span aria-hidden="true">→</span></a>
+        </article>
+        {% empty %}
         <article class="home-update-card" aria-labelledby="home-news-title">
             <span class="home-update-kicker">NEWS &amp; ANNOUNCEMENTS</span>
             <h3 id="home-news-title">No public announcements yet</h3>
             <p>There are no current public announcements to display.</p>
         </article>
+        {% endfor %}
         <article class="home-update-card" id="activities" aria-labelledby="home-activities-title">
             <span class="home-update-kicker">EVENTS &amp; ACTIVITIES</span>
             {% if homepage_event_slides %}
@@ -356,6 +323,7 @@
             {% endif %}
         </article>
     </div>
+    <a class="home-activities-all" href="{% url 'public_updates:list' %}">View all updates <span aria-hidden="true">→</span></a>
 </section>
 
 <section class="home-contact home-section" id="contact">
@@ -380,6 +348,7 @@
             <span>Headquarters</span>
             {% for line in public_contact.headquarters %}<strong>{{ line }}</strong>{% endfor %}
         </address>
+        <a class="home-text-link" href="{% url 'public_contact' %}">Send an enquiry <span aria-hidden="true">→</span></a>
     </div>
 </section>
 
@@ -404,12 +373,12 @@
     </a>
     <p>Man of Order and Discipline Movement of Nigeria<br>Catholic Diocese of Nsukka</p>
     <div class="home-footer-links">
-        <a href="#about">About</a>
+        <a href="{% url 'public_about' %}">About</a>
         <a href="#structure">Structure</a>
         <a href="#membership">Membership</a>
-        <a href="#verification">Verify membership</a>
-        <a href="#updates">Updates</a>
-        <a href="#contact">Contact</a>
+        <a href="{% url 'public_membership_verification' %}">Verify membership</a>
+        <a href="{% url 'public_updates:list' %}">Updates</a>
+        <a href="{% url 'public_contact' %}">Contact</a>
         <a href="{% url 'members:register' %}">Apply</a>
         <a href="{% url 'members:communication_settings' %}">Member notification settings</a>
         <a href="{% url 'accounts:login' %}">Staff sign in</a>
@@ -428,5 +397,6 @@
 
 {% block page_js %}
 <script src="{% static 'js/pages/public-home-hero.js' %}" defer></script>
+<script src="{% static 'js/pages/public-photo-slideshow.js' %}?v=20261212-slideshow-1" defer></script>
 <script src="{% static 'js/pages/home-theme.js' %}" defer></script>
 {% endblock %}

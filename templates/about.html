@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}About M.O.D. Nsukka Diocese{% endblock %}
+{% block meta_description %}Learn about the Man of Order and Discipline Movement in the Catholic Diocese of Nsukka, its identity, structure, activities and membership.{% endblock %}
+{% block main_class %} site-main--full-width{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{% static 'css/pages/about.css' %}?v=20261212-hero-slideshow-1">
+<link rel="stylesheet" href="{% static 'css/components/public-photo-slideshow.css' %}?v=20261212-slideshow-1">
+{% endblock %}
+
+{% block content %}
+<div class="about-page">
+    <a class="about-skip-link" href="#about-story">Skip to About page content</a>
+
+    <header class="about-header">
+        <div class="about-header__bar">
+            <a class="about-brand" href="{% url 'public_home' %}" aria-label="M.O.D. Nsukka Diocese home">
+                <span class="about-brand__mark">
+                    <img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="54" height="54">
+                </span>
+                <span class="about-brand__text">
+                    <strong>M.O.D. Nsukka Diocese</strong>
+                    <span>Faith · Discipline · Service</span>
+                </span>
+            </a>
+
+            <button class="about-menu-toggle" type="button" aria-expanded="false"
+                    aria-controls="about-mobile-navigation" aria-label="Open navigation menu"
+                    data-about-menu-toggle>
+                <span></span><span></span><span></span>
+            </button>
+
+            <nav class="about-nav about-nav--desktop" aria-label="Main navigation">
+                <a href="{% url 'public_home' %}">Home</a>
+                <a href="{% url 'public_about' %}" aria-current="page">About</a>
+                <a href="{% url 'public_membership_verification' %}">Verify Membership</a>
+                <a href="{% url 'public_events:event-list' %}">Events</a>
+                <a href="{% url 'public_updates:list' %}">Updates</a>
+                <a href="{% url 'public_contact' %}">Contact</a>
+                <a class="about-nav__login" href="{% url 'accounts:login' %}">Staff Sign In</a>
+                <a class="about-nav__register" href="{% url 'members:register' %}">Join the Movement <span aria-hidden="true">→</span></a>
+            </nav>
+        </div>
+        <nav class="about-mobile-nav" id="about-mobile-navigation" aria-label="Mobile navigation" hidden data-about-mobile-nav>
+            <a href="{% url 'public_home' %}">Home</a>
+            <a href="{% url 'public_about' %}" aria-current="page">About</a>
+            <a href="{% url 'public_membership_verification' %}">Verify Membership</a>
+            <a href="{% url 'public_events:event-list' %}">Events</a>
+            <a href="{% url 'public_updates:list' %}">Updates</a>
+            <a href="{% url 'public_contact' %}">Contact</a>
+            <a href="{% url 'accounts:login' %}">Staff Sign In</a>
+            <a class="about-mobile-nav__register" href="{% url 'members:register' %}">Join the Movement</a>
+        </nav>
+    </header>
+
+    <div class="about-main">
+        <section class="about-hero" aria-labelledby="about-hero-title">
+            <div class="about-hero__inner">
+                <div class="about-hero__copy">
+                    <div class="about-hero__identity">
+                        <span class="about-hero__identity-mark">
+                            <img src="{% static 'images/branding/mainmodlogo.jpg' %}"
+                                 alt="M.O.D. Nsukka Diocese emblem" width="96" height="96" fetchpriority="high">
+                        </span>
+                        <span>036 Command Nsukka</span>
+                    </div>
+                    <p class="about-eyebrow"><span aria-hidden="true"></span> About M.O.D.</p>
+                    <h1 id="about-hero-title">Man of Order and Discipline Movement of Nigeria</h1>
+                    <p class="about-hero__motto">Faith · Discipline · Service</p>
+                    <p class="about-hero__description">
+                        Discover the Movement and its work in the Catholic Diocese of Nsukka.
+                    </p>
+                    <a class="about-button about-button--gold" href="#about-source-history" data-about-trigger="history">
+                        Explore Our History <span aria-hidden="true">↓</span>
+                    </a>
+                </div>
+                <div class="about-hero__photography">
+                    {% include "components/public/photo_slideshow.html" with photographs=about_gallery_images slideshow_label="Approved M.O.D. Nsukka Diocese event photographs" empty_message="Photographs from approved public M.O.D. events will appear here." %}
+                </div>
+            </div>
+            <div class="about-hero__edge" aria-hidden="true"></div>
+        </section>
+
+        <section class="about-story" id="about-story" aria-labelledby="about-story-title">
+            <div class="about-container">
+                <header class="about-section-heading">
+                    <p class="about-section-kicker">Discover Our Story</p>
+                    <h2 id="about-story-title">Learn about our identity, history, values and mission.</h2>
+                    <p>Choose a topic to explore. This institutional content draft keeps proposed and unverified statements clearly identified pending review by an authorized diocesan or movement officer.</p>
+                    <p class="about-review-notice"><strong>Content review:</strong> Proposed constitutional language, historical dates, biographies and leadership details are not presented as officially approved. Please consult the status notes and references in each topic.</p>
+                </header>
+
+                <div class="about-story-layout">
+                    <nav class="about-story-list" aria-label="About M.O.D. topics">
+                        {% for section in about_sections %}
+                        <a class="about-story-card{% if forloop.first %} is-current{% endif %}"
+                           href="#about-source-{{ section.key }}"
+                           data-about-trigger="{{ section.key }}"
+                           data-about-title="{{ section.title }}"
+                           data-about-icon="{{ section.icon }}"
+                           {% if forloop.first %}aria-current="true"{% endif %}
+                           aria-controls="about-detail-panel">
+                            <span class="about-story-card__icon" aria-hidden="true">{{ section.icon }}</span>
+                            <span class="about-story-card__copy">
+                                <strong>{{ section.title }}</strong>
+                                <span>{{ section.summary }}</span>
+                            </span>
+                            <span class="about-story-card__chevron" aria-hidden="true">⌄</span>
+                        </a>
+                        {% endfor %}
+                    </nav>
+
+                    <section class="about-detail-panel" id="about-detail-panel"
+                             aria-live="polite" aria-atomic="true" aria-label="Selected About topic"
+                             data-about-detail-panel>
+                        <div class="about-detail-panel__empty">
+                            <img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="90" height="90" loading="lazy">
+                            <p>Select a topic to read more.</p>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="about-source-content" data-about-source-content aria-label="About M.O.D. information">
+                    <article id="about-source-about" data-about-source="about">
+                        <p class="about-detail-kicker">Section 01 · About M.O.D.</p>
+                        <h2>Man of Order and Discipline Movement of Nigeria</h2>
+                        <p>The Man of Order and Discipline Movement (M.O.D.) is a Catholic-associated movement in Nigeria whose public descriptions emphasize order, discipline, responsible conduct and service within the Church and wider society.</p>
+                        <p>The movement is associated with organized participation in Catholic activities, the promotion of peaceful and orderly gatherings, responsible conduct, unity and service. Members are encouraged to approach their responsibilities with humility, dedication, self-control and respect for legitimate authority.</p>
+                        <p>Within the Catholic Diocese of Nsukka, M.O.D. provides an organized framework for participation in diocesan, deanery and parish activities. The diocesan platform presents the movement's identity, activities, programmes and membership information.</p>
+                        <h3>Our guiding identity</h3>
+                        <p><strong>Faith · Discipline · Service</strong></p>
+                        <p>Faith recalls our Christian foundation. Discipline encourages responsible living and conduct. Service calls members to use their abilities for the good of the Church and society.</p>
+                        <p class="about-status-note"><strong>Status:</strong> General identity language is drawn from the supplied working content draft. The complete official definition, constitutional status and statement of purpose require confirmation from current national and diocesan records.</p>
+                        {% if about_references.about %}{% include "public/about/_references.html" with references=about_references.about %}{% endif %}
+                    </article>
+
+                    <article id="about-source-identity" data-about-source="identity">
+                        <p class="about-detail-kicker">Section 02 · Who we are</p>
+                        <h2>Our Identity</h2>
+                        <p>M.O.D. stands for Man of Order and Discipline. The movement's identity is built around the understanding that order and discipline should be visible in members' conduct, relationships, responsibilities and contribution to the Church.</p>
+                        <p>Discipline includes self-control, punctuality, integrity, responsibility, respect and consistency. Order involves organization, coordination, established procedures and working together without unnecessary conflict. Service means placing one's abilities and time at the disposal of a worthwhile purpose, especially the service of God, the Church and humanity.</p>
+                        <h3>Our Catholic association</h3>
+                        <p>The movement's public identity is associated with the Catholic Church. Its activities and spiritual life should reflect Christian values, respect for Church authority and fidelity to approved Church teaching and discipline.</p>
+                        <h3>Our identity in practice</h3>
+                        <ul><li>Responsible and disciplined membership.</li><li>Respect for clergy and legitimate Church authority.</li><li>Orderly participation in Church activities.</li><li>Unity, cooperation and accountable leadership.</li><li>Respect for human dignity and commitment to service.</li><li>Spiritual and personal development.</li></ul>
+                        <p class="about-status-note"><strong>Status:</strong> These explanatory statements are proposed from the working draft and should be reconciled with the approved constitution and national identity statement.</p>
+                        {% if about_references.identity %}{% include "public/about/_references.html" with references=about_references.identity %}{% endif %}
+                    </article>
+
+                    <article id="about-source-founder" data-about-source="founder">
+                        <p class="about-detail-kicker">Section 03 · Our beginnings</p>
+                        <h2>Our Founder</h2>
+                        <div class="about-placeholder-card">
+                            <span class="about-placeholder-card__icon" aria-hidden="true">✦</span>
+                            <div>
+                                <strong>Founder profile awaiting verified content</strong>
+                                <p>Published accounts cited in the supplied draft identify Very Rev. Monsignor Okey Patrick Achebe as the founder; forms of the name reported there include Patrick Achebe and Okechukwu Patrick Achebe. Public accounts associate the movement's beginnings with efforts to promote order during Catholic gatherings.</p>
+                            </div>
+                        </div>
+                        <p>A complete approved biography should cover the founder's confirmed name, documented background and service, the circumstances surrounding the movement's formation, early members, development, contributions and confirmed life dates.</p>
+                        <p class="about-status-note"><strong>Status: NOT YET FULLY VERIFIED.</strong> The official biography, correct full name, historical dates and approved portrait require confirmation from reliable Church or national M.O.D. records. Published founding dates differ; none is presented here as definitive.</p>
+                        {% if about_references.founder %}{% include "public/about/_references.html" with references=about_references.founder %}{% endif %}
+                    </article>
+
+                    <article id="about-source-history" data-about-source="history">
+                        <p class="about-detail-kicker">Section 04 · A national movement</p>
+                        <h2>Our History</h2>
+                        <div class="about-placeholder-card">
+                            <span class="about-placeholder-card__icon" aria-hidden="true">◷</span>
+                            <div>
+                                <strong>Verified history awaiting diocesan text</strong>
+                                <p>The working draft describes early activity in Lagos, including a public account of activity at St. Dominic's Catholic Church, Yaba. Published accounts describe growth, Founder’s Day celebrations and organized programmes.</p>
+                            </div>
+                        </div>
+                        <h3>Establishment, expansion and national programmes</h3>
+                        <p>The national history should document the movement's emergence, formal establishment, recognition, expansion, leadership development and verifiable milestones. It should distinguish newspaper reporting from records formally held by the national movement.</p>
+                        <p class="about-status-note"><strong>Status: NOT YET FULLY VERIFIED.</strong> The working draft notes that one publication reports 1985 as a registration year while other publications give different founding years. The registration certificate, constitution and original records are needed before a definitive chronology or recognition claim is published.</p>
+                        {% if about_references.history %}{% include "public/about/_references.html" with references=about_references.history %}{% endif %}
+                    </article>
+
+                    <article id="about-source-diocese-history" data-about-source="diocese-history">
+                        <p class="about-detail-kicker">Section 05 · Our local story</p>
+                        <h2>Nsukka Diocese History</h2>
+                        <p>The M.O.D. Nsukka Diocese is the diocesan expression of the movement within the Catholic Diocese of Nsukka. The supplied draft states that the Diocese of Nsukka was erected on 19 November 1990 from the former Diocese of Enugu, and describes diocesan publications listing M.O.D. among recognized groups.</p>
+                        <div class="about-placeholder-card">
+                            <span class="about-placeholder-card__icon" aria-hidden="true">⌂</span>
+                            <div>
+                                <strong>Diocesan history awaiting verified content</strong>
+                                <p>The exact year M.O.D. became established in the Diocese, its founding personnel, first chaplain, first parishes and early activities require original records and diocesan confirmation.</p>
+                            </div>
+                        </div>
+                        <h3>Growth and contribution</h3>
+                        <p>The diocesan record should document the establishment of deanery and parish commands, membership growth, chaplaincy, major programmes and leadership changes. Specific contributions should identify the event, date, location, organizers and supporting evidence.</p>
+                        <p class="about-status-note"><strong>Status:</strong> The erection date and the draft's description of diocesan publications require source review. Those records do not, by themselves, establish the movement's full history in Nsukka Diocese.</p>
+                        {% if about_references.diocese_history %}{% include "public/about/_references.html" with references=about_references.diocese_history %}{% endif %}
+                    </article>
+
+                    <article id="about-source-vision" data-about-source="vision">
+                        <p class="about-detail-kicker">Section 06 · The future we seek</p>
+                        <h2>Our Vision</h2>
+                        <div class="about-placeholder-card">
+                            <span class="about-placeholder-card__icon" aria-hidden="true">◎</span>
+                            <div>
+                                <strong>Approved statement awaiting publication; proposed wording shown below</strong>
+                                <p>To build a disciplined, united and service-oriented movement whose members demonstrate Christian values through responsible conduct, commitment and practical service to the Church and society.</p>
+                            </div>
+                        </div>
+                        <p>We seek a movement where discipline begins with personal responsibility, leadership is exercised with integrity, unity is protected through mutual respect and service is demonstrated through meaningful action.</p>
+                        <p class="about-status-note"><strong>Status: PROPOSED WORDING.</strong> This is not confirmed as the official constitutional vision. An approved national or diocesan statement should replace it if one exists.</p>
+                        {% if about_references.vision %}{% include "public/about/_references.html" with references=about_references.vision %}{% endif %}
+                    </article>
+
+                    <article id="about-source-mission" data-about-source="mission">
+                        <p class="about-detail-kicker">Section 07 · What we are committed to doing</p>
+                        <h2>Our Mission</h2>
+                        <p class="about-proposed-copy">To promote faith, discipline, order, unity and responsible service through spiritual formation, member development, organized activities and practical support for the Church and community.</p>
+                        <p>Through formation, meetings, programmes and service opportunities, the movement seeks to build members' character, knowledge and sense of responsibility.</p>
+                        <p class="about-status-note"><strong>Status: PROPOSED WORDING.</strong> This mission statement is not confirmed as the official constitutional mission.</p>
+                        {% if about_references.mission %}{% include "public/about/_references.html" with references=about_references.mission %}{% endif %}
+                    </article>
+
+                    <article id="about-source-objectives" data-about-source="objectives">
+                        <p class="about-detail-kicker">Section 08 · Purposes that guide our work</p>
+                        <h2>Our Objectives</h2>
+                        <p class="about-status-note"><strong>Proposed objectives — not yet confirmed as a constitutional list.</strong></p>
+                        <ol class="about-objectives">
+                            <li>Encourage members to live according to Christian values.</li>
+                            <li>Promote personal discipline, responsible conduct and respect for legitimate authority.</li>
+                            <li>Support peaceful and properly coordinated Church activities within approved responsibilities.</li>
+                            <li>Encourage unity, cooperation and mutual respect among members.</li>
+                            <li>Support spiritual, moral and practical formation.</li>
+                            <li>Encourage integrity, accountability and responsible leadership.</li>
+                            <li>Promote meaningful service to the Church and wider community.</li>
+                            <li>Develop a well-organized membership structure across the Diocese.</li>
+                            <li>Encourage participation in approved diocesan, deanery and parish programmes.</li>
+                            <li>Preserve the movement's history, values and institutional records.</li>
+                        </ol>
+                        <p>Check the current constitution before describing these as the movement's formal objectives.</p>
+                        {% if about_references.objectives %}{% include "public/about/_references.html" with references=about_references.objectives %}{% endif %}
+                    </article>
+
+                    <article id="about-source-values" data-about-source="values">
+                        <p class="about-detail-kicker">Section 09 · Principles that guide our conduct</p>
+                        <h2>Our Core Values</h2>
+                        <div class="about-values" aria-label="Proposed values">
+                            <span>Faith</span><span>Discipline</span><span>Order</span><span>Unity</span><span>Integrity</span><span>Service</span><span>Charity</span>
+                        </div>
+                        <p><strong>Faith</strong> is the foundation of our Christian identity. <strong>Discipline</strong> involves self-control, punctuality, responsibility and consistency. <strong>Order</strong> promotes organization, coordination and peaceful participation. <strong>Unity</strong> encourages cooperation and respect. <strong>Integrity</strong> means acting truthfully and responsibly. <strong>Service</strong> contributes to the Church and society. <strong>Charity</strong> calls for compassion and concern for others.</p>
+                        <p>The diocesan identity uses the motto “Faith · Discipline · Service.”</p>
+                        <p class="about-status-note"><strong>Status: PROPOSED EXPLANATIONS.</strong> Confirm the official constitutional values list before describing these as formally approved values.</p>
+                        {% if about_references.values %}{% include "public/about/_references.html" with references=about_references.values %}{% endif %}
+                    </article>
+
+                    <article id="about-source-structure" data-about-source="structure">
+                        <p class="about-detail-kicker">Section 10 · An organized three-level structure</p>
+                        <h2>Organizational Structure</h2>
+                        <p>The diocesan platform follows this hierarchy:</p>
+                        <ol class="about-hierarchy" aria-label="Diocesan organizational hierarchy">
+                            <li><span class="about-hierarchy__icon" aria-hidden="true">✥</span><strong>Diocese</strong></li>
+                            <li class="about-hierarchy__arrow" aria-hidden="true">→</li>
+                            <li><span class="about-hierarchy__icon" aria-hidden="true">♧</span><strong>Deanery</strong></li>
+                            <li class="about-hierarchy__arrow" aria-hidden="true">→</li>
+                            <li><span class="about-hierarchy__icon" aria-hidden="true">⌂</span><strong>Parish</strong></li>
+                        </ol>
+                        <h3>Diocese</h3><p>The highest organizational level within the Nsukka diocesan structure, providing coordination, administration and oversight under approved rules and diocesan authority.</p>
+                        <h3>Deanery</h3><p>Coordinates recognized parish commands within its area and supports communication, programmes and cooperation.</p>
+                        <h3>Parish</h3><p>The local level where members participate in activities, meetings and service. Parish stations, where present, are branches of their parishes and are not separate governance levels.</p>
+                        <p class="about-status-note"><strong>Status:</strong> Diocese → Deanery → Parish is the approved structure for this diocesan platform.</p>
+                        {% if about_references.structure %}{% include "public/about/_references.html" with references=about_references.structure %}{% endif %}
+                    </article>
+
+                    <article id="about-source-leadership" data-about-source="leadership">
+                        <p class="about-detail-kicker">Section 11 · Responsibility and service</p>
+                        <h2>Our Leadership</h2>
+                        <p>Leadership within M.O.D. is a responsibility to guide, organize, support and serve members in accordance with approved institutional rules. Profiles should distinguish officeholders from each person's permanent membership identity.</p>
+                        <ul><li><strong>Diocesan leadership:</strong> coordinates the movement across the Diocese under the approved authority structure.</li><li><strong>Deanery leadership:</strong> coordinates activities and cooperation among recognized parishes in a Deanery.</li><li><strong>Parish leadership:</strong> supports local coordination and member participation.</li></ul>
+                        <div class="about-placeholder-card">
+                            <span class="about-placeholder-card__icon" aria-hidden="true">♙</span>
+                            <div>
+                                <strong>Current profiles awaiting approval</strong>
+                                <p>Approved full names, titles, jurisdiction, portraits, service periods, biographies and appointment records must come from current official records.</p>
+                            </div>
+                        </div>
+                        {% if about_references.leadership %}{% include "public/about/_references.html" with references=about_references.leadership %}{% endif %}
+                    </article>
+
+                    <article id="about-source-chaplaincy" data-about-source="chaplaincy">
+                        <p class="about-detail-kicker">Section 12 · Spiritual guidance and Catholic formation</p>
+                        <h2>Our Chaplaincy</h2>
+                        <p>The chaplaincy provides spiritual guidance and encourages members to carry out their responsibilities consistently with their Catholic faith and the guidance of the Diocese.</p>
+                        <p>The working draft identifies spiritual guidance, approved liturgical activities, retreats and recollections, Christian formation, moral guidance, unity and service as areas this section may explain.</p>
+                        <div class="about-placeholder-card"><span class="about-placeholder-card__icon" aria-hidden="true">✝</span><div><strong>Appointment details awaiting confirmation</strong><p>Current chaplain names, portraits, titles and appointment information will be published from approved diocesan records.</p></div></div>
+                        <p class="about-status-note"><strong>Status:</strong> Published diocesan postings identify a chaplain during the period covered by those postings. The current appointment and full scope of responsibilities require confirmation.</p>
+                        {% if about_references.chaplaincy %}{% include "public/about/_references.html" with references=about_references.chaplaincy %}{% endif %}
+                    </article>
+
+                    <article id="about-source-activities" data-about-source="activities">
+                        <p class="about-detail-kicker">Section 13 · Putting faith, discipline and service into practice</p>
+                        <h2>Activities and Programmes</h2>
+                        <p>The working draft proposes spiritual formation, training, Church service, meetings and conventions, community service, sports and recreation, Founder’s Day and M.O.D. Funders' Day as programme areas. The current official diocesan calendar and event records should confirm which are established diocesan programmes.</p>
+                        <p>Public events listed below are drawn from the platform's published event records.</p>
+                        {% if about_upcoming_events %}
+                            <div class="about-event-list">
+                                {% for event in about_upcoming_events %}
+                                <a class="about-event-card" href="{% url 'public_events:event-detail' event.slug %}">
+                                    <span class="about-event-card__date">{{ event.starts_at|date:"M" }}<strong>{{ event.starts_at|date:"j" }}</strong></span>
+                                    <span class="about-event-card__copy"><strong>{{ event.title }}</strong><span>{{ event.starts_at|date:"l, F j, Y · H:i" }}</span><span>{{ event.short_description }}</span></span>
+                                    <span aria-hidden="true">→</span>
+                                </a>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="about-placeholder-card">
+                                <span class="about-placeholder-card__icon" aria-hidden="true">▦</span>
+                                <div><strong>No public events are listed yet</strong><p>Publicly announced activities will appear here when they are published.</p></div>
+                            </div>
+                        {% endif %}
+                        <a class="about-inline-link" href="{% url 'public_events:event-list' %}">View public events <span aria-hidden="true">→</span></a>
+                        {% if about_references.activities %}{% include "public/about/_references.html" with references=about_references.activities %}{% endif %}
+                    </article>
+
+                    <article id="about-source-gallery" data-about-source="gallery">
+                        <p class="about-detail-kicker">Section 14 · Preserving our story</p>
+                        <h2>Gallery &amp; Historical Archives</h2>
+                        <p>The gallery preserves visual history through authentic, identified photographs. Historical archives may include approved circulars, programmes, brochures, meeting records, leadership lists, awards and publications.</p>
+                        <p>Each archive item should include its title, description, date, source, category and publication status. Only items with established provenance should be published.</p>
+                        {% if about_gallery_images %}
+                            <div class="about-gallery-grid" data-about-gallery>
+                                {% for image in about_gallery_images %}
+                                <figure class="about-gallery-item">
+                                    <button type="button" class="about-gallery-item__image"
+                                            data-about-lightbox data-image-index="{{ forloop.counter0 }}"
+                                            data-image-src="{{ image.src }}" data-image-alt="{{ image.alt }}"
+                                            data-image-caption="{{ image.caption }}"
+                                            aria-label="View photo: {{ image.alt }}">
+                                        <img src="{{ image.src }}" alt="{{ image.alt }}"
+                                             width="640" height="430" loading="lazy" decoding="async">
+                                    </button>
+                                    <figcaption><a href="{{ image.event_url }}">{{ image.event_title }}</a><span>{{ image.caption }}</span></figcaption>
+                                </figure>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="about-gallery-empty">
+                                <span aria-hidden="true">▧</span>
+                                <strong>No approved public event photographs are available yet.</strong>
+                                <p>Public event images will appear here after they are published. The event page includes any approved galleries.</p>
+                            </div>
+                        {% endif %}
+                        <a class="about-inline-link" href="{% url 'public_events:event-list' %}">Browse events and available galleries <span aria-hidden="true">→</span></a>
+                        {% if about_references.gallery %}{% include "public/about/_references.html" with references=about_references.gallery %}{% endif %}
+                    </article>
+
+                    <article id="about-source-membership" data-about-source="membership">
+                        <p class="about-detail-kicker">Section 15 · Becoming part of the Movement</p>
+                        <h2>Membership Information</h2>
+                        <p>Membership information should explain approved eligibility, registration, verification, formation expectations and member responsibilities. The diocesan platform provides an online application; applications follow the existing review process through the appropriate structure.</p>
+                        <a class="about-button about-button--green" href="{% url 'members:register' %}">Start registration <span aria-hidden="true">→</span></a>
+                        <p class="about-small-note">Membership enquiries can also be sent through the official contact channels below.</p>
+                        {% if about_references.membership %}{% include "public/about/_references.html" with references=about_references.membership %}{% endif %}
+                    </article>
+
+                    <article id="about-source-publications" data-about-source="publications">
+                        <p class="about-detail-kicker">Section 16 · Documenting institutional information</p>
+                        <h2>Our Publications and References</h2>
+                        <p>Important statements should link to evidence that supports the statement beside it. Reference records should identify the source title, author or issuing organization, publication date, document type and direct link where available.</p>
+                        <ul><li>Official M.O.D. publications and approved constitutions.</li><li>Catholic Diocese of Nsukka records and notices.</li><li>Historical brochures and approved circulars.</li><li>Newspaper and Catholic news reports.</li><li>Verified interviews and oral-history records.</li></ul>
+                        <p class="about-status-note"><strong>Reference links are pending source review.</strong> The supplied draft names source categories but does not provide complete bibliographic details or direct URLs, so no links have been inferred.</p>
+                        {% if about_references.publications %}{% include "public/about/_references.html" with references=about_references.publications %}{% endif %}
+                    </article>
+
+                    <article id="about-source-join" data-about-source="join">
+                        <p class="about-detail-kicker">Section 17 · Faith. Discipline. Service.</p>
+                        <h2>Become Part of the Movement</h2>
+                        <p>Visitors are invited to learn about the movement, understand its values and explore its activities. Those interested in membership should use the official registration process and follow approved requirements. Registration does not guarantee automatic approval.</p>
+                        <a class="about-button about-button--green" href="{% url 'members:register' %}">Register with the existing application process <span aria-hidden="true">→</span></a>
+                        {% if about_references.join %}{% include "public/about/_references.html" with references=about_references.join %}{% endif %}
+                    </article>
+
+                    <article id="about-source-contact" data-about-source="contact">
+                        <p class="about-detail-kicker">Section 18 · Official contact and information</p>
+                        <h2>Contact M.O.D. Nsukka Diocese</h2>
+                        <p>Use the institutional contact details currently published on this platform. Contact and social links are included only where they are configured as official platform information.</p>
+                        <p><strong>Email:</strong> <a href="mailto:{{ public_contact.email }}">{{ public_contact.email }}</a></p>
+                        <p><strong>Telephone / messaging:</strong> <a href="{{ public_contact.telegram_url }}" target="_blank" rel="noopener noreferrer">{{ public_contact.telegram }}</a></p>
+                        <address>{% for line in public_contact.headquarters %}<span>{{ line }}</span>{% endfor %}</address>
+                        {% if about_references.contact %}{% include "public/about/_references.html" with references=about_references.contact %}{% endif %}
+                    </article>
+
+                    <article id="about-source-references" data-about-source="references">
+                        <p class="about-detail-kicker">Section 19 · References and further reading</p>
+                        <h2>References and Further Reading</h2>
+                        <p>Section-specific sources will appear next to the claims they support. The supplied working draft calls for references from official M.O.D. publications, Catholic Diocese of Nsukka records, approved constitutions and handbooks, newspaper reports, Catholic news publications, historical brochures and verified interviews.</p>
+                        <p class="about-status-note"><strong>Bibliography pending:</strong> Complete titles, authors or issuing bodies, dates and direct source links were not included in the supplied document. References will be added when those records are available and checked.</p>
+                        {% if about_references.references %}{% include "public/about/_references.html" with references=about_references.references %}{% endif %}
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="about-cta" aria-labelledby="about-cta-title">
+            <div class="about-container about-cta__inner">
+                <div><p class="about-section-kicker">Be Part of the Movement</p><h2 id="about-cta-title">Join a faith-filled community devoted to service.</h2></div>
+                <a class="about-button about-button--gold" href="{% url 'members:register' %}">Register now <span aria-hidden="true">→</span></a>
+            </div>
+        </section>
+    </div>
+
+    <footer class="about-footer" id="about-contact">
+        <div class="about-container">
+            <div class="about-footer__main">
+                <div class="about-footer__brand">
+                    <a class="about-brand about-brand--footer" href="{% url 'public_home' %}">
+                        <span class="about-brand__mark"><img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="54" height="54" loading="lazy"></span>
+                        <span class="about-brand__text"><strong>M.O.D. Nsukka Diocese</strong><span>Faith · Discipline · Service</span></span>
+                    </a>
+                    <p>{{ public_contact.command }}</p>
+                </div>
+                <div class="about-footer__links">
+                    <h2>Quick Links</h2>
+                    <a href="{% url 'public_home' %}">Home</a>
+                    <a href="{% url 'public_about' %}">About</a>
+                    <a href="{% url 'public_membership_verification' %}">Verify Membership</a>
+                    <a href="{% url 'public_updates:list' %}">Updates</a>
+                    <a href="{% url 'public_contact' %}">Contact</a>
+                    <a href="{% url 'members:register' %}">Membership</a>
+                    <a href="{% url 'public_events:event-list' %}">Activities &amp; Gallery</a>
+                </div>
+                <div class="about-footer__links">
+                    <h2>Member Services</h2>
+                    <a href="{% url 'account_system:personal_account_login' %}">Member Login</a>
+                    <a href="{% url 'members:register' %}">Register</a>
+                    <a href="{% url 'public_updates:list' %}">News &amp; Updates</a>
+                </div>
+                <div class="about-footer__contact">
+                    <h2>Contact Us</h2>
+                    <a href="mailto:{{ public_contact.email }}">{{ public_contact.email }}</a>
+                    <a href="{{ public_contact.telegram_url }}" target="_blank" rel="noopener noreferrer">{{ public_contact.telegram }}</a>
+                    <address>{% for line in public_contact.headquarters %}<span>{{ line }}</span>{% endfor %}</address>
+                </div>
+            </div>
+            <div class="about-footer__bottom">
+                <span>© {% now "Y" %} M.O.D. Nsukka Diocese. All rights reserved.</span>
+                <span>Faith · Discipline · Service</span>
+            </div>
+        </div>
+    </footer>
+
+    <div class="about-sheet-backdrop" data-about-sheet-backdrop hidden>
+        <section class="about-sheet" id="about-sheet" role="dialog" aria-modal="true"
+                 aria-labelledby="about-sheet-title" tabindex="-1" data-about-sheet>
+            <div class="about-sheet__handle" aria-hidden="true"></div>
+            <header class="about-sheet__header">
+                <span class="about-story-card__icon" aria-hidden="true" data-about-sheet-icon>♧</span>
+                <h2 id="about-sheet-title" data-about-sheet-title>About M.O.D.</h2>
+                <button type="button" class="about-sheet__close" data-about-sheet-close aria-label="Close topic">×</button>
+            </header>
+            <div class="about-sheet__content" data-about-sheet-content></div>
+        </section>
+    </div>
+
+    <dialog class="about-lightbox" aria-label="Image viewer" data-about-lightbox-dialog>
+        <div class="about-lightbox__toolbar">
+            <p data-about-lightbox-caption></p>
+            <button type="button" data-about-lightbox-close aria-label="Close image viewer">×</button>
+        </div>
+        <div class="about-lightbox__stage" data-about-lightbox-stage>
+            <button type="button" class="about-lightbox__nav about-lightbox__nav--previous" data-about-lightbox-previous aria-label="Previous image">‹</button>
+            <img src="" alt="" data-about-lightbox-image>
+            <button type="button" class="about-lightbox__nav about-lightbox__nav--next" data-about-lightbox-next aria-label="Next image">›</button>
+        </div>
+        <p class="about-lightbox__count" data-about-lightbox-count aria-live="polite"></p>
+    </dialog>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script src="{% static 'js/pages/public-photo-slideshow.js' %}?v=20261212-slideshow-1" defer></script>
+<script src="{% static 'js/pages/about-page.js' %}?v=20261211-1" defer></script>
+{% endblock %}

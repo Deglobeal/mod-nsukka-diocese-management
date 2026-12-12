@@ -131,7 +131,7 @@ def signature_image_upload_path(instance, filename):
 @deconstructible
 class SignatureImageValidator:
     def __call__(self, uploaded_file):
-        from PIL import Image, UnidentifiedImageError
+        from PIL import Image, ImageOps, UnidentifiedImageError
 
         if uploaded_file.size > MAX_SIGNATURE_IMAGE_SIZE:
             raise ValidationError("Signature images must not exceed 2 MB.")
@@ -156,7 +156,25 @@ class SignatureImageValidator:
                     raise ValidationError(
                         "Upload a valid JPEG signature image."
                     )
+                width, height = image.size
+                if (
+                    width < 40 or height < 40 or width > 8000 or
+                    height > 8000 or width * height > 40_000_000
+                ):
+                    raise ValidationError(
+                        "Signature images must have usable dimensions."
+                    )
                 image.verify()
+            uploaded_file.seek(0)
+            with Image.open(uploaded_file) as image:
+                sample = ImageOps.exif_transpose(image).convert("L")
+                sample.thumbnail((320, 160))
+                dark_pixels = sum(sample.histogram()[:155])
+                minimum_ink = max(8, int(sample.width * sample.height * 0.0008))
+                if dark_pixels < minimum_ink:
+                    raise ValidationError(
+                        "The signature image appears blank. Upload a clear photograph of your handwritten signature."
+                    )
         except (
             UnidentifiedImageError,
             OSError,

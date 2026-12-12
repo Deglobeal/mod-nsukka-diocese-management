@@ -25,6 +25,13 @@ class SignatureImageValidatorTests(SimpleTestCase):
         image.save(buffer, format="JPEG", quality=90)
         return buffer.getvalue()
 
+    def make_blank_jpeg(self):
+        buffer = BytesIO()
+        Image.new("RGB", (240, 80), color="white").save(
+            buffer, format="JPEG", quality=90
+        )
+        return buffer.getvalue()
+
     def upload(self, name, content):
         return SimpleUploadedFile(
             name,
@@ -35,6 +42,14 @@ class SignatureImageValidatorTests(SimpleTestCase):
     def test_accepts_valid_jpeg_signature(self):
         upload = self.upload("signature.jpg", self.make_jpeg())
         validate_signature_image(upload)
+
+    def test_rejects_blank_signature_image(self):
+        upload = self.upload("signature.jpg", self.make_blank_jpeg())
+        with self.assertRaisesMessage(
+            ValidationError,
+            "The signature image appears blank.",
+        ):
+            validate_signature_image(upload)
 
     def test_rejects_png_signature(self):
         upload = self.upload("signature.png", b"\x89PNG\r\n\x1a\n")

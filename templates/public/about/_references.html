@@ -1,0 +1,15 @@
+{% if references %}
+<aside class="about-references" aria-label="Sources and references">
+    <h3>Sources &amp; references</h3>
+    <ul>
+        {% for reference in references %}
+        <li>
+            <a href="{{ reference.url }}" target="_blank" rel="noopener noreferrer">
+                {{ reference.title }} <span class="visually-hidden">(opens in a new tab)</span>
+            </a>
+            {% if reference.publisher %}<span>{{ reference.publisher }}</span>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</aside>
+{% endif %}

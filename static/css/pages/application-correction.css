@@ -6,3 +6,22 @@
 .application-correction-form__field select,
 .application-correction-form__field textarea { width: 100%; max-width: 100%; }
 .application-correction-complete { margin: 3rem 0; padding: 1.25rem 0; }
+
+@media (max-width: 600px) {
+    .application-correction-page,
+    .application-correction-complete {
+        margin-block: 1rem;
+        padding: .75rem 0;
+    }
+
+    .application-correction-form {
+        gap: .75rem;
+    }
+
+    .application-correction-form__field input,
+    .application-correction-form__field select,
+    .application-correction-form__field textarea {
+        box-sizing: border-box;
+        min-height: 44px;
+    }
+}

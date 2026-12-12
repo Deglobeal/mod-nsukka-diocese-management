@@ -1065,11 +1065,61 @@ body[data-mod-theme="command"] .registration-button:hover {
 }
 
 .registration-signature-pad {
+    display: block;
     width: 100%;
-    overflow: hidden;
+    height: clamp(170px, 28vw, 240px);
+    max-width: 780px;
     border: 1px solid var(--color-border, #cfc6df);
-    border-radius: var(--radius-md, 8px);
+    border-radius: 12px;
     background: #fff;
+    box-shadow: inset 0 1px 3px rgb(13 40 25 / 8%);
+    touch-action: none;
+    cursor: crosshair;
+}
+
+.registration-signature-hint {
+    margin: .5rem 0 .9rem;
+    color: var(--color-text-muted, #59645d);
+    font-size: .82rem;
+}
+
+.registration-signature-preview-panel:not([hidden]) {
+    display: grid;
+    justify-items: start;
+    gap: .45rem;
+    max-width: 520px;
+    margin: .8rem 0;
+    padding: .8rem;
+    border: 1px solid var(--color-border, #cfc6df);
+    border-radius: 10px;
+    background: #f7faf7;
+}
+
+.registration-signature-preview-panel img {
+    display: block;
+    width: 100%;
+    max-height: 130px;
+    object-fit: contain;
+    background: #fff;
+}
+
+.registration-signature-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .55rem;
+}
+
+@media (max-width: 560px) {
+    .registration-signature-pad {
+        height: clamp(160px, 48vw, 205px);
+    }
+
+    .registration-signature-actions > button {
+        flex: 1 1 auto;
+        min-height: 42px;
+        padding: .55rem .7rem;
+        font-size: .8rem;
+    }
 }
 
 #registration-signature-canvas {
@@ -1752,4 +1802,288 @@ body[data-mod-theme="command"] .registration-button:hover {
     .registration-consent {
         transition: none;
     }
+}
+
+/* Registration journey layout: desktop rail with a compact mobile header. */
+.registration-page.registration-page--form {
+    width: min(100% - 2rem, 1240px);
+    max-width: 1240px;
+    margin: clamp(1rem, 3vw, 2.5rem) auto;
+}
+
+.registration-layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+    align-items: stretch;
+    gap: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.registration-sidebar {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    min-width: 0;
+    padding: clamp(1rem, 2vw, 1.5rem);
+    border: 1px solid #0b5230;
+    border-radius: 14px;
+    background: linear-gradient(155deg, #07542e, #00371f 75%);
+    color: #fff;
+}
+
+.registration-sidebar-brand {
+    display: grid;
+    justify-items: center;
+    gap: .45rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgb(255 255 255 / 35%);
+    text-align: center;
+}
+
+.registration-sidebar-brand img {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    object-fit: contain;
+}
+
+.registration-sidebar-brand strong {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1rem;
+}
+
+.registration-sidebar-brand span,
+.registration-sidebar-motto {
+    color: #f4d34e;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: .83rem;
+    font-style: italic;
+}
+
+.registration-sidebar-caption {
+    margin: 1rem 0 .55rem;
+    color: #f4d34e;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.registration-sidebar-steps {
+    display: grid;
+    gap: .3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.registration-sidebar-steps li { min-width: 0; }
+
+.registration-step-indicator {
+    width: 100%;
+    min-height: 40px;
+    padding: .45rem .55rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: .78rem;
+    text-align: left;
+}
+
+.registration-step-indicator:disabled {
+    cursor: pointer;
+    opacity: .82;
+}
+
+.registration-step-indicator.is-current {
+    border-color: #e4b925;
+    background: #e4b925;
+    color: #12381f;
+    font-weight: 700;
+}
+
+.registration-step-indicator.is-complete::before {
+    content: "✓";
+    margin-right: .45rem;
+    color: #f4d34e;
+    font-weight: 800;
+}
+
+.registration-step-indicator:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.registration-sidebar-motto {
+    margin: auto 0 0;
+    padding-top: 1.25rem;
+    line-height: 1.45;
+    text-align: center;
+}
+
+.registration-layout > .registration-card {
+    min-width: 0;
+}
+
+.registration-layout .registration-branding { display: none; }
+
+.registration-subsection {
+    min-width: 0;
+    margin-top: 1.15rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.registration-subsection-title {
+    margin: 0 0 .7rem;
+    color: var(--color-primary);
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.registration-subsection .registration-section-description {
+    margin-bottom: .8rem;
+}
+
+.registration-review-list {
+    display: grid;
+    grid-template-columns: minmax(130px, .75fr) minmax(0, 1.5fr);
+    gap: 0;
+    margin: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.registration-review-list dt,
+.registration-review-list dd {
+    min-width: 0;
+    margin: 0;
+    padding: .55rem .7rem;
+    border-bottom: 1px solid var(--color-border);
+    font-size: .85rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.registration-review-list dt {
+    background: var(--color-surface-muted);
+    font-weight: 650;
+}
+
+.registration-review-photo img {
+    display: block;
+    width: min(180px, 45vw);
+    aspect-ratio: 4 / 5;
+    margin: 0 0 1rem;
+    border-radius: 10px;
+    object-fit: cover;
+}
+
+@media (max-width: 760px) {
+    .registration-page.registration-page--form {
+        width: min(100% - 1rem, 620px);
+        margin-block: .5rem;
+    }
+
+    .registration-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .55rem;
+    }
+
+    .registration-sidebar {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: .25rem .7rem;
+        padding: .55rem .7rem;
+        border-radius: 12px;
+    }
+
+    .registration-sidebar-brand {
+        grid-row: span 2;
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr);
+        justify-items: start;
+        align-items: center;
+        gap: 0 .5rem;
+        padding: 0;
+        border: 0;
+        text-align: left;
+    }
+
+    .registration-sidebar-brand img {
+        grid-row: span 2;
+        width: 42px;
+        height: 42px;
+    }
+
+    .registration-sidebar-brand strong { font-size: .82rem; }
+    .registration-sidebar-brand span { font-size: .68rem; }
+    .registration-sidebar-caption,
+    .registration-sidebar-motto { display: none; }
+
+    .registration-sidebar-steps {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: .3rem;
+        overflow-x: auto;
+        padding: .45rem 0 .1rem;
+        scrollbar-width: thin;
+    }
+
+    .registration-sidebar-steps li { flex: 0 0 auto; }
+
+    .registration-step-indicator {
+        width: auto;
+        min-height: 32px;
+        padding: .35rem .5rem;
+        border-color: rgb(255 255 255 / 28%);
+        font-size: .68rem;
+        white-space: nowrap;
+    }
+
+    .registration-step-indicator.is-complete::before { content: "✓"; }
+
+    .registration-layout > .registration-card {
+        padding: clamp(.75rem, 3vw, 1rem);
+        border-radius: 12px;
+    }
+
+    .registration-layout .registration-branding__logo {
+        width: 52px;
+        height: 52px;
+    }
+
+    .registration-layout .registration-branding { display: none; }
+
+    .registration-layout .registration-title {
+        font-size: clamp(1.2rem, 5vw, 1.55rem);
+    }
+
+    .registration-layout .registration-description,
+    .registration-layout .registration-notice {
+        font-size: .84rem;
+        line-height: 1.45;
+    }
+
+    .registration-layout .registration-section-title {
+        font-size: clamp(1rem, 4.2vw, 1.2rem);
+    }
+
+    .registration-review-list {
+        grid-template-columns: minmax(100px, .8fr) minmax(0, 1.2fr);
+    }
+
+    .registration-review-list dt,
+    .registration-review-list dd {
+        padding: .45rem .5rem;
+        font-size: .78rem;
+    }
+}
+
+@media (max-width: 360px) {
+    .registration-page.registration-page--form { width: min(100% - .5rem, 620px); }
+    .registration-sidebar { padding-inline: .5rem; }
+    .registration-layout > .registration-card { padding: .65rem; }
+    .registration-review-list { grid-template-columns: minmax(85px, .75fr) minmax(0, 1.25fr); }
 }

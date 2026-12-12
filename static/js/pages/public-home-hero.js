@@ -5,9 +5,6 @@
         const slides = Array.from(
             hero.querySelectorAll("[data-public-hero-slide]"),
         );
-        const mediaSlides = Array.from(
-            hero.querySelectorAll("[data-public-hero-media-slide]"),
-        );
         const controls = hero.querySelector("[data-public-hero-controls]");
         const stage = hero.querySelector("[data-public-hero-stage]");
 
@@ -65,16 +62,6 @@
                     `${slideIndex + 1} of ${slides.length}`,
                 );
                 slide.inert = !isActive;
-                if (mediaSlides[slideIndex]) {
-                    mediaSlides[slideIndex].classList.toggle(
-                        "is-active",
-                        isActive,
-                    );
-                    mediaSlides[slideIndex].setAttribute(
-                        "aria-hidden",
-                        String(!isActive),
-                    );
-                }
                 indicatorButtons[slideIndex].setAttribute(
                     "aria-current",
                     String(isActive),

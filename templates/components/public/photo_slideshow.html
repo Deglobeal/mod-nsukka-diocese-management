@@ -1,0 +1,33 @@
+{% if photographs %}
+<div class="public-photo-slideshow" data-photo-slideshow role="region"
+     aria-roledescription="carousel" aria-label="{{ slideshow_label }}">
+    <div class="public-photo-slideshow__track" data-photo-track>
+        {% for photograph in photographs %}
+        <figure class="public-photo-slideshow__slide{% if forloop.first %} is-active{% endif %}"
+                data-photo-slide aria-label="{{ forloop.counter }} of {{ photographs|length }}"
+                {% if not forloop.first %}aria-hidden="true"{% endif %}>
+            <img src="{{ photograph.src }}" alt="{{ photograph.alt }}"
+                 width="960" height="720" decoding="async"
+                 {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %}>
+            {% if photograph.caption %}<figcaption>{{ photograph.caption }}</figcaption>{% endif %}
+        </figure>
+        {% endfor %}
+    </div>
+    {% if photographs|length > 1 %}
+    <div class="public-photo-slideshow__controls" data-photo-controls
+         role="group" aria-label="Photograph slideshow controls">
+        <button type="button" data-photo-previous aria-label="Previous photograph">‹</button>
+        <span class="public-photo-slideshow__counter" data-photo-counter aria-live="polite"></span>
+        <button type="button" data-photo-next aria-label="Next photograph">›</button>
+        <button type="button" class="public-photo-slideshow__toggle" data-photo-toggle
+                aria-label="Pause automatic photograph rotation" aria-pressed="false">Pause</button>
+    </div>
+    {% endif %}
+</div>
+{% else %}
+<div class="public-photo-slideshow public-photo-slideshow--empty" role="img"
+     aria-label="{{ slideshow_label }}. No approved public photographs are available yet.">
+    <span class="public-photo-slideshow__empty-mark" aria-hidden="true">M.O.D.</span>
+    <p>{{ empty_message }}</p>
+</div>
+{% endif %}

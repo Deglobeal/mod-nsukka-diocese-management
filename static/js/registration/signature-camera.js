@@ -3,6 +3,7 @@ import {
     exportSignatureCrop,
     initialCropRect,
     moveCropRect,
+    mapCropRectToSource,
     resizeCropRect
 } from "./signature-crop.mjs";
 
@@ -26,6 +27,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const preview = document.getElementById("registration-signature-preview");
     const adjustCropButton = document.getElementById("signature-adjust-crop");
     const reviewRetakeButton = document.getElementById("signature-review-retake");
+    const confirmSignatureButton = document.getElementById("signature-confirm");
+    const uploadInput = document.getElementById("signature-image-upload");
+    const signatureSection = document.querySelector(".registration-signature-section");
     const status = document.getElementById("registration-signature-upload-status");
     const error = document.getElementById("signature-camera-error");
 
@@ -34,7 +38,8 @@ document.addEventListener("DOMContentLoaded", function () {
         !placeholder || !startButton || !captureButton || !cropEditor ||
         !cropViewport || !cropSource || !cropOverlay || !cropSelection ||
         !cropConfirmButton || !cropRetakeButton || !review || !preview ||
-        !adjustCropButton || !reviewRetakeButton || !status || !error
+        !adjustCropButton || !reviewRetakeButton || !confirmSignatureButton ||
+        !uploadInput || !signatureSection || !status || !error
     ) return;
 
     const MAX_SOURCE_DIMENSION = 1600;
@@ -89,12 +94,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function clearSignature() {
         input.value = "";
+        uploadInput.value = "";
         sourceBlob = null;
         cropRect = null;
         previousCropBounds = null;
         activePointer = null;
         cropEditing = false;
         signatureConfirmed = false;
+        signatureSection.dataset.signatureConfirmed = "false";
+        confirmSignatureButton.disabled = true;
         releasePhotoUrls();
         cropSource.removeAttribute("src");
         preview.removeAttribute("src");
@@ -319,6 +327,37 @@ document.addEventListener("DOMContentLoaded", function () {
         status.textContent = "Preparing the cropped JPEG…";
         clearError();
         try {
+            const sourceRect = mapCropRectToSource(
+                cropRect,
+                currentCropBounds(),
+                cropSource.naturalWidth,
+                cropSource.naturalHeight
+            );
+            const sample = document.createElement("canvas");
+            sample.width = 128;
+            sample.height = 96;
+            const sampleContext = sample.getContext("2d", { willReadFrequently: true });
+            if (!sampleContext) throw new Error("Signature image validation is unavailable in this browser.");
+            sampleContext.drawImage(
+                cropSource,
+                sourceRect.x,
+                sourceRect.y,
+                sourceRect.width,
+                sourceRect.height,
+                0,
+                0,
+                sample.width,
+                sample.height
+            );
+            const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+            let darkPixels = 0;
+            for (let index = 0; index < pixels.length; index += 4) {
+                const luminance = 0.299 * pixels[index] + 0.587 * pixels[index + 1] + 0.114 * pixels[index + 2];
+                if (luminance < 155) darkPixels += 1;
+            }
+            if (darkPixels < 8) {
+                throw new Error("No clear handwritten signature was found in this crop. Adjust the crop or retake the photograph.");
+            }
             const blob = await exportSignatureCrop(
                 cropSource,
                 cropRect,
@@ -340,8 +379,10 @@ document.addEventListener("DOMContentLoaded", function () {
             review.hidden = false;
             cropEditing = false;
             signatureConfirmed = true;
+            signatureSection.dataset.signatureConfirmed = "false";
+            confirmSignatureButton.disabled = false;
             setSubmitButtonsDisabled(false);
-            status.textContent = "Cropped signature ready. Review it before submitting.";
+            status.textContent = "Cropped signature ready. Review it, then confirm to continue.";
         } catch (exception) {
             showError(exception.message || "The cropped signature could not be prepared. Adjust the crop or retake the photo.");
             status.textContent = "Adjust the crop or retake the photograph.";
@@ -356,6 +397,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!sourceBlob || encoding) return;
         input.value = "";
         signatureConfirmed = false;
+        signatureSection.dataset.signatureConfirmed = "false";
+        confirmSignatureButton.disabled = true;
         cropEditing = true;
         review.hidden = true;
         cropEditor.hidden = false;
@@ -420,6 +463,65 @@ document.addEventListener("DOMContentLoaded", function () {
         }, "image/jpeg", 0.92);
     }
 
+    async function loadUploadedPhotograph(file) {
+        if (!file) return;
+        if (!/^image\/(jpeg|png)$/.test(file.type) || file.size > 10 * 1024 * 1024) {
+            showError("Choose a JPEG or PNG signature photograph up to 10 MB.");
+            uploadInput.value = "";
+            return;
+        }
+        encoding = true;
+        clearError();
+        status.textContent = "Preparing the signature photograph…";
+        try {
+            let bitmap;
+            try {
+                bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+            } catch (_error) {
+                bitmap = await createImageBitmap(file);
+            }
+            if (bitmap.width < 100 || bitmap.height < 60) {
+                bitmap.close();
+                throw new Error("The photograph is too small to crop clearly. Choose a higher-resolution image.");
+            }
+            const scale = Math.min(1, MAX_SOURCE_DIMENSION / Math.max(bitmap.width, bitmap.height));
+            captureCanvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            captureCanvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const context = captureCanvas.getContext("2d", { alpha: false });
+            if (!context) throw new Error("Signature image processing is unavailable in this browser.");
+            context.fillStyle = "#fff";
+            context.fillRect(0, 0, captureCanvas.width, captureCanvas.height);
+            context.drawImage(bitmap, 0, 0, captureCanvas.width, captureCanvas.height);
+            bitmap.close();
+            captureCanvas.toBlob(function (blob) {
+                encoding = false;
+                if (!blob || blob.type !== "image/jpeg") {
+                    showError("The photograph could not be prepared. Choose another image or use the camera.");
+                    status.textContent = "Signature photograph required.";
+                    return;
+                }
+                showCropEditor(blob);
+            }, "image/jpeg", 0.94);
+        } catch (exception) {
+            encoding = false;
+            showError(exception.message || "The photograph could not be read. Choose another image or use the camera.");
+            status.textContent = "Signature photograph required.";
+            uploadInput.value = "";
+        }
+    }
+
+    function confirmSignature() {
+        if (!signatureConfirmed || !input.files.length) {
+            showError("Crop and preview a usable signature photograph before confirming.");
+            return;
+        }
+        signatureSection.dataset.signatureConfirmed = "true";
+        status.textContent = "Signature confirmed.";
+        const next = Array.from(form.querySelectorAll(".registration-step-navigation button"))
+            .find((button) => button.textContent.trim() === "Next" && !button.closest("nav").hidden);
+        if (next) next.click();
+    }
+
     function handleViewportResize() {
         if (cropEditor.hidden || !cropRect) return;
         const bounds = currentCropBounds();
@@ -442,6 +544,10 @@ document.addEventListener("DOMContentLoaded", function () {
     cropRetakeButton.addEventListener("click", startCamera);
     reviewRetakeButton.addEventListener("click", startCamera);
     adjustCropButton.addEventListener("click", adjustCrop);
+    confirmSignatureButton.addEventListener("click", confirmSignature);
+    uploadInput.addEventListener("change", function () {
+        loadUploadedPhotograph(uploadInput.files && uploadInput.files[0]);
+    });
 
     cropOverlay.addEventListener("pointerdown", beginCropPointer);
     cropOverlay.addEventListener("pointermove", moveCropPointer);

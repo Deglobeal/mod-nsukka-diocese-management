@@ -1,0 +1,11 @@
+{% extends "notifications/email/base.html" %}
+{% block content %}
+<h1 style="margin:16px 0;color:{{ email_green }};font-size:22px;">Public website contact enquiry</h1>
+<p><strong>Name:</strong> {{ contact_name }}</p>
+<p><strong>Email:</strong> <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+{% if contact_phone %}<p><strong>Phone:</strong> {{ contact_phone }}</p>{% endif %}
+<p><strong>Subject:</strong> {{ contact_subject }}</p>
+<p><strong>Submitted:</strong> {{ submitted_at }}</p>
+<h2 style="color:{{ email_green }};font-size:17px;">Message</h2>
+<p style="white-space:pre-wrap;">{{ contact_message }}</p>
+{% endblock %}

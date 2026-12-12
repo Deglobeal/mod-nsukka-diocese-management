@@ -120,6 +120,9 @@ test("registration signature flow uses camera capture and applicant-controlled p
     assert.match(camera, /resizeCropRect\(/);
     assert.match(camera, /input\.files\s*=\s*transfer\.files/);
     assert.match(camera, /cropEditing\s*\|\|\s*!signatureConfirmed/);
+    assert.match(camera, /No clear handwritten signature was found/);
+    assert.match(camera, /signatureSection\.dataset\.signatureConfirmed = "true"/);
+    assert.match(camera, /loadUploadedPhotograph/);
     assert.doesNotMatch(camera, /detectInk|connectedComponent|floodFill/);
     assert.match(template, /accept="image\/jpeg" hidden/);
     assert.match(template, /Drag the box to move it\. Drag a handle to resize it/);

@@ -4,25 +4,32 @@
 {% block title %}Membership Registration | M.O.D. Nsukka Diocese{% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/registration.css' %}?v=responsive98-1">
+<link rel="stylesheet" href="{% static 'css/pages/home.css' %}?v=20261212-mobile-1">
+<link rel="stylesheet" href="{% static 'css/pages/public-pages.css' %}?v=public-suite-1">
+<link rel="stylesheet" href="{% static 'css/pages/home-themes.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/registration.css' %}?v=responsive-registration-20261212">
 {% endblock %}
 
 {% block content %}
-<section class="registration-page">
+{% include "registration/partials/registration_header.html" %}
+<section class="registration-page registration-page--form">
+    <div class="registration-layout">
+    <aside class="registration-sidebar" aria-label="Registration steps">
+        <div class="registration-sidebar-brand">
+            <img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="M.O.D. Nsukka Diocese logo" width="64" height="64">
+            <strong>M.O.D. Nsukka Diocese</strong>
+            <span>Faith · Discipline · Service</span>
+        </div>
+        <p class="registration-sidebar-caption">Registration steps</p>
+        <ol class="registration-sidebar-steps" data-registration-steps></ol>
+        <p class="registration-sidebar-motto">Together in Faith, Discipline and Service</p>
+    </aside>
     <div class="registration-card">
-    <div class="registration-branding"
-         aria-label="M.O.D. Nsukka Diocese and Saint Theresa">
+    <div class="registration-branding" aria-label="M.O.D. Nsukka Diocese">
         <img
             class="registration-branding__logo"
             src="{% static 'images/branding/mainmodlogo.jpg' %}"
             alt="M.O.D. Nsukka Diocese logo"
-            width="80"
-            height="80"
-        >
-        <img
-            class="registration-branding__logo registration-branding__logo--saint"
-            src="{% static 'images/branding/st_theresa.jpeg' %}"
-            alt="Saint Theresa"
             width="80"
             height="80"
         >
@@ -40,7 +47,7 @@
             login account or mean your membership has been approved.
         </p>
 
-        <form method="post"
+        <form id="registration-form" method="post"
               enctype="multipart/form-data"
               novalidate
               data-lga-data-url="{% static 'data/nigeria-lgas.json' %}">
@@ -78,14 +85,162 @@
             {% endif %}
 
             <section class="registration-section" aria-labelledby="registration-section-a">
-                <h2 class="registration-section-title" id="registration-section-a">Section 1 — Personal Information</h2>
-                <p class="registration-section-description">Enter your personal and contact details. Wear your M.O.D. uniform for your photograph.</p>
+                <h2 class="registration-section-title" id="registration-section-a">Step 1 — Personal Information</h2>
+                <p class="registration-section-description">Enter your personal, contact and residential details. Wear your M.O.D. uniform for your photograph.</p>
                 <div class="registration-grid">
                     {% include "registration/partials/registration_field.html" with field=form.last_name %}
                     {% include "registration/partials/registration_field.html" with field=form.first_name %}
                     {% include "registration/partials/registration_field.html" with field=form.middle_name %}
                     {% include "registration/partials/registration_field.html" with field=form.sex %}
                     {% include "registration/partials/registration_field.html" with field=form.date_of_birth %}
+                    {% include "registration/partials/registration_field.html" with field=form.phone_number %}
+                    {% include "registration/partials/registration_field.html" with field=form.email %}
+                    {% include "registration/partials/registration_field.html" with field=form.marital_status %}
+                    {% include "registration/partials/registration_field.html" with field=form.state_of_origin %}
+                    {% include "registration/partials/registration_field.html" with field=form.local_government_area %}
+                    {% include "registration/partials/registration_field.html" with field=form.village_town %}
+                    {% include "registration/partials/registration_field.html" with field=form.residential_address %}
+                    {% include "registration/partials/registration_field.html" with field=form.occupation %}
+                    {% include "registration/partials/registration_field.html" with field=form.home_diocese %}
+                </div>
+                <p class="registration-help">Marital status is recorded for administrative consideration; it does not by itself determine eligibility for an office.</p>
+            </section>
+
+            <section class="registration-section" aria-labelledby="registration-section-b">
+                <h2 class="registration-section-title" id="registration-section-b">Step 2 — Membership Classification</h2>
+                <p class="registration-section-description">Choose your membership category and provide the required sponsor and membership details.</p>
+                <div class="registration-grid">
+                    {% include "registration/partials/registration_field.html" with field=form.category %}
+                    <p id="optional-organization-fields-help" class="registration-help" role="status" aria-live="polite" hidden>
+                        Parish and Deanery are optional for Chaplain, Sister Advisors/Animators, and Religious applicants. You may select a Deanery without selecting a Parish, select both a Deanery and Parish, or leave both blank if yours is not listed.
+                    </p>
+                    <p id="sister-advisor-sex-requirement" class="registration-help" role="status" aria-live="polite" hidden>
+                        Sister Advisors/Animators must be female. Select Female in the Sex field in Section 1 to continue.
+                    </p>
+                    {% include "registration/partials/registration_field.html" with field=form.first_rank %}
+                    {% include "registration/partials/registration_field.html" with field=form.current_rank %}
+                    <div class="registration-field registration-radio-field">
+                        <span class="registration-field-label">Baptized Catholic? <span aria-hidden="true">*</span></span>
+                        <div class="registration-radio-options" role="group" aria-label="Baptized Catholic?">
+                            {{ form.baptized_catholic }}
+                        </div>
+                        {% for error in form.baptized_catholic.errors %}<p class="registration-error">{{ error }}</p>{% endfor %}
+                    </div>
+                    <div class="registration-field registration-radio-field">
+                        <span class="registration-field-label">Confirmed? <span aria-hidden="true">*</span></span>
+                        <div class="registration-radio-options" role="group" aria-label="Confirmed?">
+                            {{ form.confirmed }}
+                        </div>
+                        {% for error in form.confirmed.errors %}<p class="registration-error">{{ error }}</p>{% endfor %}
+                    </div>
+                </div>
+                <h3 class="registration-subsection-title">Sponsor / Referee Verification</h3>
+                <p>Enter the official M.O.D. Membership ID supplied by your active sponsor. An authorized first-member candidate should enter the one-time registration ID supplied by the Diocese.</p>
+                <div class="registration-grid">
+                    <div class="registration-field registration-sponsor-field">
+                        {% include "registration/partials/registration_field.html" with field=form.sponsor_membership_id %}
+                        <button
+                            class="registration-button registration-sponsor-verify"
+                            id="sponsor-verify-button"
+                            type="button"
+                            data-lookup-url="{% url 'members:sponsor_verify' %}"
+                            data-csrf-refresh-url="{% url 'members:registration_csrf_token' %}"
+                        >
+                            Verify ID
+                        </button>
+                        <p
+                            class="registration-sponsor-result"
+                            id="sponsor-verify-result"
+                            role="status"
+                            aria-live="polite"
+                            aria-atomic="true"
+                        ></p>
+                    </div>
+                    {% include "registration/partials/registration_field.html" with field=form.sponsor_additional_phone %}
+                    {% include "registration/partials/registration_field.html" with field=form.sponsor_rank %}
+                </div>
+                <p class="registration-notice">For ordinary registrations, a successful sponsor match confirms the sponsor's identity and saved phone number, and a separate authorization request is sent after submission.</p>
+            </section>
+
+            <section class="registration-section" aria-labelledby="registration-section-c">
+                <h2 class="registration-section-title" id="registration-section-c">Step 3 — Church &amp; Organisational Information</h2>
+                <p class="registration-section-description">Provide your church placement and next-of-kin information.</p>
+                <div class="registration-subsection">
+                    <h3 class="registration-subsection-title">Church placement</h3>
+                    <div class="registration-fixed-value"><span class="registration-fixed-label">Diocese *</span><strong>Nsukka Diocese</strong></div>
+                    <div class="registration-grid">
+                        {% include "registration/partials/registration_field.html" with field=form.deanery %}
+                        {% include "registration/partials/registration_field.html" with field=form.parish %}
+                        {% include "registration/partials/registration_field.html" with field=form.station %}
+                        {% include "registration/partials/registration_field.html" with field=form.admission_date %}
+                        {% include "registration/partials/registration_field.html" with field=form.previous_diocese %}
+                    </div>
+                </div>
+                <div class="registration-subsection">
+                <h3 class="registration-subsection-title">Next of kin and emergency contacts</h3>
+                <h3 class="registration-subsection-title">Next of Kin</h3>
+                <div class="registration-grid">
+                    {% include "registration/partials/registration_field.html" with field=form.next_of_kin_name %}
+                    {% include "registration/partials/registration_field.html" with field=form.next_of_kin_phone %}
+                    {% include "registration/partials/registration_field.html" with field=form.next_of_kin_relationship %}
+                    <div class="registration-relationship-other" data-relationship-other-container hidden>
+                        {% include "registration/partials/registration_field.html" with field=form.next_of_kin_relationship_other %}
+                    </div>
+                </div>
+                <h3 class="registration-subsection-title">Emergency Contact 1</h3>
+                <div class="registration-grid">
+                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_name %}
+                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_phone %}
+                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_relationship %}
+                    <div class="registration-relationship-other" data-relationship-other-container hidden>
+                        {% include "registration/partials/registration_field.html" with field=form.emergency_contact_relationship_other %}
+                    </div>
+                </div>
+                <h3 class="registration-subsection-title">Emergency Contact 2</h3>
+                <div class="registration-grid">
+                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_2_name %}
+                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_2_phone %}
+                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_2_relationship %}
+                    <div class="registration-relationship-other" data-relationship-other-container hidden>
+                        {% include "registration/partials/registration_field.html" with field=form.emergency_contact_2_relationship_other %}
+                    </div>
+                </div>
+                </div>
+
+            </section>
+
+            <section class="registration-section registration-medical-section" aria-labelledby="registration-medical-heading">
+                <h2 class="registration-section-title" id="registration-medical-heading">Step 4 — Medical Information</h2>
+                <p class="registration-section-description">Share relevant health information for safe participation and emergency care. This information is confidential and restricted to authorized medical and diocesan personnel.</p>
+                <div class="registration-subsection">
+                    <h3 class="registration-subsection-title">Basic Health Information</h3>
+                    <div class="registration-grid">
+                        {% include "registration/partials/registration_field.html" with field=form.blood_group %}
+                        {% include "registration/partials/registration_field.html" with field=form.genotype %}
+                        {% include "registration/partials/registration_field.html" with field=form.height_cm %}
+                        {% include "registration/partials/registration_field.html" with field=form.weight_kg %}
+                    </div>
+                </div>
+                <div class="registration-subsection">
+                    <h3 class="registration-subsection-title">Confidential Medical Information</h3>
+                    <p class="registration-section-description">Medical conditions, allergies, medications and supporting evidence are private and are not shown on public membership verification.</p>
+                    <div class="registration-grid">
+                        {% include "registration/partials/registration_field.html" with field=form.medical_conditions %}
+                        {% include "registration/partials/registration_field.html" with field=form.allergies_medications %}
+                        {% include "registration/partials/registration_field.html" with field=form.medical_evidence %}
+                        {% include "registration/partials/registration_field.html" with field=form.medical_confidentiality_acknowledged %}
+                    </div>
+                </div>
+                <p class="registration-notice">Only authorized diocesan medical personnel may access confidential medical details and evidence.</p>
+            </section>
+
+            <section class="registration-section registration-photo-section"
+                     aria-labelledby="registration-photo-heading">
+                <h2 class="registration-section-title" id="registration-photo-heading">
+                    Step 5 — Profile Photograph
+                </h2>
+                <p class="registration-section-description">Complete the identity and liveness checks, then confirm your profile photograph.</p>
+                <div id="registration-photo-screen">
                     <div class="registration-field registration-camera-field">
                         <div class="passport-capture-card">
                             <header class="passport-capture-header">
@@ -135,160 +290,29 @@
                             </ul>
                         {% endif %}
                     </div>
-                    {% include "registration/partials/registration_field.html" with field=form.phone_number %}
-                    {% include "registration/partials/registration_field.html" with field=form.email %}
                 </div>
             </section>
 
-            <section class="registration-section" aria-labelledby="registration-section-b">
-                <h2 class="registration-section-title" id="registration-section-b">Section 2 — Membership &amp; Church Details</h2>
-                <p class="registration-section-description">Membership category, church affiliation, sacramental details and sponsor information.</p>
-                <div class="registration-fixed-value"><span class="registration-fixed-label">Diocese *</span><strong>Nsukka Diocese</strong></div>
-                <div class="registration-grid">
-                    {% include "registration/partials/registration_field.html" with field=form.category %}
-                    <p id="optional-organization-fields-help" class="registration-help" role="status" aria-live="polite" hidden>
-                        Parish and Deanery are optional for Chaplain, Sister Advisors/Animators, and Religious applicants. You may select a Deanery without selecting a Parish, select both a Deanery and Parish, or leave both blank if yours is not listed.
-                    </p>
-                    <p id="sister-advisor-sex-requirement" class="registration-help" role="status" aria-live="polite" hidden>
-                        Sister Advisors/Animators must be female. Select Female in the Sex field in Section 1 to continue.
-                    </p>
-                    {% include "registration/partials/registration_field.html" with field=form.deanery %}
-                    {% include "registration/partials/registration_field.html" with field=form.parish %}
-                    {% include "registration/partials/registration_field.html" with field=form.station %}
-                    {% include "registration/partials/registration_field.html" with field=form.admission_date %}
-                    {% include "registration/partials/registration_field.html" with field=form.first_rank %}
-                    {% include "registration/partials/registration_field.html" with field=form.current_rank %}
-                    <div class="registration-field registration-radio-field">
-                        <span class="registration-field-label">Baptized Catholic? <span aria-hidden="true">*</span></span>
-                        <div class="registration-radio-options" role="group" aria-label="Baptized Catholic?">
-                            {{ form.baptized_catholic }}
-                        </div>
-                        {% for error in form.baptized_catholic.errors %}<p class="registration-error">{{ error }}</p>{% endfor %}
-                    </div>
-                    <div class="registration-field registration-radio-field">
-                        <span class="registration-field-label">Confirmed? <span aria-hidden="true">*</span></span>
-                        <div class="registration-radio-options" role="group" aria-label="Confirmed?">
-                            {{ form.confirmed }}
-                        </div>
-                        {% for error in form.confirmed.errors %}<p class="registration-error">{{ error }}</p>{% endfor %}
-                    </div>
-                    {% include "registration/partials/registration_field.html" with field=form.previous_diocese %}
-                </div>
-                <h3 class="registration-section-title">Sponsor / Referee Verification</h3>
-                <p>Enter the official M.O.D. Membership ID supplied by your active sponsor. An authorized first-member candidate should enter the one-time registration ID supplied by the Diocese.</p>
-                <div class="registration-grid">
-                    <div class="registration-field registration-sponsor-field">
-                        {% include "registration/partials/registration_field.html" with field=form.sponsor_membership_id %}
-                        <button
-                            class="registration-button registration-sponsor-verify"
-                            id="sponsor-verify-button"
-                            type="button"
-                            data-lookup-url="{% url 'members:sponsor_verify' %}"
-                            data-csrf-refresh-url="{% url 'members:registration_csrf_token' %}"
-                        >
-                            Verify ID
-                        </button>
-                        <p
-                            class="registration-sponsor-result"
-                            id="sponsor-verify-result"
-                            role="status"
-                            aria-live="polite"
-                            aria-atomic="true"
-                        ></p>
-                    </div>
-                    {% include "registration/partials/registration_field.html" with field=form.sponsor_additional_phone %}
-                    {% include "registration/partials/registration_field.html" with field=form.sponsor_rank %}
-                </div>
-                <p class="registration-notice">For ordinary registrations, a successful sponsor match confirms the sponsor's identity and saved phone number, and a separate authorization request is sent after submission.</p>
-            </section>
-
-            <section class="registration-section" aria-labelledby="registration-section-c">
-                <h2 class="registration-section-title" id="registration-section-c">Section 3 — Background &amp; Marital Status</h2>
-                <p class="registration-section-description">Marital status is recorded for administrative consideration; it does not by itself determine eligibility for an office.</p>
-                <div class="registration-grid">
-                    {% include "registration/partials/registration_field.html" with field=form.marital_status %}
-                    {% include "registration/partials/registration_field.html" with field=form.state_of_origin %}
-                    {% include "registration/partials/registration_field.html" with field=form.local_government_area %}
-                    {% include "registration/partials/registration_field.html" with field=form.village_town %}
-                    {% include "registration/partials/registration_field.html" with field=form.residential_address %}
-                    {% include "registration/partials/registration_field.html" with field=form.occupation %}
-                    {% include "registration/partials/registration_field.html" with field=form.home_diocese %}
-                </div>
-            </section>
-
-            <section class="registration-section" aria-labelledby="registration-section-d">
-                <h2 class="registration-section-title" id="registration-section-d">Section 4 — Next of Kin &amp; Emergency Contacts</h2>
-                <h3 class="registration-section-title">Next of Kin</h3>
-                <div class="registration-grid">
-                    {% include "registration/partials/registration_field.html" with field=form.next_of_kin_name %}
-                    {% include "registration/partials/registration_field.html" with field=form.next_of_kin_phone %}
-                    {% include "registration/partials/registration_field.html" with field=form.next_of_kin_relationship %}
-                </div>
-                <h3 class="registration-section-title">Emergency Contact 1</h3>
-                <div class="registration-grid">
-                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_name %}
-                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_phone %}
-                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_relationship %}
-                </div>
-                <h3 class="registration-section-title">Emergency Contact 2</h3>
-                <div class="registration-grid">
-                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_2_name %}
-                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_2_phone %}
-                    {% include "registration/partials/registration_field.html" with field=form.emergency_contact_2_relationship %}
-                </div>
-            </section>
-
-            <section class="registration-section" aria-labelledby="registration-section-e">
-                <h2 class="registration-section-title" id="registration-section-e">Section 5 — Health &amp; Medical Information</h2>
-                <p class="registration-section-description">Medical information is confidential. Routine parish and deanery reviewers must not have access to confidential medical details or evidence.</p>
-                <h3 class="registration-section-title">Basic Health Information</h3>
-                <div class="registration-grid">
-                    {% include "registration/partials/registration_field.html" with field=form.blood_group %}
-                    {% include "registration/partials/registration_field.html" with field=form.genotype %}
-                    {% include "registration/partials/registration_field.html" with field=form.height_cm %}
-                    {% include "registration/partials/registration_field.html" with field=form.weight_kg %}
-                </div>
-                <h3 class="registration-section-title">Confidential Medical Information</h3>
-                <div class="registration-grid">
-                    {% include "registration/partials/registration_field.html" with field=form.medical_conditions %}
-                    {% include "registration/partials/registration_field.html" with field=form.allergies_medications %}
-                    {% include "registration/partials/registration_field.html" with field=form.medical_evidence %}
-                    {% include "registration/partials/registration_field.html" with field=form.medical_confidentiality_acknowledged %}
-                </div>
-                <p class="registration-notice">Required backend access restriction: only the authorized Diocesan Commander and Medical Director may access confidential medical details and medical evidence.</p>
-            </section>
-
-            <section class="registration-section registration-signature-section"
-                     aria-labelledby="registration-signature-heading">
-                <h2 class="registration-section-title" id="registration-signature-heading">
-                    Applicant’s handwritten signature
-                </h2>
-                <p class="registration-section-description">
-                    Write your signature on clean white or light-brown paper using blue or black ink. Take a clear photograph using your camera. You will then crop the photograph on your phone to select the complete signature before uploading it. Ensure the entire signature is visible and avoid shadows, blur, filters and glare. JPEG only; maximum 2 MB. Your signature is stored privately and included in your registration PDF.
-                </p>
-
+            <section class="registration-section registration-signature-section" aria-labelledby="registration-signature-heading" data-signature-confirmed="false">
+                <h2 class="registration-section-title" id="registration-signature-heading">Step 6 — Applicant Signature</h2>
+                <p class="registration-section-description">Write your signature on clean white paper using blue or black ink. Photograph the complete signature in good light, crop it, and review it before confirming.</p>
                 <div class="registration-signature-camera">
                     <div class="registration-signature-capture-panel" id="signature-capture-panel">
-                    <div class="registration-signature-camera-frame">
-                        <video id="signature-camera-video"
-                               playsinline autoplay muted hidden></video>
-                        <p id="signature-camera-placeholder">
-                            Start the camera to photograph your complete signature.
-                        </p>
+                        <div class="registration-signature-camera-frame">
+                            <video id="signature-camera-video" playsinline autoplay muted hidden></video>
+                            <p id="signature-camera-placeholder">Start the camera to photograph your handwritten signature.</p>
+                        </div>
+                        <div class="registration-signature-actions">
+                            <button type="button" id="signature-camera-start" class="registration-signature-button registration-signature-button-secondary">Start camera</button>
+                            <button type="button" id="signature-camera-capture" class="registration-signature-button registration-signature-button-primary" disabled>Capture signature</button>
+                            <label class="registration-signature-button registration-signature-button-secondary" for="signature-image-upload">Choose image</label>
+                            <input type="file" id="signature-image-upload" accept="image/jpeg,image/png" hidden>
+                        </div>
                     </div>
-                    <div class="registration-signature-actions">
-                        <button type="button" id="signature-camera-start" class="registration-signature-button registration-signature-button-secondary">
-                            Start camera
-                        </button>
-                        <button type="button" id="signature-camera-capture" class="registration-signature-button registration-signature-button-primary" disabled>
-                            Capture signature
-                        </button>
-                    </div>
-                    </div>
-                    <section class="registration-signature-crop-editor" id="signature-crop-editor" aria-label="Manually crop your signature photograph" hidden>
+                    <section class="registration-signature-crop-editor" id="signature-crop-editor" aria-label="Crop your signature photograph" hidden>
                         <p class="registration-signature-crop-help">Drag the box to move it. Drag a handle to resize it around your complete signature.</p>
                         <div class="registration-signature-crop-viewport" id="signature-crop-viewport">
-                            <img id="signature-crop-source" class="registration-signature-crop-source" alt="Full captured photograph to crop">
+                            <img id="signature-crop-source" class="registration-signature-crop-source" alt="Captured signature photograph to crop">
                             <div class="registration-signature-crop-overlay" id="signature-crop-overlay">
                                 <div class="registration-signature-crop-selection" id="signature-crop-selection" aria-label="Selected signature crop">
                                     <button type="button" class="signature-crop-handle signature-crop-handle-nw" data-crop-handle="nw" aria-label="Resize crop from top left"></button>
@@ -303,41 +327,40 @@
                             </div>
                         </div>
                         <div class="registration-signature-actions">
-                            <button type="button" id="signature-crop-confirm" class="registration-signature-button registration-signature-button-primary">Use this crop</button>
+                            <button type="button" id="signature-crop-confirm" class="registration-signature-button registration-signature-button-primary">Preview signature</button>
                             <button type="button" id="signature-crop-retake" class="registration-signature-button registration-signature-button-secondary">Retake photograph</button>
                         </div>
                     </section>
                     <section class="registration-signature-review" id="signature-review" aria-label="Cropped signature preview" hidden>
-                        <img id="registration-signature-preview"
-                             class="registration-signature-preview"
-                             alt="Cropped signature preview">
+                        <img id="registration-signature-preview" class="registration-signature-preview" alt="Cropped handwritten signature preview">
                         <div class="registration-signature-actions">
                             <button type="button" id="signature-adjust-crop" class="registration-signature-button registration-signature-button-secondary">Adjust crop</button>
                             <button type="button" id="signature-review-retake" class="registration-signature-button registration-signature-button-secondary">Retake photograph</button>
+                            <button type="button" id="signature-confirm" class="registration-signature-button registration-signature-button-primary" disabled>Confirm Signature</button>
                         </div>
                     </section>
                     <canvas id="signature-camera-canvas" hidden></canvas>
-                    <input type="file" name="signature_image"
-                           id="id_signature_image"
-                           accept="image/jpeg" hidden>
-                    <p id="registration-signature-upload-status"
-                       class="registration-signature-upload-status"
-                       role="status" aria-live="polite">Start the camera to capture your signature.</p>
-                    <p id="signature-camera-error"
-                       class="registration-camera-error" role="alert" hidden></p>
+                    <input type="file" name="signature_image" id="id_signature_image" accept="image/jpeg" hidden>
+                    <p id="registration-signature-upload-status" class="registration-signature-upload-status" role="status" aria-live="polite">Start the camera or choose a signature photograph.</p>
+                    <p id="signature-camera-error" class="registration-camera-error" role="alert" hidden></p>
                     {% if form.signature_image.errors %}
-                        <ul class="registration-field-errors">
-                            {% for error in form.signature_image.errors %}
-                                <li>{{ error }}</li>
-                            {% endfor %}
-                        </ul>
+                        <ul class="registration-field-errors">{% for error in form.signature_image.errors %}<li>{{ error }}</li>{% endfor %}</ul>
                     {% endif %}
                 </div>
+            </section>
 
+            <section class="registration-section registration-review-section" aria-labelledby="registration-review-heading">
+                <h2 class="registration-section-title" id="registration-review-heading">Step 7 — Review &amp; Confirmation</h2>
+                <p class="registration-section-description">Check your information and captured identity images before submitting.</p>
+                <div class="registration-review-photo" data-registration-review-photo hidden>
+                    <img alt="Your accepted passport photograph">
+                </div>
+                <dl class="registration-review-list" data-registration-review></dl>
+                <p class="registration-notice">Use Previous to return to any step and make corrections. Your application remains subject to diocesan review.</p>
             </section>
 
             <section class="registration-section" aria-labelledby="registration-section-f">
-                <h2 class="registration-section-title" id="registration-section-f">Section 6 — Declaration &amp; Submission</h2>
+                <h2 class="registration-section-title" id="registration-section-f">Step 8 — Declaration &amp; Submission</h2>
                 <p class="registration-section-description">Review each declaration before submitting.</p>
                 <div class="registration-grid">
                     {% include "registration/partials/registration_field.html" with field=form.declaration_accepted %}
@@ -355,6 +378,7 @@
             details are correct.
         </p>
     </div>
+    </div>
 </section>
 
 
@@ -362,6 +386,7 @@
 
 <script type="module" src="{% static 'js/registration/passport-camera.js' %}?v=14"></script>
 
-<script type="module" src="{% static 'js/registration/signature-camera.js' %}?v=2"></script>
-<script src="{% static 'js/registration/registration-form.js' %}?v=7"></script>
+<script type="module" src="{% static 'js/registration/signature-camera.js' %}?v=4"></script>
+<script src="{% static 'js/registration/registration-form.js' %}?v=9"></script>
+<script src="{% static 'js/pages/home-theme.js' %}" defer></script>
 {% endblock %}
