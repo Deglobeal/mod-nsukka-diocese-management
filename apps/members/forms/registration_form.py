@@ -24,7 +24,7 @@ NIGERIA_LGAS = json.loads(
     ).read_text(encoding="utf-8")
 )
 NIGERIA_STATE_CHOICES = [
-    ("", "Select state (optional)"),
+    ("", "Select state"),
     *((state, state) for state in sorted(NIGERIA_LGAS)),
 ]
 
@@ -71,12 +71,17 @@ class MembershipRegistrationForm(forms.ModelForm):
     state_of_origin = forms.ChoiceField(
         choices=NIGERIA_STATE_CHOICES,
         label="State of origin",
-        required=False,
+        required=True,
     )
     local_government_area = forms.ChoiceField(
         choices=[("", "Select a state first")],
         label="Local government area",
-        required=False,
+        required=True,
+        error_messages={
+            "invalid_choice": (
+                "Choose a local government area that belongs to the selected state."
+            ),
+        },
     )
 
     deanery = forms.ModelChoiceField(
@@ -305,23 +310,33 @@ class MembershipRegistrationForm(forms.ModelForm):
             ("", "Select relationship (optional)"),
             *((value, value) for value in CONTACT_RELATIONSHIPS),
         ]
-        self.fields["next_of_kin_relationship"] = forms.ChoiceField(
-            label="Next of Kin — Relationship",
-            choices=relationship_choices,
-            required=False,
-        )
-        self.fields["emergency_contact_relationship"] = forms.ChoiceField(
-            label="Emergency Contact 1 — Relationship",
-            choices=relationship_choices,
-            required=False,
-        )
+        relationship_fields = {
+            "next_of_kin_relationship": "Next of Kin",
+            "emergency_contact_relationship": "Emergency Contact 1",
+            "emergency_contact_2_relationship": "Emergency Contact 2",
+        }
+        for field_name, contact_label in relationship_fields.items():
+            other_name = f"{field_name}_other"
+            self.fields[field_name] = forms.ChoiceField(
+                label=f"{contact_label} — Relationship to Applicant",
+                choices=relationship_choices,
+                required=False,
+                widget=forms.Select(attrs={
+                    "data-relationship-select": "",
+                    "data-other-field": other_name,
+                }),
+            )
+            self.fields[other_name] = forms.CharField(
+                label=f"{contact_label} — Specify relationship",
+                max_length=93,
+                required=False,
+                widget=forms.TextInput(attrs={
+                    "placeholder": "Describe the relationship",
+                    "autocomplete": "off",
+                }),
+            )
         self.fields["emergency_contact_2_name"] = forms.CharField(label="Emergency Contact 2 — Full name", max_length=200, required=True)
         self.fields["emergency_contact_2_phone"] = forms.CharField(label="Emergency Contact 2 — Phone number", max_length=30, required=True, widget=forms.TelInput())
-        self.fields["emergency_contact_2_relationship"] = forms.ChoiceField(
-            label="Emergency Contact 2 — Relationship",
-            choices=relationship_choices,
-            required=False,
-        )
         self.fields["medical_evidence"] = forms.FileField(
             label="Medical or laboratory evidence (private upload)", required=False,
             help_text="Private storage and access controls must be implemented before this upload is used operationally.",
@@ -338,8 +353,8 @@ class MembershipRegistrationForm(forms.ModelForm):
         self.fields["first_name"].required = True
         self.fields["middle_name"].label = "Middle name"
         self.fields["middle_name"].required = True
-        self.fields["email"].label = "Email address (optional)"
-        self.fields["email"].required = False
+        self.fields["email"].label = "Email address"
+        self.fields["email"].required = True
         self.fields["phone_number"].label = "Phone number"
         self.fields["category"].label = "Membership category"
         self.fields["category"].widget = forms.Select()
@@ -432,7 +447,7 @@ class MembershipRegistrationForm(forms.ModelForm):
                 ("Male", "Male"),
                 ("Female", "Female"),
             ],
-            required=False,
+            required=True,
         )
         self.fields["sex"].help_text = (
             "Applicants registering as Sister Advisors/Animators must select Female."
@@ -440,7 +455,6 @@ class MembershipRegistrationForm(forms.ModelForm):
 
         optional_fields = {
             "middle_name",
-            "sex",
             "station",
             "current_rank",
             "current_rank_date",
@@ -453,11 +467,6 @@ class MembershipRegistrationForm(forms.ModelForm):
             "administrative_level",
             "current_office",
             "other_office_held",
-            "village_town",
-            "state_of_origin",
-            "local_government_area",
-            "occupation",
-            "residential_address",
             "home_diocese",
             "admission_year",
             "medical_conditions",
@@ -504,10 +513,66 @@ class MembershipRegistrationForm(forms.ModelForm):
         self.fields["deanery"].required = not organization_is_optional
         self.fields["parish"].required = not organization_is_optional
 
-        self.fields["email"].required = False
+        for name in (
+            "sex",
+            "email",
+            "state_of_origin",
+            "local_government_area",
+            "village_town",
+            "residential_address",
+            "occupation",
+        ):
+            self.fields[name].required = True
 
     def clean(self):
         cleaned_data = super().clean()
+
+        required_profile_fields = {
+            "sex": "Select your sex.",
+            "email": "Enter your email address.",
+            "state_of_origin": "Select your state of origin.",
+            "local_government_area": "Select your local government area.",
+            "village_town": "Enter your village.",
+            "residential_address": "Enter your residential address.",
+            "occupation": "Enter your occupation.",
+        }
+        for field_name, message in required_profile_fields.items():
+            value = cleaned_data.get(field_name)
+            if (value is None or not str(value).strip()) and field_name not in self.errors:
+                self.add_error(field_name, message)
+
+        state = cleaned_data.get("state_of_origin")
+        local_government_area = cleaned_data.get("local_government_area")
+        if (
+            state in NIGERIA_LGAS
+            and local_government_area
+            and local_government_area not in NIGERIA_LGAS[state]
+        ):
+            self.add_error(
+                "local_government_area",
+                "Choose a local government area that belongs to the selected state.",
+            )
+
+        relationship_fields = (
+            "next_of_kin_relationship",
+            "emergency_contact_relationship",
+            "emergency_contact_2_relationship",
+        )
+        for field_name in relationship_fields:
+            other_name = f"{field_name}_other"
+            selected = cleaned_data.get(field_name, "")
+            detail = " ".join((cleaned_data.get(other_name) or "").split())
+            if selected == "Other":
+                if not detail:
+                    self.add_error(other_name, "Specify the relationship.")
+                else:
+                    cleaned_data[field_name] = f"Other: {detail}"
+                    cleaned_data[other_name] = detail
+            elif detail:
+                self.add_error(
+                    other_name,
+                    "Choose Other to specify a different relationship.",
+                )
 
         sponsor_id = (cleaned_data.get("sponsor_membership_id") or "").strip()
         if not sponsor_id:
@@ -584,11 +649,7 @@ class MembershipRegistrationForm(forms.ModelForm):
                 for message in messages:
                     self.add_error(field_name, message)
 
-        for field_name in (
-            "next_of_kin_relationship",
-            "emergency_contact_relationship",
-            "emergency_contact_2_relationship",
-        ):
+        for field_name in relationship_fields:
             normalized_relationship = normalize_contact_relationship(
                 cleaned_data.get(field_name, "")
             )

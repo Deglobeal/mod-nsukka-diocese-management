@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from apps.accounts.models import OfficeAssignment
 from apps.identity_cards.models import OfficeAppointment, ReservedOffice
@@ -31,6 +31,17 @@ from apps.verification.services.membership_approval import record_membership_rev
 def _image_bytes(image_format):
     output = BytesIO()
     Image.new("RGB", (320, 400), "white").save(output, format=image_format)
+    return output.getvalue()
+
+
+def _signature_bytes():
+    output = BytesIO()
+    image = Image.new("RGB", (320, 120), "white")
+    ImageDraw.Draw(image).line(
+        [(12, 78), (48, 30), (85, 92), (124, 42), (163, 75), (207, 24), (292, 80)],
+        fill=(20, 35, 90), width=5,
+    )
+    image.save(output, format="JPEG")
     return output.getvalue()
 
 
@@ -60,7 +71,7 @@ class ApplicationCorrectionWorkflowTests(TestCase):
             phone_number="08012345678", category=MembershipApplication.Category.REGULAR_MEMBER,
             sex="Female", date_of_birth=date(1990, 1, 2),
             passport_photo=SimpleUploadedFile("passport.jpg", _image_bytes("JPEG"), "image/jpeg"),
-            signature_image=SimpleUploadedFile("signature.jpg", _image_bytes("JPEG"), "image/jpeg"),
+            signature_image=SimpleUploadedFile("signature.jpg", _signature_bytes(), "image/jpeg"),
             deanery=self.deanery, parish=self.parish,
             next_of_kin_name="Grace Okafor", next_of_kin_phone="08012345679",
             emergency_contact_name="John Okafor", emergency_contact_phone="08012345670",

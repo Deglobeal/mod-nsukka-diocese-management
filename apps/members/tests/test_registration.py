@@ -247,7 +247,13 @@ class MembershipRegistrationTests(TestCase):
             "last_name": "Okafor",
             "email": "ada@example.com",
             "phone_number": "+2348012345678",
+            "sex": "Female",
             "date_of_birth": "1995-04-12",
+            "state_of_origin": "Enugu",
+            "local_government_area": "Nsukka",
+            "village_town": "Nsukka",
+            "residential_address": "1 Nsukka Road",
+            "occupation": "Teacher",
             "passport_photo_data": self.valid_photo_data(),
             "signature_image": self.valid_signature_upload(),
             "admission_date": "2020-01-15",
@@ -344,7 +350,7 @@ class MembershipRegistrationTests(TestCase):
 
     def test_contact_relationships_reject_unknown_values_through_direct_post(self):
         cases = (
-            ("next_of_kin_relationship", "Cousin", "Cousin is not one of the available choices."),
+            ("next_of_kin_relationship", "Alien", "Alien is not one of the available choices."),
             ("emergency_contact_relationship", "Parent", "Parent is not one of the available choices."),
             ("emergency_contact_2_relationship", "Friend", "Friend is not one of the available choices."),
         )
@@ -1725,14 +1731,44 @@ class MembershipRegistrationTests(TestCase):
         self.assertIsNone(application.height_cm)
         self.assertIsNone(application.weight_kg)
 
-    def test_email_is_optional(self):
+    def test_email_is_required(self):
         response = self.client.post(
             reverse("members:register"),
             self.valid_data(email=""),
         )
 
-        self.assertEqual(response.status_code, 302)
-        application = MembershipApplication.objects.get(
-            phone_number="+2348012345678"
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("email", response.context["form"].errors)
+        self.assertFalse(
+            MembershipApplication.objects.filter(
+                phone_number="+2348012345678"
+            ).exists()
         )
-        self.assertEqual(application.email, "")
+
+    def test_email_must_have_valid_format(self):
+        response = self.client.post(
+            reverse("members:register"),
+            self.valid_data(email="invalid-email-address"),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("email", response.context["form"].errors)
+
+    def test_required_registration_profile_fields_reject_empty_and_whitespace(self):
+        invalid_values = {
+            "sex": "",
+            "email": " ",
+            "state_of_origin": "",
+            "local_government_area": "",
+            "village_town": "   ",
+            "residential_address": "  \n ",
+            "occupation": "\t",
+        }
+        for field_name, value in invalid_values.items():
+            with self.subTest(field=field_name):
+                response = self.client.post(
+                    reverse("members:register"),
+                    self.valid_data(**{field_name: value}),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(field_name, response.context["form"].errors)

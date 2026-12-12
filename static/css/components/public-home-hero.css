@@ -216,24 +216,6 @@
     pointer-events: none;
 }
 
-.public-home-hero__media-image {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: center;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 450ms ease, visibility 450ms;
-}
-
-.public-home-hero__media-image.is-active {
-    opacity: 1;
-    visibility: visible;
-}
-
 .public-home-hero__media-caption {
     position: absolute;
     z-index: 1;
@@ -342,9 +324,6 @@
         max-height: 420px;
     }
 
-    .public-home-hero__media-image {
-        object-position: center 12%;
-    }
 }
 
 @media (max-width: 600px) {
@@ -385,10 +364,6 @@
         max-height: 310px;
     }
 
-    .public-home-hero__media-image {
-        object-position: center 8%;
-    }
-
     .public-home-hero__media-caption {
         right: 72px;
         bottom: 22px;
@@ -413,12 +388,64 @@
 
 @media (prefers-reduced-motion: reduce) {
     .public-home-hero__button,
-    .public-home-hero__slide,
-    .public-home-hero__media-image {
+    .public-home-hero__slide {
         transition: none;
     }
 
     .public-home-hero__button:hover {
         transform: none;
     }
+}
+
+/* Keep the desktop masthead and complete homepage hero within a normal viewport. */
+.public-home-hero {
+    min-height: clamp(440px, calc(100svh - 84px), 620px);
+}
+
+.public-home-hero__layout {
+    grid-template-columns: minmax(0, 1.12fr) minmax(300px, .88fr);
+    min-height: inherit;
+}
+
+.public-home-hero__stage {
+    min-height: inherit;
+}
+
+.public-home-hero__slide {
+    padding: clamp(28px, 4vh, 52px) clamp(24px, 5vw, 76px);
+}
+
+.public-home-hero__title {
+    margin: 20px 0 14px;
+    font-size: clamp(34px, 4.2vw, 58px);
+}
+
+.public-home-hero__actions { margin-top: 22px; }
+.public-home-hero__media { min-height: 0; height: 100%; }
+.public-home-hero__media::after { z-index: 1; }
+.public-home-hero__media > .public-photo-slideshow { position: absolute; z-index: 2; inset: 0; min-height: 0; }
+.public-home-hero__media-caption { z-index: 3; right: 18px; bottom: 68px; left: 18px; }
+
+@media (max-width: 900px) {
+    .public-home-hero { min-height: 0; }
+    .public-home-hero__layout { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .public-home-hero__stage { min-height: 420px; }
+    .public-home-hero__slide { padding: 48px clamp(24px, 7vw, 68px) 84px; }
+    .public-home-hero__media { min-height: 310px; max-height: 400px; }
+    .public-home-hero__media > .public-photo-slideshow { min-height: 0; }
+}
+
+@media (max-width: 600px) {
+    .public-home-hero__stage { min-height: 0; }
+    .public-home-hero__slide { padding: 34px 18px 84px; }
+    .public-home-hero__title { margin-top: 18px; font-size: clamp(32px, 9vw, 43px); }
+    .public-home-hero__media { min-height: 230px; max-height: 280px; }
+    .public-home-hero__media-caption { bottom: 70px; left: 12px; font-size: 8px; }
+}
+
+@media (max-height: 700px) and (min-width: 901px) {
+    .public-home-hero { min-height: clamp(430px, calc(100svh - 84px), 560px); }
+    .public-home-hero__slide { padding-block: 24px; }
+    .public-home-hero__title { margin-block: 14px 10px; font-size: clamp(32px, 3.8vw, 52px); }
+    .public-home-hero__actions { margin-top: 16px; }
 }

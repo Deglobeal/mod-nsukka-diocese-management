@@ -72,7 +72,7 @@ class ContactValidationTests(TestCase):
             "emergency_contact_2_relationship",
         ):
             with self.subTest(field=field):
-                errors = contact_validation_errors(valid_contacts(**{field: "Cousin"}))
+                errors = contact_validation_errors(valid_contacts(**{field: "Alien"}))
                 self.assertIn(field, errors)
 
     def test_next_of_kin_relationship_is_optional(self):
@@ -174,7 +174,7 @@ class ContactValidationTests(TestCase):
         invalid = MembershipApplication(
             next_of_kin_name="Mary Example",
             next_of_kin_phone="08012345678",
-            next_of_kin_relationship="Cousin",
+            next_of_kin_relationship="Alien",
         )
         with self.assertRaises(ValidationError):
             invalid.save()

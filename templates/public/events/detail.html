@@ -3,20 +3,19 @@
 
 {% block title %}{{ event.title }} | M.O.D. Nsukka Diocese{% endblock %}
 {% block meta_description %}{{ event.short_description }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-events.css' %}?v=responsive98-1">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-events.css' %}?v=public-suite-1"><link rel="stylesheet" href="{% static 'css/pages/public-pages.css' %}?v=public-suite-1">{% endblock %}
 {% block content %}
-<header class="public-events-header">
-    <a href="{% url 'public_home' %}">M.O.D. Nsukka Diocese</a>
-    <nav aria-label="Public events navigation"><a href="{% url 'public_home' %}">Home</a><a href="{% url 'public_events:event-list' %}">Events</a></nav>
-</header>
+{% include "components/public/site_header.html" with active_page="events" header_class="public-events-header public-site-header" nav_class="public-events-nav public-site-nav" %}
 <main class="public-events-main public-event-detail">
     <p class="public-event-card__category">{{ event.get_category_display }} · {{ event.get_status_display }}</p>
     <h1>{{ event.title }}</h1>
     <p class="public-event-detail__summary">{{ event.short_description }}</p>
     {% if event.poster %}<button class="public-event-image-trigger public-event-image-trigger--poster" type="button" data-image-lightbox-src="{% url 'public_events:event-poster' event.slug %}" data-image-lightbox-alt="Event poster for {{ event.title }}" aria-label="View event poster full size"><img class="public-event-detail__poster" src="{% url 'public_events:event-poster' event.slug %}" alt="Event poster for {{ event.title }}"></button>{% endif %}
+    <p class="public-event-detail__organizer"><strong>Organized by:</strong> {{ event.organizing_department|default:"M.O.D. Nsukka Diocese" }}</p>
     <dl class="public-event-facts">
         <div><dt>Starts</dt><dd><time datetime="{{ event.starts_at|date:'c' }}">{{ event.starts_at|date:"l, F j, Y · H:i" }}</time></dd></div>
         <div><dt>Ends</dt><dd><time datetime="{{ event.ends_at|date:'c' }}">{{ event.ends_at|date:"l, F j, Y · H:i" }}</time></dd></div>
+        <div><dt>Diocese</dt><dd>{{ event.diocese.name }}</dd></div>
         {% if event.venue_name %}<div><dt>Venue</dt><dd>{{ event.venue_name }}</dd></div>{% endif %}
         {% if event.venue_address %}<div><dt>Location</dt><dd>{{ event.venue_address }}</dd></div>{% endif %}
         {% if event.registration_required and event.registration_url %}<div><dt>Registration deadline</dt><dd>{% if event.registration_deadline %}{{ event.registration_deadline|date:"M j, Y · H:i" }}{% else %}See registration information{% endif %}</dd></div>{% endif %}
@@ -36,11 +35,25 @@
             <div>{% for image in event_gallery %}<button class="public-event-image-trigger" type="button" data-image-lightbox-src="{% url 'public_events:event-image' event.slug image.pk %}" data-image-lightbox-alt="{{ image.caption|default:event.title }}" aria-label="View photograph full size"><img src="{% url 'public_events:event-image' event.slug image.pk %}" alt="{{ image.caption|default:event.title }}" loading="lazy"></button>{% endfor %}</div>
         </section>
     {% endif %}
-    <p><a href="{% url 'public_events:event-list' %}">← Back to events</a></p>
+    {% if related_events %}
+    <section class="public-related-events" aria-labelledby="related-events-heading">
+        <h2 id="related-events-heading">Related events</h2>
+        <div class="public-event-grid">
+            {% for related in related_events %}
+            <article class="public-event-card">
+                {% if related.poster %}<a href="{% url 'public_events:event-detail' related.slug %}"><img src="{% url 'public_events:event-poster' related.slug %}" alt="Event poster: {{ related.title }}" loading="lazy"></a>{% endif %}
+                <div><p class="public-event-card__category">{{ related.get_category_display }}</p><h3><a href="{% url 'public_events:event-detail' related.slug %}">{{ related.title }}</a></h3><p class="public-event-card__date">{{ related.starts_at|date:"M j, Y · H:i" }}</p><a class="public-event-link" href="{% url 'public_events:event-detail' related.slug %}">Event details →</a></div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+    <p class="public-event-back"><a href="{% url 'public_events:event-list' %}">← Back to all events</a></p>
 </main>
 <dialog class="public-event-lightbox" data-event-lightbox aria-label="Full size event image">
     <button class="public-event-lightbox__close" type="button" data-lightbox-close aria-label="Close full size image">×</button>
     <img data-lightbox-image alt="">
 </dialog>
-<script src="{% static 'js/pages/event-image-lightbox.js' %}?v=20261206-2" defer></script>
+<script src="{% static 'js/pages/event-image-lightbox.js' %}?v=public-suite-1" defer></script>
+{% include "components/public/site_footer.html" %}
 {% endblock %}

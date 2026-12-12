@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from apps.audit.models import AuditEvent
 from apps.identity_cards.models import MembershipIdentity
@@ -35,6 +35,17 @@ from apps.verification.services.membership_approval import (
 def _image_bytes(image_format="JPEG"):
     output = BytesIO()
     Image.new("RGB", (320, 400), "white").save(output, format=image_format)
+    return output.getvalue()
+
+
+def _signature_bytes():
+    output = BytesIO()
+    image = Image.new("RGB", (320, 120), "white")
+    ImageDraw.Draw(image).line(
+        [(12, 78), (48, 30), (85, 92), (124, 42), (163, 75), (207, 24), (292, 80)],
+        fill=(20, 35, 90), width=5,
+    )
+    image.save(output, format="JPEG")
     return output.getvalue()
 
 
@@ -89,7 +100,7 @@ class SuperuserGlobalRegisterAndApprovalTests(TestCase):
                 "passport.jpg", _image_bytes(), "image/jpeg"
             ),
             "signature_image": SimpleUploadedFile(
-                "signature.jpg", _image_bytes(), "image/jpeg"
+                "signature.jpg", _signature_bytes(), "image/jpeg"
             ),
             "next_of_kin_name": "Grace Candidate",
             "next_of_kin_phone": "08012345679",
@@ -368,7 +379,7 @@ class SuperuserBootstrapDirectApprovalTests(TestCase):
             category=MembershipApplication.Category.REGULAR_MEMBER,
             date_of_birth=date(1990, 1, 2), parish=self.parish, deanery=self.deanery,
             passport_photo=SimpleUploadedFile("passport.jpg", _image_bytes(), "image/jpeg"),
-            signature_image=SimpleUploadedFile("signature.jpg", _image_bytes(), "image/jpeg"),
+            signature_image=SimpleUploadedFile("signature.jpg", _signature_bytes(), "image/jpeg"),
             sponsor_membership_id="", next_of_kin_name="Grace Candidate",
             next_of_kin_phone="08012345679", emergency_contact_name="John Candidate",
             emergency_contact_phone="08012345670", emergency_contact_2_name="Peter Candidate",
@@ -421,7 +432,7 @@ class SuperuserBootstrapDirectApprovalTests(TestCase):
             phone_number="08012345678", category=MembershipApplication.Category.REGULAR_MEMBER,
             date_of_birth=date(1990, 1, 2), parish=self.parish, deanery=self.deanery,
             passport_photo=SimpleUploadedFile("passport.jpg", _image_bytes(), "image/jpeg"),
-            signature_image=SimpleUploadedFile("signature.jpg", _image_bytes(), "image/jpeg"),
+            signature_image=SimpleUploadedFile("signature.jpg", _signature_bytes(), "image/jpeg"),
             sponsor_membership_id="", next_of_kin_name="Grace Candidate",
             next_of_kin_phone="08012345679", emergency_contact_name="John Candidate",
             emergency_contact_phone="08012345670", emergency_contact_2_name="Peter Candidate",
@@ -452,7 +463,7 @@ class SuperuserBootstrapDirectApprovalTests(TestCase):
             sponsor_membership_id="MOD036/000000/000000", category=MembershipApplication.Category.REGULAR_MEMBER,
             date_of_birth=date(1990, 1, 2), parish=self.parish, deanery=self.deanery,
             passport_photo=SimpleUploadedFile("passport.jpg", _image_bytes(), "image/jpeg"),
-            signature_image=SimpleUploadedFile("signature.jpg", _image_bytes(), "image/jpeg"),
+            signature_image=SimpleUploadedFile("signature.jpg", _signature_bytes(), "image/jpeg"),
             next_of_kin_name="Grace Candidate", next_of_kin_phone="08012345679",
             emergency_contact_name="John Candidate", emergency_contact_phone="08012345670",
             emergency_contact_2_name="Peter Candidate", emergency_contact_2_phone="08012345671",

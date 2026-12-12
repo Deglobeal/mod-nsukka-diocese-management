@@ -1,0 +1,15 @@
+{% load static %}
+<footer class="public-site-footer">
+    <a class="public-site-brand" href="{% url 'public_home' %}">
+        <img src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="40" height="40">
+        <span><strong>M.O.D. Nsukka Diocese</strong><small>Faith · Discipline · Service</small></span>
+    </a>
+    <nav aria-label="Footer navigation">
+        <a href="{% url 'public_about' %}">About</a>
+        <a href="{% url 'public_events:event-list' %}">Events</a>
+        <a href="{% url 'public_updates:list' %}">Updates</a>
+        <a href="{% url 'public_contact' %}">Contact</a>
+        <a href="{% url 'public_membership_verification' %}">Verify Membership</a>
+    </nav>
+    <p>© {% now "Y" %} M.O.D. Nsukka Diocese · Faith · Discipline · Service</p>
+</footer>

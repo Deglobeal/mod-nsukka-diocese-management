@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Verify Membership | M.O.D. Nsukka Diocese{% endblock %}
+{% block meta_description %}Use the official M.O.D. Nsukka Diocese service to check a membership identity and its current status.{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-pages.css' %}?v=public-suite-1">{% endblock %}
+{% block content %}
+{% include "components/public/site_header.html" with active_page="verify" %}
+<main class="public-page-main public-verify-page">
+    <header class="public-page-intro">
+        <p class="public-eyebrow">PUBLIC MEMBERSHIP SERVICE</p>
+        <h1>Membership Verification</h1>
+        <p>Enter a Membership ID, Uniform ID or card verification reference. The existing verification service checks the identity and current membership or card status.</p>
+    </header>
+
+    <section class="public-verify-card" aria-labelledby="verify-form-heading">
+        <h2 id="verify-form-heading">Check a membership identity</h2>
+        <form data-public-verification-form data-endpoint="{{ verification_api_url }}">
+            <label for="public-membership-identifier">Membership ID or reference</label>
+            <input id="public-membership-identifier" name="identifier" type="text" maxlength="80" value="{{ initial_identifier }}" autocomplete="off" spellcheck="false" required>
+            <p class="public-form-help">You can also enter the Uniform ID or a reference encoded in an official membership card QR code.</p>
+            <button class="public-button" type="submit">Verify membership</button>
+        </form>
+        <p class="public-verify-status" data-verify-status role="status" aria-live="polite"></p>
+        <div class="public-verify-result" data-verify-result hidden></div>
+    </section>
+    <p class="public-privacy-note">This service shows only fields approved for public verification. It does not reveal medical details, private contact information, residential addresses or internal administrative records. An identity record by itself does not mean a membership or card is active.</p>
+</main>
+{% include "components/public/site_footer.html" %}
+<script src="{% static 'js/pages/public-membership-verification.js' %}?v=public-suite-1" defer></script>
+{% endblock %}

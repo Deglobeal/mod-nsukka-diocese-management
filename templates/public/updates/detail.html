@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ update.title }} | M.O.D. Nsukka Diocese{% endblock %}
+{% block meta_description %}{{ update.message|truncatewords:24 }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-pages.css' %}?v=public-suite-1">{% endblock %}
+{% block content %}
+{% include "components/public/site_header.html" with active_page="updates" %}
+<main class="public-page-main public-update-detail">
+    <p class="public-eyebrow">{{ update.get_priority_display }} · <time datetime="{{ update.published_at|date:'c' }}">{{ update.published_at|date:"F j, Y" }}</time></p>
+    <article class="public-article-card">
+        <h1>{{ update.title }}</h1>
+        <div class="public-article-copy">{{ update.message|linebreaks }}{% if update.details %}{{ update.details|linebreaks }}{% endif %}</div>
+    </article>
+    <p><a class="public-text-link" href="{% url 'public_updates:list' %}">← Back to all updates</a></p>
+</main>
+{% include "components/public/site_footer.html" %}
+{% endblock %}

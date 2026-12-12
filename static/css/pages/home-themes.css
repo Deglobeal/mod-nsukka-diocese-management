@@ -54,6 +54,44 @@ body[data-mod-theme="command"] .home-theme-toggle-indicator {
     color: var(--color-accent-text);
 }
 
+@media (max-width: 760px) {
+    .home-header.public-site-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        gap: 4px 10px;
+        align-items: center;
+    }
+
+    .home-nav.public-site-nav {
+        display: none;
+        grid-column: 1 / -1;
+        grid-row: 2;
+        align-items: stretch;
+        flex-direction: column;
+        gap: 2px;
+        padding: 8px 0 0;
+        border-top: 1px solid var(--color-border);
+    }
+
+    .home-nav.public-site-nav.is-open {
+        display: flex;
+    }
+
+    .home-nav.public-site-nav a {
+        min-height: 44px;
+        justify-content: flex-start;
+    }
+
+    .home-nav.public-site-nav .home-nav-login {
+        padding-inline: 10px;
+        border: 0;
+    }
+
+    .home-nav.public-site-nav .home-nav-register {
+        justify-content: center;
+    }
+}
+
 /* Keep navigation usable on narrower screens. */
 @media (max-width: 900px) {
     .home-header {

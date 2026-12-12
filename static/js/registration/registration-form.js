@@ -11,6 +11,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
     form.noValidate = true;
 
+    form.querySelectorAll("[data-relationship-select]").forEach(function (select) {
+        const otherField = document.getElementById(select.dataset.otherField);
+        const container = otherField && otherField.closest("[data-relationship-other-container]");
+        if (!container || !otherField) return;
+        function updateOtherRelationship() {
+            const isOther = select.value === "Other";
+            container.hidden = !isOther;
+            otherField.required = isOther;
+            if (!isOther) otherField.value = "";
+        }
+        select.addEventListener("change", updateOtherRelationship);
+        updateOtherRelationship();
+    });
+
     /*
      * Preserve the existing Deanery -> Parish -> Station filtering.
      */
@@ -51,11 +65,18 @@ document.addEventListener("DOMContentLoaded", function () {
     // State of Origin -> Local Government Area.
     const stateOfOrigin = document.getElementById("id_state_of_origin");
     const localGovernmentArea = document.getElementById("id_local_government_area");
+    let lgaStatus = null;
+    let lgaDataFailed = false;
 
     if (stateOfOrigin && localGovernmentArea) {
         const dataUrl = form.dataset.lgaDataUrl;
         let lgaData = null;
         let lgaDataLoaded = false;
+        lgaStatus = document.createElement("p");
+        lgaStatus.className = "registration-field-error";
+        lgaStatus.setAttribute("role", "alert");
+        lgaStatus.hidden = true;
+        localGovernmentArea.insertAdjacentElement("afterend", lgaStatus);
 
         function populateLgas(preserveSelection) {
             const previous = preserveSelection ? localGovernmentArea.value : "";
@@ -81,6 +102,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
             localGovernmentArea.disabled = !state || !lgaDataLoaded;
             localGovernmentArea.value = lgas.includes(previous) ? previous : "";
+            lgaStatus.hidden = true;
+            lgaStatus.textContent = "";
         }
 
         stateOfOrigin.addEventListener("change", function () {
@@ -111,12 +134,15 @@ document.addEventListener("DOMContentLoaded", function () {
                     populateLgas(true);
                 })
                 .catch(function (error) {
+                    lgaDataFailed = true;
                     localGovernmentArea.disabled = true;
                     const unavailable = document.createElement("option");
                     unavailable.value = "";
                     unavailable.textContent =
                         "Local government areas could not be loaded";
                     localGovernmentArea.replaceChildren(unavailable);
+                    lgaStatus.textContent = "Local government areas could not be loaded. Reload the page to continue registration.";
+                    lgaStatus.hidden = false;
                     console.error("Could not load state/LGA data.", error);
                 });
         }
@@ -150,6 +176,88 @@ document.addEventListener("DOMContentLoaded", function () {
 
     sections[0].before(progress);
 
+    const stepNames = [
+        "Personal Information",
+        "Membership Classification",
+        "Church & Organisation",
+        "Medical Information",
+        "Profile Photograph",
+        "Applicant Signature",
+        "Review & Confirmation",
+        "Declaration & Submission"
+    ];
+    const stepList = document.querySelector("[data-registration-steps]");
+    const stepButtons = [];
+    if (stepList) {
+        stepNames.slice(0, sections.length).forEach(function (name, index) {
+            const item = document.createElement("li");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "registration-step-indicator";
+            button.textContent = name;
+            button.addEventListener("click", function () {
+                // Step navigation is only a shortcut back to already reached steps.
+                if (index < currentIndex) showSection(index, true);
+            });
+            item.appendChild(button);
+            stepList.appendChild(item);
+            stepButtons.push(button);
+        });
+    }
+
+    function updateReview() {
+        const list = form.querySelector("[data-registration-review]");
+        if (!list) return;
+        list.replaceChildren();
+
+        const seen = new Set();
+        Array.from(form.querySelectorAll("input, select, textarea")).forEach(function (field) {
+            if (field.type === "hidden" || field.type === "button" ||
+                field.type === "submit" || field.type === "reset" ||
+                field.name === "csrfmiddlewaretoken" ||
+                field.name === "registration_id_confirmation") return;
+            if (field.type === "radio") {
+                if (!field.checked || seen.has(field.name)) return;
+                seen.add(field.name);
+            }
+            if (field.type === "checkbox" && !field.checked) return;
+
+            const label = field.id
+                ? Array.from(form.querySelectorAll("label[for]")).find(function (item) {
+                    return item.htmlFor === field.id;
+                })
+                : null;
+            let value = "";
+            if (field.type === "file") {
+                value = field.files && field.files.length ? "Captured" : "Not captured";
+            } else if (field.type === "checkbox") {
+                value = "Yes";
+            } else if (field.tagName === "SELECT") {
+                value = field.selectedOptions.length
+                    ? field.selectedOptions[0].textContent.trim()
+                    : "";
+            } else {
+                value = field.value.trim();
+            }
+            if (!value) return;
+
+            const term = document.createElement("dt");
+            const description = document.createElement("dd");
+            term.textContent = label ? label.textContent.replace(/\*/g, "").trim() : field.name;
+            description.textContent = value;
+            list.append(term, description);
+        });
+
+        const photo = document.querySelector("[data-registration-review-photo]");
+        const preview = document.getElementById("passport-camera-image");
+        if (photo && preview && preview.src && !preview.hidden) {
+            photo.querySelector("img").src = preview.src;
+            photo.hidden = false;
+        } else if (photo) {
+            photo.hidden = true;
+        }
+    }
+
     // Validate custom rules before allowing an applicant to advance.
     const phoneFieldIds = [
         "id_phone_number",
@@ -167,6 +275,15 @@ document.addEventListener("DOMContentLoaded", function () {
         "id_emergency_contact_name",
         "id_emergency_contact_2_name"
     ];
+    const requiredTrimmedFieldMessages = {
+        id_sex: "Select your sex.",
+        id_email: "Enter your email address.",
+        id_state_of_origin: "Select your state of origin.",
+        id_local_government_area: "Select your local government area.",
+        id_village_town: "Enter your village.",
+        id_residential_address: "Enter your residential address.",
+        id_occupation: "Enter your occupation."
+    };
 
     const categoryField = document.getElementById("id_category");
     const sexField = document.getElementById("id_sex");
@@ -189,7 +306,15 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!field) return true;
 
         const value = field.value.trim();
+        field.setCustomValidity("");
         let message = "";
+
+        if (requiredTrimmedFieldMessages[field.id] && !value) {
+            message = requiredTrimmedFieldMessages[field.id];
+        }
+        if (field.id === "id_email" && value && !field.validity.valid) {
+            message = "Enter a valid email address.";
+        }
 
         if (phoneFieldIds.includes(field.id) && value) {
             const normalized = value.replace(/[\s()-]/g, "");
@@ -244,6 +369,25 @@ document.addEventListener("DOMContentLoaded", function () {
         sexField.addEventListener("change", updateSisterAdvisorSexRequirement);
         updateSisterAdvisorSexRequirement();
     }
+
+    [
+        "id_sex",
+        "id_email",
+        "id_state_of_origin",
+        "id_local_government_area",
+        "id_village_town",
+        "id_residential_address",
+        "id_occupation"
+    ]
+        .forEach(function (id) {
+            const field = document.getElementById(id);
+            if (!field) return;
+            ["input", "change", "blur"].forEach(function (eventName) {
+                field.addEventListener(eventName, function () {
+                    validateCustomField(field);
+                });
+            });
+        });
 
     function updateOrganizationFieldRequirements() {
         const optional = Boolean(
@@ -387,6 +531,21 @@ document.addEventListener("DOMContentLoaded", function () {
             return false;
         }
 
+        if (
+            localGovernmentArea &&
+            section.contains(localGovernmentArea) &&
+            localGovernmentArea.disabled
+        ) {
+            if (lgaStatus) {
+                lgaStatus.textContent = lgaDataFailed
+                    ? "Local government areas could not be loaded. Reload the page to continue registration."
+                    : "Wait for the local government areas to load, then select your LGA.";
+                lgaStatus.hidden = false;
+            }
+            if (focusInvalid && stateOfOrigin) stateOfOrigin.focus();
+            return false;
+        }
+
         // Camera photo is a required step-one item.
         const photoInput = document.getElementById("passport-photo-data");
         if (photoInput && section.contains(photoInput) && !photoInput.value) {
@@ -411,29 +570,37 @@ document.addEventListener("DOMContentLoaded", function () {
 
         // Require signature capture before leaving the signature section.
         const signatureInput = document.getElementById("id_signature_image");
+        const signatureSection = signatureInput && signatureInput.closest(".registration-signature-section");
         if (
             signatureInput &&
             section.contains(signatureInput) &&
-            (!signatureInput.files || signatureInput.files.length === 0)
+            (!signatureInput.files || signatureInput.files.length === 0 ||
+                !signatureSection || signatureSection.dataset.signatureConfirmed !== "true")
         ) {
             const signatureError = document.getElementById("signature-camera-error");
-            const signatureStart = document.getElementById("signature-camera-start");
             if (signatureError) {
-                signatureError.textContent =
-                    "Capture your handwritten signature before continuing.";
+                signatureError.textContent = "Capture, crop and confirm your handwritten paper signature before continuing.";
                 signatureError.hidden = false;
             }
-            if (signatureStart) {
-                signatureStart.focus();
-                signatureStart.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center"
-                });
-            }
+            const signatureStart = document.getElementById("signature-camera-start");
+            if (signatureStart) signatureStart.focus();
             return false;
         }
 
         return true;
+    }
+
+    const passportAcceptButton = document.getElementById("passport-camera-accept");
+    const passportPhotoData = document.getElementById("passport-photo-data");
+    if (passportAcceptButton && passportPhotoData) {
+        passportAcceptButton.addEventListener("click", function () {
+            window.setTimeout(function () {
+                if (!passportPhotoData.value) return;
+                const photoNext = Array.from(form.querySelectorAll(".registration-step-navigation button"))
+                    .find(function (button) { return button.textContent.trim() === "Next" && !button.closest("nav").hidden; });
+                if (photoNext) photoNext.click();
+            }, 0);
+        });
     }
 
     const sponsorIdField = document.getElementById("id_sponsor_membership_id");
@@ -658,6 +825,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
                 return;
             }
+            if (index + 1 === 6) updateReview();
             showSection(index + 1, true);
         });
 
@@ -716,12 +884,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const currentNumber = currentIndex + 1;
         progressText.textContent =
-            "Section " + currentNumber + " of " + sections.length;
+            "Step " + currentNumber + " of " + sections.length +
+            " · " + (stepNames[currentIndex] || "Registration");
         progressTrack.setAttribute("aria-valuenow", String(currentNumber));
         progressFill.style.width =
             (currentNumber / sections.length * 100) + "%";
 
         submitButton.hidden = currentIndex !== sections.length - 1;
+        stepButtons.forEach(function (button, index) {
+            button.disabled = index >= currentIndex;
+            button.classList.toggle("is-current", index === currentIndex);
+            button.classList.toggle("is-complete", index < currentIndex);
+            if (index === currentIndex) button.setAttribute("aria-current", "step");
+            else button.removeAttribute("aria-current");
+        });
 
         if (moveFocus) {
             const heading = sections[currentIndex].querySelector(

@@ -171,3 +171,19 @@ def get_visible_announcements(request, *, now=None):
             if current_scope_key in scope_keys:
                 visible.append(announcement)
     return visible
+
+
+def get_public_announcements(*, now=None):
+    """Return only currently published announcements addressed to everyone."""
+    now = now or timezone.now()
+    return (
+        Announcement.objects.filter(
+            status=Announcement.Status.PUBLISHED,
+            audience=Announcement.Audience.EVERYONE,
+            published_at__isnull=False,
+            publication_start__lte=now,
+        )
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        .select_related("published_by")
+        .order_by("-published_at", "-pk")
+    )

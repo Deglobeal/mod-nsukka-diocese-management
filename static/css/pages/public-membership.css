@@ -29,3 +29,75 @@
     .verify-photo { width: 84px; height: 102px; }
     .verify-name { font-size: 1.2rem; }
 }
+
+@media (max-width: 600px) {
+    .verify-wrap,
+    .public-state-page {
+        margin-block: 16px;
+        padding-block: 0;
+    }
+
+    .verify-card,
+    .public-state-card {
+        border-radius: var(--radius-md, 8px);
+    }
+
+    .verify-brand {
+        padding: 16px 12px;
+    }
+
+    .verify-brand__logo {
+        width: 52px;
+        height: 52px;
+    }
+
+    .verify-brand h1 {
+        font-size: 1rem;
+        line-height: 1.35;
+    }
+
+    .verify-status {
+        padding: 16px 12px;
+    }
+
+    .verify-status .symbol {
+        width: 56px;
+        height: 56px;
+        font-size: 2.5rem;
+    }
+
+    .verify-status h2 {
+        font-size: 1.3rem;
+    }
+
+    .verify-body {
+        padding: 14px;
+    }
+
+    .verify-person {
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .verify-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .verify-field {
+        padding: 11px;
+    }
+
+    .verify-field dt {
+        font-size: .72rem;
+    }
+
+    .verify-field dd {
+        font-size: .9rem;
+    }
+
+    .verify-confirm,
+    .public-state-card {
+        padding: 14px;
+    }
+}

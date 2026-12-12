@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Updates | M.O.D. Nsukka Diocese{% endblock %}
+{% block meta_description %}Official public announcements and updates from M.O.D. Nsukka Diocese.{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/public-pages.css' %}?v=public-suite-1">{% endblock %}
+{% block content %}
+{% include "components/public/site_header.html" with active_page="updates" %}
+<main class="public-page-main public-updates-page">
+    <header class="public-page-intro">
+        <p class="public-eyebrow">NEWS · NOTICES · DIOCESAN LIFE</p>
+        <h1>Updates</h1>
+        <p>Public announcements and official updates from the Man of Order and Discipline Movement, Nsukka Diocese.</p>
+    </header>
+
+    <section class="public-update-grid" aria-label="Published public updates">
+        {% for update in updates %}
+        <article class="public-update-card">
+            <p class="public-update-card__meta"><span>{{ update.get_priority_display }}</span><time datetime="{{ update.published_at|date:'c' }}">{{ update.published_at|date:"F j, Y" }}</time></p>
+            <h2><a href="{% url 'public_updates:detail' update.pk %}">{{ update.title }}</a></h2>
+            <p>{{ update.message|truncatewords:32|linebreaksbr }}</p>
+            <a class="public-text-link" href="{% url 'public_updates:detail' update.pk %}">Read update <span aria-hidden="true">→</span></a>
+        </article>
+        {% empty %}
+        <div class="public-empty-state"><h2>No public updates yet</h2><p>Official announcements will appear here after they are published for everyone.</p></div>
+        {% endfor %}
+    </section>
+
+    {% if updates.paginator.num_pages > 1 %}
+    <nav class="public-pagination" aria-label="Updates pages">
+        {% if updates.has_previous %}<a href="?page={{ updates.previous_page_number }}">Previous</a>{% endif %}
+        <span>Page {{ updates.number }} of {{ updates.paginator.num_pages }}</span>
+        {% if updates.has_next %}<a href="?page={{ updates.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</main>
+{% include "components/public/site_footer.html" %}
+{% endblock %}

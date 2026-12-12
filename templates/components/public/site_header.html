@@ -1,0 +1,23 @@
+{% load static %}
+<header class="{{ header_class|default:'public-site-header' }}">
+    <a class="public-site-brand home-brand" href="{% url 'public_home' %}" aria-label="M.O.D. Nsukka Diocese home">
+        <img class="public-site-brand__logo home-brand-logo" src="{% static 'images/branding/mainmodlogo.jpg' %}" alt="" width="44" height="44">
+        <span class="public-site-brand__copy home-brand-copy"><strong>M.O.D. Nsukka Diocese</strong><span>Faith · Discipline · Service</span></span>
+    </a>
+    <button class="public-menu-toggle" type="button"
+            aria-expanded="false" aria-controls="public-site-navigation" aria-label="Open navigation menu"
+            data-public-menu-toggle>
+        <span></span><span></span><span></span>
+    </button>
+    <nav class="{{ nav_class|default:'public-site-nav' }}" id="public-site-navigation"
+         aria-label="Main navigation" data-public-navigation>
+        <a href="{% url 'public_about' %}"{% if active_page == 'about' %} aria-current="page"{% endif %}>About</a>
+        <a href="{% url 'public_membership_verification' %}"{% if active_page == 'verify' %} aria-current="page"{% endif %}>Verify Membership</a>
+        <a href="{% url 'public_events:event-list' %}"{% if active_page == 'events' %} aria-current="page"{% endif %}>Events</a>
+        <a href="{% url 'public_updates:list' %}"{% if active_page == 'updates' %} aria-current="page"{% endif %}>Updates</a>
+        <a href="{% url 'public_contact' %}"{% if active_page == 'contact' %} aria-current="page"{% endif %}>Contact</a>
+        <a class="public-site-nav__login home-nav-login" href="{% url 'accounts:login' %}">Staff Sign In</a>
+        <a class="public-site-nav__register home-nav-register" href="{% url 'members:register' %}"{% if active_page == 'registration' %} aria-current="page"{% endif %}>Join the Movement <span aria-hidden="true">↗</span></a>
+    </nav>
+</header>
+<script src="{% static 'js/pages/public-navigation.js' %}?v=public-suite-1" defer></script>

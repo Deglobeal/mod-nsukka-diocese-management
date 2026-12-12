@@ -4,11 +4,12 @@
 {% block title %}Application Received | M.O.D. Nsukka Diocese{% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/registration.css' %}?v=responsive98-1">
+<link rel="stylesheet" href="{% static 'css/pages/registration.css' %}?v=responsive-registration-20261212">
 {% endblock %}
 
 {% block content %}
 <section class="registration-page">
+    {% include "registration/partials/registration_header.html" %}
     <div class="registration-card registration-success">
         <p class="registration-eyebrow">M.O.D. NSUKKA DIOCESE</p>
         <h1 class="registration-title">Application received</h1>

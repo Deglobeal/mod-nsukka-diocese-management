@@ -28,6 +28,7 @@ class EmailNotification(models.Model):
             "Office Account invitation",
         )
         MEMBER_ACCOUNT_SETUP = "member_account_setup", "Member account setup"
+        PUBLIC_CONTACT = "public_contact", "Public contact enquiry"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"

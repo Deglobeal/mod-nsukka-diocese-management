@@ -6,10 +6,36 @@ from django.core.exceptions import ValidationError
 CONTACT_RELATIONSHIPS = (
     "Father",
     "Mother",
+    "Husband",
+    "Wife",
+    "Son",
+    "Daughter",
     "Brother",
+    "Sister",
+    "Half-brother",
+    "Half-sister",
+    "Stepbrother",
+    "Stepsister",
+    "Stepfather",
+    "Stepmother",
+    "Stepson",
+    "Stepdaughter",
+    "Grandfather",
+    "Grandmother",
+    "Grandson",
+    "Granddaughter",
     "Sibling",
     "Uncle",
+    "Aunt",
     "Auntie",
+    "Nephew",
+    "Niece",
+    "Cousin",
+    "Guardian",
+    "Legal Guardian",
+    "Foster Parent",
+    "Ward",
+    "Other",
 )
 RELATIONSHIP_BY_NORMALIZED_VALUE = {
     relationship.casefold(): relationship
@@ -49,7 +75,14 @@ def normalize_contact_relationship(value):
     value = " ".join((value or "").split())
     if not value:
         return ""
-    return RELATIONSHIP_BY_NORMALIZED_VALUE.get(value.casefold())
+    normalized = RELATIONSHIP_BY_NORMALIZED_VALUE.get(value.casefold())
+    if normalized:
+        return normalized
+    if value.casefold().startswith("other:"):
+        detail = value.partition(":")[2].strip()
+        if detail:
+            return f"Other: {detail}"
+    return None
 
 
 def contact_validation_errors(
@@ -135,7 +168,7 @@ def contact_validation_errors(
             if (
                 first_relationship
                 and second_relationship
-                and first_relationship == second_relationship
+                and first_relationship.casefold() == second_relationship.casefold()
             ):
                 add_error(
                     second["relationship"],

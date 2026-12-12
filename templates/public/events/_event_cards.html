@@ -1,19 +1,19 @@
 {% for event in displayed_events %}
     <article class="public-event-card">
         {% if event.poster %}
-            <a href="{% url 'public_events:event-detail' event.slug %}" tabindex="-1" aria-hidden="true">
-                <img src="{% url 'public_events:event-poster' event.slug %}" alt="" loading="lazy">
+            <a href="{% url 'public_events:event-detail' event.slug %}" aria-label="View {{ event.title }}">
+                <img src="{% url 'public_events:event-poster' event.slug %}" alt="Event poster: {{ event.title }}" loading="lazy">
             </a>
         {% endif %}
         <div>
-            <p class="public-event-card__category">{{ event.get_category_display }}</p>
+            <p class="public-event-card__category">{{ event.get_category_display }} · {{ event.get_status_display }}</p>
             <h3><a href="{% url 'public_events:event-detail' event.slug %}">{{ event.title }}</a></h3>
             <p>{{ event.short_description }}</p>
             <p class="public-event-card__date">{{ event.starts_at|date:"M j, Y · H:i" }}</p>
-            {% if event.venue_name %}<p>{{ event.venue_name }}</p>{% endif %}
+            {% if event.venue_name %}<p class="public-event-card__venue">{{ event.venue_name }}{% if event.venue_address %} · {{ event.venue_address }}{% endif %}</p>{% endif %}
             <a class="public-event-link" href="{% url 'public_events:event-detail' event.slug %}">Event details <span aria-hidden="true">→</span></a>
         </div>
     </article>
 {% empty %}
-    <p class="public-events-empty">There are no events in this section.</p>
+    <div class="public-events-empty"><h3>{% if selected_section == "upcoming" %}No upcoming events listed{% elif selected_section == "past" %}No past events listed{% elif selected_section == "ongoing" %}No ongoing events listed{% else %}No public events listed yet{% endif %}</h3><p>Public events will appear here after they are published for the Diocese.</p></div>
 {% endfor %}

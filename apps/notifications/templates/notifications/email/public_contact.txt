@@ -1,0 +1,11 @@
+{% include "notifications/email/_institutional_header.txt" %}
+Public website contact enquiry
+
+Name: {{ contact_name }}
+Email: {{ contact_email }}
+Phone: {{ contact_phone|default:"Not provided" }}
+Subject: {{ contact_subject }}
+Submitted: {{ submitted_at }}
+
+Message:
+{{ contact_message }}

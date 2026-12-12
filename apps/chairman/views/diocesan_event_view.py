@@ -348,10 +348,20 @@ def public_event_detail(request, slug):
         public_events().select_related("diocese"),
         slug=slug,
     )
+    related_events = (
+        public_events()
+        .filter(category=event.category)
+        .exclude(pk=event.pk)
+        .order_by("-published_at", "starts_at", "pk")[:3]
+    )
     return render(
         request,
         "public/events/detail.html",
-        {"event": event, "event_gallery": event.images.all()},
+        {
+            "event": event,
+            "event_gallery": event.images.all(),
+            "related_events": related_events,
+        },
     )
 
 

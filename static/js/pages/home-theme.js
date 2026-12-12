@@ -2,9 +2,7 @@
     "use strict";
 
     var button = document.getElementById("home-theme-switch");
-    if (!button) return;
-
-    var label = button.querySelector(".home-theme-toggle-label");
+    var label = button && button.querySelector(".home-theme-toggle-label");
     var storageKey = "mod-nsukka-home-theme";
     var themes = {
         catholic: {
@@ -37,8 +35,10 @@
         }
 
         if (label) label.textContent = details.label;
-        button.setAttribute("aria-label", details.nextLabel);
-        button.setAttribute("aria-pressed", String(selected === "command"));
+        if (button) {
+            button.setAttribute("aria-label", details.nextLabel);
+            button.setAttribute("aria-pressed", String(selected === "command"));
+        }
 
         if (save) {
             try {
@@ -51,8 +51,10 @@
 
     applyTheme(readSavedTheme(), false);
 
-    button.addEventListener("click", function () {
-        var current = document.body.getAttribute("data-mod-theme");
-        applyTheme(current === "command" ? "catholic" : "command", true);
-    });
+    if (button) {
+        button.addEventListener("click", function () {
+            var current = document.body.getAttribute("data-mod-theme");
+            applyTheme(current === "command" ? "catholic" : "command", true);
+        });
+    }
 }());

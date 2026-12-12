@@ -3,7 +3,9 @@ from django.urls import reverse
 from django.views import View
 from apps.core.services.institutional_branding import INSTITUTIONAL_BRANDING
 from apps.chairman.selectors.diocesan_events import homepage_event_slides
+from apps.chairman.services.public_event_photographs import public_event_photographs
 from apps.members.models import Member, Rank
+from apps.announcements.selectors import get_public_announcements
 from apps.organizations.models import Deanery, Parish, Station
 
 from frontend.cards.models.types import CardVariant
@@ -140,6 +142,8 @@ class HomeView(View):
                 },
             ),
             "homepage_event_slides": homepage_event_slides(),
+            "homepage_hero_photographs": public_event_photographs(limit=6),
+            "homepage_public_updates": get_public_announcements()[:2],
             "public_contact": {
                 "email": INSTITUTIONAL_BRANDING["email"],
                 "telegram": INSTITUTIONAL_BRANDING["telegram"],
