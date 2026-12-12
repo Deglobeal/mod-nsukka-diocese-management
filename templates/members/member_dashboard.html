@@ -4,7 +4,7 @@
 {% block title %}{% if active_section == "dashboard" %}Member Dashboard{% else %}{{ active_section|title }}{% endif %} | M.O.D. Nsukka Diocese{% endblock %}
 {% block main_class %} site-main--full-width member-portal-main{% endblock %}
 {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/pages/member-dashboard.css' %}?v=20261207-portal">
+<link rel="stylesheet" href="{% static 'css/pages/member-dashboard.css' %}?v=20261212-complete-membership-card-1">
 {% endblock %}
 
 {% block content %}
@@ -134,7 +134,37 @@
             {% elif active_section == "identity" or active_section == "verification" or active_section == "card" %}
                 <section class="member-page-heading"><p>MEMBERSHIP SERVICES</p><h1>{% if active_section == "identity" %}Membership Identity{% elif active_section == "card" %}Digital Membership Card{% else %}Membership Verification{% endif %}</h1><span>Your own official identity details and card status.</span></section>
                 <section class="member-identity-detail"><span class="member-summary-icon" aria-hidden="true">▣</span><div><small>PERMANENT MEMBERSHIP ID</small><strong>{{ identity_record.official_membership_id|default:"Not allocated" }}</strong><span>{{ member.full_name }} · {{ parish.name|default:"Organization pending" }}</span></div><span class="member-status-pill member-status-pill--{{ member.status|slugify }}">{{ member.get_status_display }}</span></section>
-                <section class="member-panel member-detail-panel"><h2>Physical card status</h2>{% if active_card %}<dl class="member-readonly-grid"><div><dt>Card status</dt><dd>{{ active_card.get_status_display }}</dd></div><div><dt>Date issued</dt><dd>{{ active_card.issued_at|date:"j F Y" }}</dd></div><div><dt>Card number</dt><dd>{{ active_card.card_number }}</dd></div></dl><p>The secure verification page and QR credential remain available through your separate card record.</p><a class="member-panel-action" href="{% url 'identity_cards_web:public-membership-profile' active_card.verification_token %}">Open card verification <span aria-hidden="true">→</span></a>{% else %}<p>No active physical card is recorded for your membership.</p>{% endif %}</section>
+                <section class="member-panel member-detail-panel"><h2>Physical card</h2>{% if active_card %}<dl class="member-readonly-grid"><div><dt>Card status</dt><dd>{{ active_card.get_status_display }}</dd></div><div><dt>Date issued</dt><dd>{{ active_card.issued_at|date:"j F Y" }}</dd></div><div><dt>Card number</dt><dd>{{ active_card.card_number }}</dd></div></dl><p>View the complete two-sided membership card. The card includes your verified photograph, permanent membership ID, organizational details and verification QR.</p><div class="member-card-actions"><a class="member-panel-action" href="{% url 'identity_cards_web:card-preview' active_card.pk %}">View complete ID card <span aria-hidden="true">→</span></a><a class="member-panel-action" href="{% url 'identity_cards_web:card-preview' active_card.pk %}?download=1">Download card PDF <span aria-hidden="true">↓</span></a><a class="member-panel-action" href="{% url 'identity_cards_web:public-membership-profile' active_card.verification_token %}">Open public verification details <span aria-hidden="true">↗</span></a></div><p class="member-card-preview-help">The card opens in your PDF viewer, where you can zoom, print, or return here. Front and back are included.</p>{% else %}<p>No active physical card is recorded for your membership.</p>{% endif %}</section>
+                <section class="member-panel member-detail-panel member-card-history" aria-labelledby="member-card-history-heading">
+                    <h2 id="member-card-history-heading">Your card history</h2>
+                    <p>Issued cards and their recorded status changes are shown here.</p>
+                    {% if member_card_history %}
+                        <div class="member-card-history-list">
+                            {% for history_card in member_card_history %}
+                                <article class="member-card-history-item">
+                                    <header class="member-card-history-item__header">
+                                        <div><h3>Card issued {{ history_card.issued_at|date:"j F Y" }}</h3><span>Card number {{ history_card.card_number|upper }}</span></div>
+                                        <span class="member-card-history-status member-card-history-status--{{ history_card.identity_resolution.card_status|slugify }}">{{ history_card.history_status_label }}</span>
+                                    </header>
+                                    <dl class="member-readonly-grid">
+                                        <div><dt>ID printed on card</dt><dd>{{ history_card.official_membership_id }}</dd></div>
+                                        <div><dt>Uniform ID</dt><dd>{{ history_card.uniform_id }}</dd></div>
+                                        {% if history_card.expires_at %}<div><dt>Valid until</dt><dd>{{ history_card.expires_at|date:"j F Y" }}</dd></div>{% endif %}
+                                        {% if history_card.replaces_card %}<div><dt>Replacement for</dt><dd>Card {{ history_card.replaces_card.card_number|upper }}</dd></div>{% endif %}
+                                    </dl>
+                                    {% if history_card.status_events.all %}
+                                        <details class="member-card-history-events">
+                                            <summary>View {{ history_card.status_events.count }} recorded card events</summary>
+                                            <ol>{% for card_event in history_card.status_events.all %}<li><span>{{ card_event.get_action_display }}</span><time datetime="{{ card_event.created_at|date:'c' }}">{{ card_event.created_at|date:"j M Y, H:i" }}</time></li>{% endfor %}</ol>
+                                        </details>
+                                    {% endif %}
+                                </article>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="member-card-history-empty">No membership cards have been issued to your record.</p>
+                    {% endif %}
+                </section>
             {% elif active_section == "organization" %}
                 <section class="member-page-heading"><p>MEMBERSHIP SERVICES</p><h1>My Organization</h1><span>Your current placement in the Diocese structure.</span></section><section class="member-panel member-detail-panel"><dl class="member-readonly-grid"><div><dt>Diocese</dt><dd>{{ diocese.name|default:"Nsukka Diocese" }}</dd></div><div><dt>Deanery</dt><dd>{{ deanery.name|default:"Not assigned" }}</dd></div><div><dt>Parish</dt><dd>{{ parish.name|default:"Not assigned" }}</dd></div><div><dt>Station</dt><dd>{{ member.station.name|default:"Not assigned" }}</dd></div></dl></section>
             {% elif active_section == "registrations" %}

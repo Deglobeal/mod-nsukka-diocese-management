@@ -5,7 +5,7 @@
 
 {% block page_styles %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'css/pages/membership-identity-records.css' %}?v=20261210-1">
+<link rel="stylesheet" href="{% static 'css/pages/membership-identity-records.css' %}?v=20261212-full-card-link-1">
 {% endblock %}
 
 {% block dashboard_content %}
@@ -60,11 +60,15 @@
                         <dd>{{ identity.allocated_at|date:"j M Y, H:i" }}</dd>
                     </div>
                 </dl>
-                <p>
-                    <a href="{% url 'api:identity_cards:download-membership-identity-qr' identity.pk %}">
-                        Download verification QR
-                    </a>
-                </p>
+                <nav class="identity-records-page__actions" aria-label="Card actions for {{ identity.member.full_name }}">
+                    {% if identity.active_card %}
+                        <a class="identity-records-page__card-link" href="{% url 'identity_cards_web:card-preview' identity.active_card.pk %}">View full ID card</a>
+                        <a class="identity-records-page__card-link identity-records-page__card-link--secondary" href="{% url 'identity_cards_web:card-preview' identity.active_card.pk %}?download=1">Download full card PDF</a>
+                    {% else %}
+                        <span class="identity-records-page__card-unavailable">No active membership card issued</span>
+                    {% endif %}
+                    <a class="identity-records-page__qr-link" href="{% url 'api:identity_cards:download-membership-identity-qr' identity.pk %}">Download verification QR</a>
+                </nav>
             </article>
         {% empty %}
             <div class="mod-empty-state">

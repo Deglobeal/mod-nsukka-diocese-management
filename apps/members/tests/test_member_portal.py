@@ -3,7 +3,11 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.identity_cards.models import MembershipCard, MembershipIdentity
+from apps.identity_cards.models import (
+    MembershipCard,
+    MembershipCardStatusEvent,
+    MembershipIdentity,
+)
 from apps.members.models import Member, MemberAccount
 from apps.organizations.models import Diocese, Deanery, Parish
 from apps.verification.models import MembershipApplication
@@ -203,6 +207,28 @@ class MemberPortalLookupTests(TestCase):
         self.assertContains(response, "One Body. One Faith. One Mission.")
         self.assertContains(response, "Upcoming Activities &amp; Events")
         self.assertNotContains(response, "qr-code")
+
+    def test_member_card_section_links_to_complete_card_preview_and_download(self):
+        MembershipCardStatusEvent.objects.create(
+            card=self.card,
+            action=MembershipCardStatusEvent.Action.ISSUED,
+            actor=self.issuer,
+        )
+        self.client.force_login(self.portal_user)
+
+        response = self.client.get(reverse("members:section", args=["card"]))
+
+        self.assertEqual(response.status_code, 200)
+        preview_url = reverse("identity_cards_web:card-preview", args=[self.card.pk])
+        self.assertContains(response, "View complete ID card")
+        self.assertContains(response, f'href="{preview_url}"')
+        self.assertContains(response, f'href="{preview_url}?download=1"')
+        self.assertContains(response, "Open public verification details")
+        self.assertContains(response, "Your card history")
+        self.assertContains(response, str(self.card.card_number).upper())
+        self.assertContains(response, "View 1 recorded card events")
+        self.assertContains(response, "Issued")
+        self.assertNotContains(response, self.other_card.official_membership_id)
 
     def test_unlinked_account_cannot_use_member_portal(self):
         self.client.force_login(self.issuer)

@@ -204,8 +204,9 @@ def render_membership_card_pdf(
     ):
         raise ValueError("This card does not match the member's current official identity.")
     display_id = identity.display_official_id
+    permanent_membership_id = permanent_identity.official_membership_id
     pdf = canvas.Canvas(output, pagesize=(CARD_WIDTH, CARD_HEIGHT), pageCompression=1)
-    pdf.setTitle(f"M.O.D. Membership Card {display_id}")
+    pdf.setTitle(f"M.O.D. Membership Card {permanent_membership_id}")
     pdf.setAuthor("Man of Order and Discipline Movement of Nigeria")
     app_category = application.get_category_display()
     photo = _image_bytes(application.passport_photo)
@@ -260,19 +261,25 @@ def render_membership_card_pdf(
     ]
     if application.current_rank:
         detail_fields.append(("Rank", application.current_rank, 5.2))
-    if not identity.is_office_credential:
-        detail_fields.append(("Uniform ID", permanent_identity.uniform_id, 5.2))
-    deanery_name = member.parish.deanery.name if member.parish_id else member.deanery.name if member.deanery_id else "Diocesan"
+    detail_fields.append(("Uniform ID", permanent_identity.uniform_id, 5.2))
     if member.parish_id:
         detail_fields.append(("Parish", member.parish.name, 5.2))
-    deanery_value = deanery_name if len(deanery_name) <= 20 else f"{deanery_name[:19].rstrip()}…"
-    detail_fields.append(("Deanery", deanery_value, 5.2))
+        deanery_name = member.parish.deanery.name
+        deanery_value = deanery_name if len(deanery_name) <= 20 else f"{deanery_name[:19].rstrip()}…"
+        detail_fields.append(("Deanery", deanery_value, 5.2))
+    elif member.deanery_id:
+        deanery_name = member.deanery.name
+        deanery_value = deanery_name if len(deanery_name) <= 20 else f"{deanery_name[:19].rstrip()}…"
+        detail_fields.append(("Deanery", deanery_value, 5.2))
+    else:
+        detail_fields.append(("Membership Scope", "Direct Diocese", 5.2))
     detail_fields.append((
-        "Office ID" if identity.is_office_credential else "Permanent Membership ID",
-        display_id,
+        "Permanent Membership ID",
+        permanent_membership_id,
         4.8,
     ))
     if identity.is_office_credential:
+        detail_fields.append(("Current Office ID", display_id, 4.8))
         detail_fields.append(("Office", identity.office_title, 5.2))
     first_field_y, last_field_y = 170, 86
     row_gap = (first_field_y - last_field_y) / max(1, len(detail_fields) - 1)
@@ -384,7 +391,20 @@ def render_membership_card_pdf(
     _draw_fit(pdf, chairman.full_name, 16, 38, CARD_WIDTH - 32, size=5.1)
     pdf.setFillColor(MUTED)
     pdf.setFont("Helvetica", 3.8)
-    pdf.drawString(16, 33, f"Issued {timezone.localtime(card.issued_at).strftime('%d %b %Y')}  •  Card No: {card.card_number.hex[:8].upper()}")
+    issue_details = [f"Issued {timezone.localtime(card.issued_at).strftime('%d %b %Y')}"]
+    expires_at = getattr(card, "expires_at", None)
+    if expires_at:
+        issue_details.append(f"Valid until {timezone.localtime(expires_at).strftime('%d %b %Y')}")
+    issue_details.append(f"Card No: {card.card_number.hex[:8].upper()}")
+    _draw_center_fit(
+        pdf,
+        "  •  ".join(issue_details),
+        CARD_WIDTH / 2,
+        33,
+        CARD_WIDTH - 30,
+        size=3.8,
+        font="Helvetica",
+    )
 
     address = contact[0] if contact else "Diocesan Headquarters, Nsukka Diocese"
     phone = contact[1] if len(contact) > 1 else ""
