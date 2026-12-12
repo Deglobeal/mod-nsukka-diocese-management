@@ -350,7 +350,7 @@ class MembershipRegistrationTests(TestCase):
 
     def test_contact_relationships_reject_unknown_values_through_direct_post(self):
         cases = (
-            ("next_of_kin_relationship", "Cousin", "Cousin is not one of the available choices."),
+            ("next_of_kin_relationship", "Alien", "Alien is not one of the available choices."),
             ("emergency_contact_relationship", "Parent", "Parent is not one of the available choices."),
             ("emergency_contact_2_relationship", "Friend", "Friend is not one of the available choices."),
         )

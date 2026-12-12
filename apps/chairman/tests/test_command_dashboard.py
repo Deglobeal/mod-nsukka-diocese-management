@@ -210,7 +210,7 @@ class ChairmanCommandDashboardTests(TestCase):
                 r'\1TOKEN',
                 header,
             ))
-            self.assertContains(response, "mod-application-shell.css?v=20261210-global-announcement-ticker-1")
+            self.assertContains(response, "css/layouts/mod-application-shell.css")
             self.assertIn('class="mod-app-header__menu chairman-menu-toggle"', header)
             self.assertNotIn('class="mod-brand chairman-brand"', header)
             self.assertIn('class="chairman-topnav"', header)
