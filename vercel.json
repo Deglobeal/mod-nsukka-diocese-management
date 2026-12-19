@@ -1,15 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "sh scripts/vercel_build.sh",
-  "crons": [
-    {
-      "path": "/notifications/cron/email-outbox/",
-      "schedule": "0 7 * * *"
-    }
-  ],
   "functions": {
     "**/*.py": {
       "includeFiles": "templates/**"
+    }
+  },
+  "schedules": {
+    "email-outbox": {
+      "schedule": "*/30 * * * *",
+      "path": "/notifications/cron/email-outbox/",
+      "requestMethod": "GET"
     }
   }
 }
