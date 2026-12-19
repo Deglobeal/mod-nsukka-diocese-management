@@ -41,17 +41,25 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SAMESITE = "Lax"
 
 
-# Allow the permanent Vercel domain and deployment-specific hostname.
+# Allow the permanent Vercel domain and deployment-specific hostnames.
 VERCEL_URL = os.getenv("VERCEL_URL", "").strip()
+VERCEL_BRANCH_URL = os.getenv("VERCEL_BRANCH_URL", "").strip()
 
 PRODUCTION_HOSTS = ["modnsukkadiocese.vercel.app"]
+VERCEL_HOSTS = [
+    host for host in (VERCEL_URL, VERCEL_BRANCH_URL) if host
+]
 
 ALLOWED_HOSTS = list(dict.fromkeys([
     *ALLOWED_HOSTS,
     *PRODUCTION_HOSTS,
-    *([VERCEL_URL] if VERCEL_URL else []),
+    *VERCEL_HOSTS,
 ]))
-CSRF_TRUSTED_ORIGINS = ["https://modnsukkadiocese.vercel.app"]
+
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([
+    "https://modnsukkadiocese.vercel.app",
+    *(f"https://{host}" for host in VERCEL_HOSTS),
+]))
 
 # CSRF checking remains enabled. This middleware logs a redacted diagnostic
 # instead of Django's default request-path log, which would include the
